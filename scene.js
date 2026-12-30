@@ -1,0 +1,575 @@
+"use strict";
+
+// Four cats in front, five in the middle, four behind and two on the furniture.
+const slots=[[30,76],[70,76],[40,102],[20,102],[80,102],[50,76],[8,76],[92,76],
+  [24,53],[76,53],[60,102],[-3,50],[103,50]];
+const localSeat=c=>c.seat%roomSize;
+function home(c,now,compact) {
+  const seat=localSeat(c);
+  if(seat<slots.length) return slots[seat];
+  const target=roomSeats(roomOf(c))[seat-slots.length];
+  return [target.x/9.6,target.y/5.7-widthFor(c,now,compact)*.45*960/570];
+}
+const lerp=(a,b,t)=>a+(b-a)*t;
+const clamp=t=>Math.max(0,Math.min(1,t));
+const ease=t=>1-(1-clamp(t))**2;
+const widthFor=(c,now,compact=false)=>compact?(adult(c,now)?13.6:9.52):(adult(c,now)?17:11.9);
+const ballHome=[50,115];
+const spoonTap=1150, spoonLand=1750;
+const eatingMs=2000, pettingMs=1250, walkMs=540;
+const activityLabel={food:"Eating…",love:"Enjoying pets…",play:"Playing…"};
+class RoomActivity {
+  constructor(random=Math.random) {
+    this.random=random;
+    this.time=0;
+    this.lastPlay=-Infinity;
+    this.startled=new Map();
+    this.care=new Map();
+    this.clear();
+  }
+  interval(min,max) { return 1000*(min+(max-min)*this.random()); }
+  clear() {
+    this.actions=new Map();
+    this.reserved=new Set();
+    this.compact=false;
+    this.litter=null;
+    this.run=null;
+    this.ball=[...ballHome];
+    this.angle=0;
+    this.nextQuiet=this.time+this.interval(15,30);
+    this.nextSleep=this.time+this.interval(25,45);
+    this.nextPlay=this.time+this.interval(75,120);
+  }
+  // Care uses real time and survives scene changes, unlike ambient animations.
+  carePhase(id,now) {
+    const phases=this.care.get(id);
+    if(!phases) return null;
+    const phase=phases.find(p=>now<p.until);
+    if(!phase) this.care.delete(id);
+    return phase||null;
+  }
+  busy(id,now) {
+    return this.carePhase(id,now)?.type ||
+      (this.run && (this.run.id===id || this.run.passes?.some(p=>p.id===id))?"play":"");
+  }
+  beginCare(id,types,now,hold=false,stationary=false,guest=null,room=null) {
+    if(!types.length || this.busy(id,now)) return false;
+    const guestX=guest?.x??null;
+    // Each concurrent manual meal gets a distinct spot near the shared bowl.
+    const occupied=new Set([...this.care.values()].flat().filter(p=>
+      p.type==="food" && p.until>now && p.room===room && p.mealSlot!==null && p.mealSlot!==undefined).map(p=>p.mealSlot));
+    let mealSlot=0;
+    while(occupied.has(mealSlot)) mealSlot++;
+    let end=now;
+    this.care.set(id,types.map(type=>{
+      const start=end;
+      end=hold?Infinity:end+(type==="food"?eatingMs:pettingMs);
+      const portable=type==="food" && (stationary || mealSlot>0);
+      let target=null;
+      if(type==="love" && guestX!==null) target=[guestX/9.6+2,49];
+      if(type==="food" && !stationary && !guest) target=[(mealSlot%5)*15,97-Math.floor(mealSlot/5)*17];
+      if(type==="food" && guest) target=portable?guest.meal:[0,97];
+      return {type,start,until:end,guestX,target,portable,room,mealSlot:type==="food" && !stationary?mealSlot:null,returnHome:type===types.at(-1)};
+    }));
+    return true;
+  }
+  finishPet(id,now) {
+    const phase=this.carePhase(id,now);
+    if(phase?.type==="love" && phase.until===Infinity) phase.until=now+pettingMs;
+  }
+  syncCare(state,now) {
+    // Drop expired/departed cats even if they are in another room.
+    const ids=new Set(state.cats.map(c=>c.id));
+    for(const id of this.care.keys()) {
+      if(!ids.has(id)) this.care.delete(id);
+      else this.carePhase(id,now);
+    }
+    for(const c of roomCats(state)) {
+      const phase=this.carePhase(c.id,now),a=this.actions.get(c.id);
+      if(phase) {
+        if(a?.phase!==phase) {
+          const from=a?.phase?.target||this.position(c,now);
+          this.actions.set(c.id,{type:phase.type,phase,from,start:this.time-(now-phase.start),until:Infinity,instant:state.reduced});
+        }
+        // Translate real-time expiry into the animation clock for the walking pose.
+        this.actions.get(c.id).until=this.time+phase.until-now;
+      } else if(a?.phase) this.actions.delete(c.id);
+    }
+  }
+  kitReady(state,now) {
+    if(!state.owned.includes("kit")) return false;
+    const targets=state.cats.filter(missingCare);
+    return targets.length>0 && targets.every(c=>!this.busy(c.id,now));
+  }
+  perform(state,action,now,petHold=false) {
+    const {type,id,key}=action;
+    const busy=id=>this.busy(id,now);
+    if(type==="kit" && !this.kitReady(state,now)) return null;
+    const targets=type==="kit"?state.cats.filter(missingCare):
+      type==="pairCare"?[byId(state,action.a),byId(state,action.b)].filter(c=>c && missingCare(c)):
+      [];
+    if(type==="care" && (petHold?key!=="love" || this.carePhase(id,now)?.until!==Infinity:busy(id))) return null;
+    if(["breed","pairCare"].includes(type) && [action.a,action.b].some(busy)) return null;
+    if(type==="visit") action={...action,skip:state.cats.filter(c=>busy(c.id)).map(c=>c.id)};
+    const plans=targets.map(c=>[c.id,["food","love"].filter(k=>!c[k])]);
+    const result=act(state,action,now);
+    if(!result) return null;
+    if(type==="care" && !petHold) this.beginCare(id,[key],now,false,false,null,roomOf(byId(state,id)));
+    if(result.visits) {
+      const seats=guestSeats[regularCount(state)];
+      const crowded=roomCats(state).length>8;
+      for(const {cat,slot,fed,petted} of result.visits) {
+        // The cat's own space is clear while it visits the table.
+        const [x,y]=home(cat,now,this.compact);
+        const meal=crowded && petted?[x,Math.min(y+4,105)]:[seats[slot]/9.6,94];
+        this.beginCare(cat.id,[...(petted?["love"]:[]),...(fed?["food"]:[])],now,false,false,{x:seats[slot],meal},roomOf(cat));
+      }
+    }
+    for(const [id,types] of plans) this.beginCare(id,types,now,false,true);
+    return result;
+  }
+  arrange(cats,withGuests=false) {
+    this.compact=withGuests || cats.some(c=>localSeat(c)>=6);
+    this.reserved=new Set(cats.map(c=>localSeat(c)-slots.length).filter(i=>i>=0));
+    for(const [id,a] of this.actions) if(this.reserved.has(a.seat)) this.actions.delete(id);
+  }
+  schedule(cats) {
+    this.litter={ids:cats.map(c=>c.id),at:this.time+this.interval(3,7)};
+  }
+  release(id) {
+    this.actions.delete(id);
+    if(this.run?.id===id || this.run?.passes?.some(p=>p.id===id)) {
+      this.run=null;
+      this.ball=[...ballHome];
+    }
+  }
+  sit(c,room,seat,asleep=false,instant=false) {
+    this.room=room;
+    if(this.reserved.has(seat) || [...this.actions.values()].some(a=>a.seat===seat) || this.actions.has(c.id)) return false;
+    const target=seat===3?{x:475,y:260}:roomSeats(room)[seat];
+    if(!target) return false;
+    this.actions.set(c.id,{type:asleep?"sleep":"sit",seat,start:this.time,until:this.time+this.interval(asleep?30:20,asleep?80:60),instant});
+    return true;
+  }
+  wake(c) {
+    this.release(c.id);
+  }
+  play(cats,now,withBall,spontaneous=false,chosen=null,reduced=false) {
+    if(this.run || spontaneous && this.time-this.lastPlay<20000) return false;
+    const ready=cats.filter(c=>!this.busy(c.id,now) && !["sleep","startled"].includes(this.actions.get(c.id)?.type));
+    if(chosen && !ready.includes(chosen) || !ready.length) return false;
+    const kittens=ready.filter(c=>!adult(c,now));
+    const pool=kittens.length?kittens:ready;
+    const cat=chosen||pool[Math.floor(this.random()*pool.length)];
+    const start=cat?this.position(cat,now):null;
+    if(cat) this.actions.delete(cat.id);
+    const fast=cat && !adult(cat,now);
+    const duration=reduced?650:fast?2600:2200;
+    const dir=withBall?(this.ball[0]>50?-1:1):(start?.[0]>50?-1:1);
+    const distance=fast?30:cat?17:24;
+    this.run={id:cat?.id,start,at:this.time,duration,withBall,origin:[...this.ball],dir,distance,reduced,contact:cat?650:0};
+    this.lastPlay=this.time;
+    if(withBall && !reduced) {
+      this.planPasses(ready,cat,now);
+      return true;
+    }
+    if(fast && !reduced && this.random()<.2) {
+      const nearby=ready.find(p=>adult(p,now) && !this.actions.has(p.id) &&
+        this.time-(this.startled.get(p.id)??-Infinity)>=60000 && Math.abs(home(p,now,this.compact)[0]-start[0])<35);
+      if(nearby) {
+        this.startled.set(nearby.id,this.time);
+        this.actions.set(nearby.id,{type:"startled",start:this.time,until:this.time+760});
+      }
+    }
+    return true;
+  }
+  planPasses(ready,first,now) {
+    const r=this.run;
+    r.passes=[];
+    let from=r.origin,dir=r.dir,at=r.contact,player=first;
+    const remaining=ready.filter(c=>c!==first);
+    const limit=3+Math.floor(this.random()*3);
+    // Each swat is both the end of one roll and the start of the next.
+    do {
+      const relay=remaining.length && r.passes.length+1<limit;
+      const to=relay?[50+dir*(18+this.random()*15),89+this.random()*18]:[50+dir*this.random()*20,115];
+      const duration=relay?800+this.random()*250:1150;
+      const start=player===first?r.start:home(player,now,this.compact);
+      if(player) this.actions.delete(player.id);
+      r.passes.push({id:player?.id,start,at,dir,from,to,duration,hop:player && !adult(player,now)?11:5});
+      at+=duration;
+      if(!relay) break;
+      // Prefer a receiver near the landing spot. Each cat gets one turn.
+      remaining.sort((a,b)=>Math.abs(home(a,now,this.compact)[0]-to[0])-Math.abs(home(b,now,this.compact)[0]-to[0]));
+      player=remaining.shift();
+      from=to;
+      dir=-dir;
+    } while(player);
+    r.duration=at;
+  }
+  tapSpoon(state,now) {
+    const count=regularCount(state);
+    if(!count || this.run) return;
+    if(state.reduced) return "Turn off Reduced Motion to play with the teaspoon.";
+    const cats=roomCats(state);
+    const kittens=cats.filter(c=>!adult(c,now));
+    if(!kittens.length) return "Bring a kitten into this room to play with the teaspoon.";
+    const kitten=kittens.find(c=>!this.busy(c.id,now));
+    if(!kitten) return "Wait until a kitten is free.";
+    if(!this.playWithSpoon(cats,kitten,now,count)) return "Two more cats need to be awake and free to play.";
+  }
+  playWithSpoon(cats,kitten,now,count,spontaneous=false) {
+    if(!count || adult(kitten,now) || this.run || spontaneous && this.time-this.lastPlay<20000 || this.busy(kitten.id,now)) return false;
+    const players=cats.filter(c=>c!==kitten && !this.busy(c.id,now) &&
+      !["sleep","startled"].includes(this.actions.get(c.id)?.type)).slice(0,2);
+    if(players.length<2) return false;
+    const [x,y]=spoonHome(count);
+    const start=this.position(kitten,now);
+    const positions=players.map((c,i)=>({id:c.id,from:this.position(c,now),spot:[i?68:32,54]}));
+    for(const c of [kitten,...players]) this.actions.delete(c.id);
+    const passes=[];
+    let from=[x/9.6,59];
+    for(let i=0;i<4;i++) {
+      const side=i%2;
+      const to=[side?43:58,side?59:61];
+      passes.push({id:players[side].id,start:positions[side].spot,
+        from,to,dir:side?-1:1,at:spoonLand+550+i*900,duration:900,hop:2});
+      from=to;
+    }
+    this.run={id:kitten.id,start,at:this.time,duration:passes.at(-1).at+1550,passes,
+      spoon:{home:[x,y],x,y,angle:-8,positions}};
+    this.lastPlay=this.time;
+    return true;
+  }
+  moveSpoon(elapsed) {
+    const {spoon,passes}=this.run;
+    const [x,y]=spoon.home;
+    const fall=clamp((elapsed-spoonTap)/(spoonLand-spoonTap));
+    if(elapsed<passes[0].at) {
+      spoon.x=x;
+      spoon.y=lerp(y,passes[0].from[1]*5.7,fall**2);
+      spoon.angle=-8+fall*188;
+      return;
+    }
+    const pass=passes.findLast(p=>elapsed>=p.at);
+    const t=clamp((elapsed-pass.at)/pass.duration);
+    spoon.x=lerp(pass.from[0],pass.to[0],ease(t))*9.6;
+    spoon.y=lerp(pass.from[1],pass.to[1],ease(t))*5.7-Math.sin(t*Math.PI)*9;
+    spoon.angle=180+(passes.indexOf(pass)%2?1-ease(t):ease(t))*150;
+  }
+  swat(id) {
+    const r=this.run;
+    if(!r?.passes) return null;
+    const elapsed=this.time-r.at;
+    return r.passes.find(p=>p.id===id && elapsed>=p.at-650 && elapsed<=p.at+740);
+  }
+  position(c,now) {
+    const [x,y]=home(c,now,this.compact),a=this.actions.get(c.id);
+    const run=this.run;
+    if(run?.spoon && run.id===c.id) {
+      const elapsed=this.time-run.at;
+      const t=clamp(Math.min(elapsed,run.duration-elapsed)/800);
+      const [sx,sy]=elapsed<800?run.start:[x,y];
+      const [spoonX]=run.spoon.home;
+      return [lerp(sx,(spoonX+22)/9.6,t),lerp(sy,27,t)-Math.sin(t*Math.PI)*10];
+    }
+    const pass=this.swat(c.id);
+    if(pass) {
+      const ms=this.time-run.at-pass.at;
+      const t=clamp(ms<0?1+ms/650:1-(ms-140)/600);
+      const reach=widthFor(c,now,this.compact)*.45;
+      const origin=ms<0 || run.spoon?pass.start:[x,y];
+      return [lerp(origin[0],pass.from[0]-pass.dir*reach,t),
+        lerp(origin[1],pass.from[1]-reach,t)-Math.sin(t*Math.PI)*(pass.hop+3)];
+    }
+    const player=run?.spoon?.positions.find(p=>p.id===c.id);
+    if(player) {
+      const elapsed=this.time-run.at;
+      const t=clamp(Math.min(elapsed-spoonTap,run.duration-elapsed)/500);
+      const [sx,sy]=elapsed<spoonLand?player.from:[x,y];
+      return [lerp(sx,player.spot[0],t),lerp(sy,player.spot[1],t)-Math.sin(t*Math.PI)*5];
+    }
+    if(run?.id===c.id && !run.reduced && !run.passes) {
+      const elapsed=this.time-run.at;
+      const [sx,sy]=run.start;
+      const [,by]=run.origin;
+      const contactX=Math.max(23,Math.min(77,sx));
+      const endX=Math.max(16,Math.min(84,contactX+run.dir*run.distance));
+      if(elapsed<650) {
+        const t=elapsed/650;
+        return [lerp(sx,contactX,t),lerp(sy,by-9,t)-Math.sin(t*Math.PI)*9];
+      }
+      if(elapsed<1650) return [lerp(contactX,endX,ease((elapsed-650)/1000)),by-9];
+      const t=clamp((elapsed-1650)/(run.duration-1650));
+      return [lerp(endX,x,t),lerp(by-9,y,t)-Math.sin(t*Math.PI)*5];
+    }
+    if(!a) return [x,y];
+    const elapsed=this.time-a.start;
+    if(a.phase?.target && !a.instant) {
+      const [tx,ty]=a.phase.target;
+      const returning=a.phase.returnHome && this.time>a.until-walkMs;
+      const t=ease(returning?(a.until-this.time)/walkMs:elapsed/walkMs);
+      const [sx,sy]=returning?[x,y]:a.from;
+      return [lerp(sx,tx,t),lerp(sy,ty,t)-Math.sin(t*Math.PI)*4];
+    }
+    if(a.type==="startled") return [x,y-Math.sin(elapsed/760*Math.PI)*4];
+    if(a.seat===undefined) return [x,y];
+    const target=a.seat===2?{x:475,y:324}:a.seat===3?{x:475,y:260}:roomSeats(this.room)[a.seat];
+    const px=target.x/9.6,py=target.y/5.7-widthFor(c,now,this.compact)*.45*960/570;
+    if(a.instant) return [px,py];
+    const t=clamp(Math.min(elapsed,a.until-this.time)/900);
+    return [lerp(x,px,t),lerp(y,py,t)-Math.sin(t*Math.PI)*9];
+  }
+  frame(state,now,delta) {
+    this.time+=delta;
+    this.room=state.currentRoom;
+    const cats=roomCats(state);
+    const visible=new Set(cats.map(c=>c.id));
+    for(const [id,a] of this.actions) if(!visible.has(id) || (!a.phase && this.time>=a.until)) this.release(id);
+    this.syncCare(state,now);
+    if(this.run) {
+      const r=this.run,elapsed=this.time-r.at;
+      if(r.id && !visible.has(r.id) || r.passes?.some(p=>p.id && !visible.has(p.id)) ||
+        !state.ballOut && r.withBall || r.spoon && (state.reduced || !state.owned.includes("regulars"))) {
+        this.run=null;
+        this.ball=[...ballHome];
+      } else {
+        if(r.spoon) this.moveSpoon(elapsed);
+        else if(r.passes && elapsed>=r.contact) {
+          const p=r.passes.findLast(p=>elapsed>=p.at);
+          const t=clamp((elapsed-p.at)/p.duration);
+          const bounce=Math.abs(Math.sin(t*Math.PI*2))*(1-t)**2*p.hop;
+          this.ball=[lerp(p.from[0],p.to[0],ease(t)),lerp(p.from[1],p.to[1],t)-bounce];
+          this.angle=(this.ball[0]-ballHome[0])*18;
+          r.hits=p.id?r.passes.indexOf(p)+1:0;
+        }
+        if(elapsed>=r.duration) this.run=null;
+      }
+    }
+    if(this.litter && this.time>=this.litter.at) {
+      const {ids}=this.litter;
+      this.litter=null;
+      const candidates=cats.filter(c=>ids.includes(c.id) && c.adultAt>now+2600 &&
+        (!this.actions.has(c.id) || this.actions.get(c.id).type==="sit"));
+      if(candidates.length && !state.reduced && this.random()<.75) {
+        const kitten=candidates[Math.floor(this.random()*candidates.length)];
+        const count=regularCount(state);
+        if(!count || this.random()>=.35 || !this.playWithSpoon(cats,kitten,now,count,true)) {
+          this.play(cats,now,state.ballOut && this.random()<.8,true,kitten);
+        }
+      }
+    }
+    const available=cats.filter(c=>!this.actions.has(c.id) && !this.busy(c.id,now));
+    const awake=available.filter(c=>adult(c,now));
+    if(this.time>=this.nextPlay) {
+      this.nextPlay=this.time+this.interval(75,120);
+      if(!this.run && !state.reduced && state.ballOut && awake.length && this.random()<.25) this.play(cats,now,true,true,awake[0]);
+    }
+    if(this.time>=this.nextQuiet) {
+      this.nextQuiet=this.time+this.interval(15,30);
+      if(!this.run && available.length && this.random()<.5) {
+        const c=available[Math.floor(this.random()*available.length)];
+        const first=this.random()<.5?0:1;
+        const bench=this.room===1 && state.owned.includes("bench") && this.random()<.25 && this.sit(c,this.room,3,false,state.reduced);
+        if(!bench && !this.sit(c,this.room,first,false,state.reduced) && !this.sit(c,this.room,1-first,false,state.reduced)) {
+          this.actions.set(c.id,{type:"habit",start:this.time,until:this.time+8000});
+        }
+      }
+    }
+    if(this.time>=this.nextSleep) {
+      this.nextSleep=this.time+this.interval(25,45);
+      const sleeping=[...this.actions.values()].filter(a=>a.type==="sleep").length;
+      const candidates=cats.filter(c=>adult(c,now) && !this.busy(c.id,now) && (!this.actions.has(c.id) || this.actions.get(c.id).type==="sit"));
+      if(!this.run && sleeping<Math.floor(cats.length/2) && candidates.length) {
+        const c=candidates[Math.floor(this.random()*candidates.length)];
+        const a=this.actions.get(c.id);
+        if(a) {
+          a.type="sleep";
+          a.until=this.time+this.interval(30,80);
+        } else if(state.active.includes("cozy") && ![...this.actions.values()].some(a=>a.seat===2)) {
+          this.actions.set(c.id,{type:"sleep",seat:2,instant:state.reduced,start:this.time,until:this.time+this.interval(30,80)});
+        } else if(!this.sit(c,this.room,0,true,state.reduced) && !this.sit(c,this.room,1,true,state.reduced)) {
+          this.actions.set(c.id,{type:"sleep",start:this.time,until:this.time+this.interval(30,80)});
+        }
+      }
+    }
+  }
+}
+const activity=new RoomActivity();
+let viewKey="",sceneRoom=0,lastFrame=null,frameId=null;
+function stopScene() {
+  activity.clear();
+  activity.arrange(roomCats(s),s.owned.includes("regulars"));
+  lastFrame=null;
+  if(frameId!==null) cancelAnimationFrame(frameId);
+  frameId=null;
+  paintScene();
+  if(!document.hidden) startScene();
+}
+function scheduleLitter(cats) { activity.schedule(cats); }
+function rollBall() {
+  if(s.ballOut) {
+    activity.play(roomCats(s),Date.now(),true,false,null,s.reduced);
+    paintScene();
+  }
+}
+function renderScene() {
+  const change=sceneRoom!==s.currentRoom;
+  if(change) {
+    activity.clear();
+    $("scene").style.setProperty("--direction",sceneRoom?Math.sign(s.currentRoom-sceneRoom):0);
+    sceneRoom=s.currentRoom;
+    activity.room=sceneRoom;
+    $("scene").classList.remove("arrive");
+    void $("scene").offsetWidth;
+    if(!s.reduced) $("scene").classList.add("arrive");
+    $("visitor").replaceChildren();
+  }
+  const key=[s.currentRoom,total(s),s.owned.join(),s.active.join(),s.sky,s.rail.join(),regulars(s).join()].join("/");
+  if(viewKey!==key) {
+    if(!change) $("scene").classList.remove("arrive");
+    if(!window.harbor3D) $("view").innerHTML=cafe(s);
+    viewKey=key;
+  }
+  const cats=roomCats(s);
+  activity.arrange(cats,s.owned.includes("regulars"));
+  $("meals").replaceChildren();
+  for(const el of [...$("animals").children]) if(!cats.some(c=>el.id==="pet"+c.id)) {
+    activity.release(Number(el.id.slice(3)));
+    el.remove();
+  }
+  for(const c of cats) {
+    let pet=$("pet"+c.id);
+    if(!pet) {
+      pet=document.createElement("button");
+      pet.id="pet"+c.id;
+      pet.dataset.action="cat "+c.id;
+      pet.style.setProperty("--delay",-(c.id%12)+"s");
+      $("animals").append(pet);
+    }
+    pet.setAttribute("aria-label",c.name+" · "+sex(c)+" · "+age(c));
+  }
+  if(!window.harbor3D && change && cats.length && !activity.busy(cats[0].id,Date.now())) activity.sit(cats[0],s.currentRoom,0,false,true);
+  const toy=$("ball");
+  const count=regularCount(s);
+  const spoonButton=$("spoonButton");
+  spoonButton.hidden=!count;
+  if(window.harbor3D){
+    if(!cats.some(c=>c.id===selected)) harbor3D.closeup(false);
+    toy.innerHTML=s.ballOut?btn("roll","","",false,'id="roll3" aria-label="Roll yarn ball"'):"";
+    paintScene();
+    return;
+  }
+  if(count) {
+    const [x,y]=spoonHome(count);
+    spoonButton.style.left=x/9.6+"%";
+    spoonButton.style.top=y/5.7+"%";
+  }
+  if(!s.ballOut) toy.replaceChildren();
+  else if(!toy.firstChild || toy.dataset.color!==String(s.ballColor)) {
+    toy.dataset.color=s.ballColor;
+    toy.innerHTML=btn("roll",yarn(s.ballColor),"yarn",false,'aria-label="Roll Yarn Ball"');
+  }
+  paintScene();
+}
+function paintScene() {
+  const now=Date.now();
+  activity.syncCare(s,now);
+  syncCareControls(now);
+  if(window.harbor3D){
+    harbor3D.frame(s,roomCats(s),selected,activity,now);
+    return;
+  }
+  const petting=new Set();
+  for(const c of roomCats(s)) {
+    const pet=$("pet"+c.id);
+    if(!pet) continue;
+    const a=activity.actions.get(c.id), type=a?.type||"";
+    const pass=activity.swat(c.id);
+    const run=activity.run;
+    const sprint=run?.id===c.id && !run.passes;
+    const sleep=type==="sleep";
+    const [x,y]=activity.position(c,now);
+    const width=widthFor(c,now,activity.compact);
+    const localMeal=type==="food" && (a.instant || !a.phase.target);
+    const visiting=a?.phase?.guestX!=null && !a.instant;
+    const walking=visiting && (activity.time-a.start<walkMs ||
+      a.phase.returnHome && a.until-activity.time<walkMs);
+    if(visiting && type==="love" && !walking) petting.add(a.phase.guestX);
+    const meal=type==="food" && a.phase.portable && a.phase.target && !a.instant;
+    const dish=$("dish"+c.id);
+    if(meal && !dish) {
+      const [x,y]=a.phase.target;
+      $("meals").insertAdjacentHTML("beforeend",`<div id="dish${c.id}" style="left:${x+4}%;top:${y+9}%">${svg("0 0 48 48",bowl(true))}</div>`);
+    } else if(dish && !meal) dish.remove();
+    const art=[field(c.g),c.wear,c.name,sleep,type==="food",localMeal].join("/");
+    if(pet.dataset.art!==art) {
+      pet.dataset.art=art;
+      pet.innerHTML=`<span class="actor">${sleep?sleepingCat(field(c.g),c.wear):portrait(c,true)}<span class="prop">${localMeal?svg("0 0 48 48",bowl(true)):""}</span>
+        <span class="reaction">${icon(type==="food"?"mad":"love")}</span></span><span class="nameTag">${label(c)}</span>`;
+    }
+    const watching=run?.spoon && run.id===c.id;
+    const player=run?.spoon?.positions.find(p=>p.id===c.id);
+    const contact=pass || (sprint?run:null);
+    const elapsed=contact?activity.time-run.at-(pass?.at??run.contact):0;
+    let pose=contact?(run.reduced || Math.abs(elapsed)<140?"pawing":elapsed< -470?"crouch":"running"):type;
+    if(watching) {
+      const ms=activity.time-run.at;
+      pose=ms<800 || ms>run.duration-800?"running":ms<spoonTap-170?"crouch":ms<spoonTap+160?"pawing":"watching";
+      pet.style.setProperty("--gaze",Math.max(-1,Math.min(1,(run.spoon.x-run.spoon.home[0]-22)/90)));
+    } else if(player && !pass) {
+      const ms=activity.time-run.at;
+      if(ms>=spoonTap && ms<run.duration-500) pose=ms<spoonTap+500?"running":"crouch";
+      else if(ms>=run.duration-500) pose="running";
+    }
+    const cls="pet habit"+c.id%3+" "+pose+(watching?" spoon-kitten":"")+(localMeal?" local-meal":"")+(walking?" walking":"")+(selected===c.id?" chosen":"");
+    if(pet.className!==cls) pet.className=cls;
+    if(pet.style.left!==x+"%") pet.style.left=x+"%";
+    if(pet.style.top!==y+"%") pet.style.top=y+"%";
+    if(pet.style.zIndex!==String(Math.round(y))) pet.style.zIndex=Math.round(y);
+    if(pet.style.getPropertyValue("--width")!==width+"%") {
+      pet.style.setProperty("--width",width+"%");
+    }
+    if(pet.firstChild.style.width!==width+"cqw") pet.firstChild.style.width=width+"cqw";
+    const direction=watching?-1:contact && !run.reduced?contact.dir:player?.spot[0]>50?-1:1;
+    if(pet.style.getPropertyValue("--face")!==String(direction)) pet.style.setProperty("--face",direction);
+  }
+  guestSeats[regularCount(s)].forEach((x,slot)=>$("regular"+slot)?.classList.toggle("petting",petting.has(x)));
+  const spoon=$("teaspoon");
+  if(spoon) {
+    $("spoonButton").disabled=!!activity.run;
+    const moving=activity.run?.spoon;
+    if(moving || spoon.dataset.moving) {
+      const remaining=moving?activity.run.duration-(activity.time-activity.run.at):0;
+      const onFloor=remaining>250;
+      const [x,y]=onFloor?[moving.x,moving.y]:spoonHome(regularCount(s));
+      spoon.setAttribute("transform",`translate(${x} ${y}) rotate(${onFloor?moving.angle:-8})`);
+      spoon.style.opacity=moving?clamp(Math.abs(remaining-250)/250):1;
+      spoon.dataset.moving=moving?"yes":"";
+    }
+  }
+  const ball=$("ball").firstElementChild;
+  if(ball) {
+    ball.style.left=activity.ball[0]+"%";
+    ball.style.top=activity.ball[1]+"%";
+    ball.firstChild.style.rotate=activity.angle+"deg";
+    const hits=activity.run?.hits||0;
+    if(ball.dataset.hits!==String(hits)) {
+      ball.dataset.hits=hits;
+      ball.querySelector(".rally")?.remove();
+      if(hits) ball.insertAdjacentHTML("beforeend",`<span aria-hidden="true" class="rally">${hits>1?"×"+hits:"✦"}</span>`);
+    }
+  }
+}
+function animateScene(time) {
+  frameId=null;
+  if(!document.hidden && !panel.open && !detail.open && !confirmBox.open) {
+    activity.frame(s,Date.now(),lastFrame===null?0:Math.min(100,time-lastFrame));
+    paintScene();
+    lastFrame=time;
+  } else lastFrame=null;
+  frameId=requestAnimationFrame(animateScene);
+}
+function startScene() {
+  if(frameId===null) frameId=requestAnimationFrame(animateScene);
+}

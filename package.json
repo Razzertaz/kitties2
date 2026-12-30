@@ -1,0 +1,25 @@
+{
+  "name": "kitties2",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.html",
+  "scripts": {
+    "test": "node run-tests.cjs",
+    "build": "esbuild harbor.js --bundle --minify --outfile=assets/harbor.js",
+    "smoke": "node smoke.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource/fraunces": "^6.0.3",
+    "@fontsource/nunito": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  },
+  "private": true
+}

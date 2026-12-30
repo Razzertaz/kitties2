@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kitties 2 · Harbor Café</title>
+  <link rel="stylesheet" href="style.css?v=5-shop-rotation">
+  <script defer src="genetics.js?v=5-shop-hair"></script>
+  <script defer src="cats.js?v=5-orange"></script>
+  <script defer src="game.js?v=5-shop-rotation"></script>
+  <script defer src="scene.js?v=5-orange"></script>
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="assets/harbor.js"></script>
+  <script defer src="sound.js"></script>
+  <script defer src="ui.js?v=5-shop-hair"></script>
+</head>
+<body>
+  <main>
+    <header id="top"></header>
+    <aside id="warning" role="alert" hidden></aside>
+    <div class="layout">
+      <div id="cafeArea">
+      <nav id="roomNav" aria-label="Café controls"></nav>
+      <section id="scene" aria-label="Harbor Café">
+        <div id="view"></div>
+        <div id="animals"></div>
+        <div id="meals" aria-hidden="true"></div>
+        <div id="toy">
+          <div id="ball"></div>
+          <button id="spoonButton" data-action="spoon" aria-label="Let a kitten knock the teaspoon off the table" title="Play with the teaspoon" hidden></button>
+        </div>
+        <button id="careKitButton" type="button" data-action="kit" aria-label="Care for all cats" title="Café Care Kit · Care for all cats" hidden disabled></button>
+        <div class="camera">
+          <button data-action="turn -1" aria-label="Rotate left">↶</button>
+          <button data-action="turn 1" aria-label="Rotate right">↷</button>
+          <button data-action="capture" title="Save a photo without labels">Save PNG</button>
+          <button data-action="zoom" id="zoom">Portrait</button>
+        </div>
+        <div id="visitor" role="status"></div>
+      </section>
+      </div>
+      <section id="profile" aria-label="Cat profile"></section>
+      <nav id="menu" aria-label="Café menu"></nav>
+      <aside id="advice"></aside>
+    </div>
+  </main>
+  <dialog id="panel" aria-labelledby="heading"></dialog>
+  <dialog id="detail" aria-labelledby="detailTitle"></dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle"></dialog>
+  <div id="notice" role="status"></div>
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
+</body>
+</html>

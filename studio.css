@@ -1,0 +1,92 @@
+@font-face{font-family:Fraunces;src:url(assets/fraunces-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:Nunito;src:url(assets/nunito-latin-700-normal.woff2);font-weight:100 900}
+:root{--plum:#273f40;--green:#14675e;--light:#fffdf6;--line:#dfd7c5;--paper:#f6f1e4;font-family:Nunito,sans-serif}
+body{background:radial-gradient(ellipse at 30% 0,#fffcef,transparent 58%),radial-gradient(#856c4413 1px,transparent 1.5px) 0 0/14px 14px,#f6f0df}
+h1,h2,h3,#roomNav strong{font-family:Fraunces,Georgia,serif;letter-spacing:-.04em}
+main{max-width:1510px;padding:clamp(12px,2vw,30px)}
+header{margin-bottom:18px}
+h1{color:#145c56;font-size:clamp(30px,3.55vw,52px)}
+h1 b{display:grid;place-items:center;transform:rotate(9deg);color:white;background:#e57052;font-size:.57em;width:1.26em;height:1.26em;border-radius:33%;box-shadow:0 3px #b84d39}
+button,select{box-shadow:0 2px 0 #533c2414;border-radius:15px}
+button.primary{box-shadow:inset 0 1px #ffffff38,0 3px #0f4944}
+.balance{border-radius:24px;padding:7px 12px;background:#eddab573}
+.links button{border-radius:24px}
+.links .settings{padding:10px}
+.settings span{display:none}
+.layout{grid-template-columns:minmax(0,1fr) clamp(326px,26vw,385px);gap:16px 21px}
+#scene,#profile,dialog,#advice{box-shadow:0 4px 0 #96563118,0 12px 30px #7f513010}
+#cafeArea{position:relative;align-self:start}
+#scene{border:0;outline:1px solid #6f473635;isolation:isolate}
+#view canvas{width:100%;height:100%;display:block}
+#roomNav:not(:empty){margin-bottom:12px}
+#roomNav strong{font-size:clamp(21px,2vw,30px);margin-right:auto;display:flex;align-items:center;gap:11px}
+#roomNav strong:before{content:"";width:10px;height:10px;background:#449c77;border-radius:50%;box-shadow:0 0 0 5px #449c7720;margin-left:6px}
+#roomNav button,#roomNav select{border-radius:22px;min-height:39px}
+.engine #animals,.engine #toy{inset:0;container-type:normal}
+.engine .hit,.engine #roll3{background:transparent!important;position:absolute;transform:translate(-50%,-50%)!important;width:var(--size);height:calc(var(--size)*1.58);min-height:0;min-width:0;padding:0;border:0;box-shadow:none;pointer-events:auto}
+.hit:after{content:attr(data-name);position:absolute;top:104%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:.2em .85em;background:#fff9e9;box-shadow:0 3px 6px #50261138;border-radius:20px;font-size:clamp(10px,1.52cqw,17px)}
+.hit.active:after{background:#154f4b;color:#fff9e9}
+#animals:has(:nth-child(7)) .hit:not(.active,:hover,:focus-visible):after{display:none}
+.engine #roll3{--size:6%;z-index:60}
+.engine #toy{z-index:61}
+.engine #spoonButton,.engine #careKitButton{z-index:62;transform:translate(-50%,-50%);min-height:0;min-width:0}
+.engine #spoonButton{height:7%}
+.engine #spoonButton:hover,.engine #roll3:hover,.engine #careKitButton:hover{outline:2px dashed ivory}
+.camera{position:absolute;right:2%;top:3%;z-index:70;display:none;gap:6px}
+.engine .camera{display:flex}
+.camera button{border:1px solid #ffffff70;border-radius:26px;background:#194341d9;color:white;font-size:clamp(11px,1.55cqw,16px);min-height:0;min-width:0;padding:.48em .94em;backdrop-filter:blur(8px)}
+.camera button:hover:not(:disabled){background:#216158}
+#scene:not(.closeup) .camera button:not(#zoom),.closeup :is(#animals,#toy,#careKitButton){display:none}
+#profile{justify-content:space-evenly;gap:6px;padding:16px 19px;position:relative;background:linear-gradient(#fffdf8,#fff9ec)}
+#profile .portrait{order:-1;background:radial-gradient(ellipse at 50% 90%,#ffde98,transparent 70%),repeating-linear-gradient(45deg,#f9ebce,#f9ebce 7px,#fbefd7 7px,#fbefd7 14px);border-radius:16px;padding:6px}
+#profile .portrait>.cat{width:clamp(102px,9vw,140px)}
+.coatNumber{position:absolute;right:10px;bottom:8px;font-size:12px;color:#946245;letter-spacing:.08em}
+#profile .profileTop{flex-direction:row;gap:10px;flex-wrap:wrap}
+#profile .profileTop h2{width:auto;font-size:clamp(18px,calc(135cqw / var(--chars)),30px)}
+#profile .age{color:#256153;background:#e5efde}
+#profile .habit,#profile .traits{min-height:0;font-size:14px}
+#profile .habit{font-style:normal}
+#profile .genes span{font-size:14px}
+#profile .care button{font-size:14px;gap:5px}
+#profile .care button.primary:last-child{background:#b54847;border-color:#913737;box-shadow:0 3px #813a39}
+#profile .cat-activity{font-size:12px;color:#a24533}
+#profile>.home,#profile>[data-action^="lockCat"]{min-height:36px;padding:6px}
+#menu button,#advice{min-height:65px;font-size:clamp(14px,1.3vw,19px)}
+#menu button{padding:8px;gap:8px}
+#advice{font-size:14px;background:#f4dfb6;justify-content:center;text-align:center;padding:8px;gap:7px}
+#advice button{padding:5px 10px;min-height:37px}
+#advice svg{width:22px}
+dialog::backdrop{background:#0d2f32a3;backdrop-filter:blur(5px)}
+@media(max-width:1050px){
+.layout{grid-template-columns:minmax(0,1fr) 309px;gap:12px}
+#profile{padding:12px}
+#menu button{flex-direction:column;gap:3px}
+#cafeArea{align-self:center}
+.balance{padding:5px}
+}
+@media(max-width:760px){
+.layout{display:flex}
+#menu{order:0}
+#profile{order:1}
+#profile .portrait>.cat{width:100px}
+#roomNav strong{font-size:19px}
+#roomNav:not(:empty){margin-bottom:8px}
+#scene{border-radius:17px}
+#menu button{min-height:56px;font-size:13px;padding:5px 1px}
+#menu svg{width:23px}
+#roomNav button{font-size:13px;padding:5px}
+.links button{padding:6px}
+.camera button{padding:4px 9px}
+}
+@media(max-width:400px){.balance{padding:3px}.identity{font-size:11px}.identity h1{font-size:25px}#roomNav strong{font-size:17px}}
+.findPair{margin:8px 0 16px;background:#d7ece6;border-color:#94bdae;color:#15544b}
+#roomNav [data-action=music]{font-size:20px;line-height:1;padding:8px}
+#roll3:not([data-hits=""]):after{content:attr(data-hits);position:absolute;bottom:94%;background:#ffefd2;color:#8e4839;border-radius:20px;padding:2px 6px}
+@media(min-width:761px) and (max-height:820px){
+main{padding-block:12px;max-width:min(1460px,170vh)}
+header{margin-bottom:10px}
+#profile{gap:4px;padding-block:12px}
+#profile .portrait>.cat{width:95px}
+#menu button,#advice{min-height:54px}
+.layout{row-gap:12px}
+}

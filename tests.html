@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kitties · Acceptance Tests</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="genetics.js"></script>
+  <script defer src="game.js"></script>
+  <script defer src="cats.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="tests.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Kitties · Acceptance Tests</h1>
+    <p>These checks use isolated data and a controlled clock. They never access your saved café.</p>
+    <h2 id="summary"></h2>
+    <ol id="results"></ol>
+    <h2>Ten-minute simulations</h2>
+    <p>Each run starts with 24 photos, an equipped café, and an empty wallet. Purchases are made as soon as the requirements are met.</p>
+    <div id="pace"></div>
+    <h2>All 480 portraits</h2>
+    <div id="portraits" class="grid"></div>
+  </main>
+</body>
+</html>

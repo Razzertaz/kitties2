@@ -1,0 +1,568 @@
+* {box-sizing:border-box}
+:root {
+  --paper:#fff4df;
+  --plum:#36283a;
+  --green:#20695d;
+  --apricot:#f3a36c;
+  --line:#dfcbb1;
+  --light:#fffaf0;
+  color:var(--plum);
+  font:16px/1.4 "Trebuchet MS",system-ui,sans-serif;
+}
+body {margin:0;background:radial-gradient(ellipse at 15% 0%,#fffaef,transparent 65%),var(--paper);min-height:100vh}
+main {max-width:1390px;margin:auto;padding:clamp(12px,2.4vw,36px)}
+h1,h2,h3,p {margin:0}
+h1,h2,h3 {font-family:Georgia,serif;line-height:1.15}
+h1 {display:flex;align-items:center;font-size:clamp(32px,3.8vw,54px);letter-spacing:-.05em;gap:8px}
+h1 svg {width:.85em;transform:rotate(-15deg)}
+h2 {font-size:clamp(26px,2.4vw,38px);overflow-wrap:anywhere}
+h3 {font-size:23px;margin:20px 0 12px}
+p {margin:10px 0}
+small {font-size:14px;color:#685361}
+svg {display:block;width:26px;flex-shrink:0}
+button,select {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;min-width:44px;border-radius:14px;padding:9px 16px;
+  background:var(--light);color:inherit;border:1px solid var(--line);
+  font:inherit;font-weight:700;cursor:pointer;box-shadow:0 2px 0 #7c523321;
+  transition:background .15s,transform .15s;
+}
+button:hover:not(:disabled) {background:#ffe5c3;transform:translateY(-1px)}
+button:active:not(:disabled) {transform:translateY(1px)}
+button:disabled {opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible {outline:4px solid #b14526;outline-offset:3px}
+.primary {background:var(--green);color:white;border-color:#164f46}
+.primary:hover:not(:disabled) {background:#174d46}
+.gold,.albumButton {background:#ffe4ae;border-color:#e4b46e}
+.danger {background:#973d37;color:white}
+.danger:hover:not(:disabled) {background:#73242d}
+header,.identity,.links,.balance,.price,.status,.actions,.tabs,.profileTop,.product,label {
+  display:flex;align-items:center;gap:10px
+}
+header,.profileTop,.product,label {justify-content:space-between}
+header {margin-bottom:24px;flex-wrap:wrap}
+.identity {gap:clamp(12px,2vw,32px)}
+.balance,.price {gap:6px;white-space:nowrap;font-weight:bold}
+.price svg {width:23px}
+.layout {display:grid;grid-template-columns:minmax(0,2.15fr) minmax(330px,1fr);gap:20px 24px}
+#scene,#profile,#advice,dialog {border:1px solid var(--line);border-radius:26px;background:var(--light);box-shadow:0 6px 0 #a06d4520,0 12px 30px #633f2c0d}
+#scene {position:relative;overflow:hidden;border:4px solid #fffaf0;outline:1px solid #d5ad85;align-self:start;aspect-ratio:960/570;container-type:inline-size}
+.harbor {width:100%;height:100%}
+#view {position:absolute;inset:0}
+/* Match the original 960 × 570 coordinates inside the larger café viewBox. */
+#animals,#toy,#meals {position:absolute;inset:0 10% 20%;container-type:inline-size;pointer-events:none}
+#profile {padding:clamp(16px,1.8vw,28px);display:flex;flex-direction:column;justify-content:center;text-align:center;gap:12px;min-width:0}
+.profileTop {flex-direction:column;justify-content:center;gap:4px;container-type:inline-size}
+#profile .profileTop h2 {
+  width:100%;height:38px;line-height:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:clamp(18px,calc(158cqw / var(--chars)),32px);
+}
+.profileTop .age {max-width:100%;font-size:13px;font-variant-numeric:tabular-nums;padding:4px 12px}
+.profileTop .rest:not(:empty) {display:inline}
+.profileTop .rest:not(:empty)::before {content:" · "}
+.age {flex-shrink:0;background:#f8e6c6;padding:6px 12px;border-radius:24px;font-size:14px;font-weight:bold}
+.portrait {position:relative;display:flex;justify-content:center;background:radial-gradient(ellipse,#ffe2bb 0%,#fff2dc 50%,transparent 71%)}
+.portrait>.cat {width:clamp(145px,15vw,205px)}
+.traits {font-weight:bold;font-size:15px}
+#profile .habit,#profile .traits {min-height:2lh;align-content:center;text-wrap:balance}
+.genes {display:flex;gap:5px;justify-content:center}
+.genes span {padding:5px 0;min-width:0;flex:1;background:#f7ebd8;border:1px solid #ead4b8;border-radius:9px;font:700 17px/1.4 monospace;text-align:center}
+.care,.parents {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.care button {padding:10px 6px;min-height:50px}
+.ready {background:#d6eddb;color:#13574d;border-color:#91bea1}
+.habit {font-size:15px;font-style:italic;min-height:2.7em;margin:0;color:#6b5260}
+.home {width:100%}
+#profile small {font-size:13px}
+#menu {display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+#menu button {border-radius:18px;min-height:68px;font-size:18px}
+#menu svg {width:32px}
+#advice {display:flex;align-items:center;gap:12px;padding:12px 18px;font-size:15px;background:#ffe6c4;border-color:#efc99d;border-radius:18px}
+#advice>svg {width:30px;transform:rotate(-16deg)}
+.target {font-size:14px;text-align:left}
+#warning {background:#ffdfb6;padding:12px;margin-bottom:16px;border-radius:14px}
+#warning button {margin:4px}
+dialog {width:min(980px,94vw);max-width:94vw;max-height:90dvh;padding:0 24px 24px;color:inherit;overflow-wrap:anywhere}
+dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
+#detail,#confirm {width:min(550px,94vw)}
+.dialogHead {display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;background:var(--light);padding:19px 0 15px;z-index:5}
+.close {font-size:28px;padding:0;width:44px}
+.tabs,.actions {flex-wrap:wrap;margin:8px 0 16px}
+.grid {display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tile,.parent,.guide,.postcard,.product {border:1px solid var(--line);border-radius:16px;background:#fff3df;padding:14px}
+.tile,.parent {display:flex;flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;gap:7px;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.tile>span,.tile>strong,.tile>small {max-width:100%}
+.tile>strong {font-size:16px}
+.tile>svg,.tile>div>svg,.parent>svg {width:100%;max-width:124px}
+.tile .genes,.parent .genes {width:100%;max-width:270px}
+.tile .genes span {font-size:14px;background:var(--light)}
+.tile .genes {gap:2px}
+.tile button {margin-top:auto}
+.coatTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.coatTabs button {display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 4px}
+.coatTabs svg {width:clamp(34px,10vw,58px);height:auto;flex-shrink:0}
+.coatTabs small {display:block;font-weight:500;color:inherit}
+@media (max-width:480px) {
+  .coatTabs button {gap:4px;font-size:14px}
+  .tile .genes,.parent .genes {gap:1px}
+}
+.silhouette {filter:brightness(.5) saturate(.4);opacity:.33}
+.silhouette svg {filter:brightness(0)}
+.marked {background:#d3edda;outline:2px solid var(--green)}
+.status {font-size:13px;gap:5px;flex-wrap:wrap;justify-content:center}
+.status svg {width:19px}
+.parent select {width:100%}
+.parents {margin-bottom:14px}
+.reason {color:#893e38;font-weight:700}
+.guide {margin-bottom:15px;background:#dcf0df}
+.guide p {margin:6px 0}
+.center {text-align:center}
+.center>svg {width:200px;max-width:100%;margin:auto}
+.center .genes {max-width:310px;margin:12px auto}
+.center .actions {justify-content:center}
+.snapshot {width:230px;max-width:100%;margin:auto;border:9px solid white;box-shadow:0 2px 12px #36283a24;background:#ffe2ae;transform:rotate(-3deg);position:relative}
+.snapshot>svg {width:100%}
+.stamp {position:absolute;bottom:0;right:-20px;transform:rotate(-8deg);display:flex;gap:5px;background:#fff4df;border:3px double var(--green);padding:5px;color:var(--green);font-weight:bold;border-radius:12px;animation:stamp .4s ease-out}
+@keyframes stamp {from {transform:scale(1.6) rotate(-8deg);opacity:0}}
+.product {margin-top:8px;gap:10px;display:flex}
+.product small {display:block}
+.product button {flex-shrink:0}
+.product>svg {width:58px}
+.matches .product strong {margin-right:auto}
+.postcard {display:flex;gap:18px;align-items:center;background:repeating-linear-gradient(135deg,#fff3df 0 12px,#e49071 12px 24px,#fff3df 24px 36px,#5f9e98 36px 48px);padding:8px;margin:12px 0}
+.postcard>div {background:var(--light);padding:15px;flex:1;border-radius:10px}
+.postcard>svg {width:100px;background:#ffe7c0;border-radius:12px}
+.badge {width:88px;height:88px;background:var(--medal);border-radius:50%;border:5px double var(--light);outline:2px solid var(--medal);display:grid;place-items:center;position:relative;margin:8px}
+.badge svg {width:46px}
+.badge span {position:absolute;bottom:-6px;background:var(--plum);padding:1px 9px;border-radius:12px;color:white;font-weight:bold}
+.locked .badge {filter:grayscale(1);opacity:.6}
+.family {display:grid;grid-template-columns:repeat(12,1fr);margin:14px 0}
+.family svg {width:100%}
+.win>svg {width:74px}
+.win button,#confirm button {margin:6px}
+table {border-collapse:collapse;width:100%;font-size:14px}
+td,th {border:1px solid var(--line);padding:8px}
+#notice:not(:empty) {position:fixed;z-index:300;bottom:16px;left:50%;transform:translateX(-50%);background:var(--plum);color:white;border-radius:18px;padding:12px 18px;pointer-events:none;text-align:center;max-width:92vw}
+#notice:empty {display:none}
+
+@media (max-width:1100px) {
+  .layout {gap:14px}
+  .links button {padding:8px 12px}
+  #menu button {font-size:16px;padding:8px}
+  #menu {gap:7px}
+  #profile {gap:8px}
+  #scene {align-self:center}
+}
+@media (max-width:920px) {
+  .layout {grid-template-columns:minmax(0,1.65fr) minmax(290px,1fr)}
+  .links,.identity {justify-content:center;flex-wrap:wrap}
+  header {justify-content:center;gap:14px;margin-bottom:16px}
+  #menu button {flex-direction:column;font-size:14px}
+  #menu svg {width:26px}
+  .settings span {display:none}
+  .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:760px) {
+  .layout {display:flex;flex-direction:column;gap:12px}
+  #scene {width:100%;border-width:3px}
+  #profile {padding:14px 18px;gap:8px}
+  .portrait>.cat {width:140px}
+  .habit {min-height:0}
+  #menu {order:1}
+  #advice {order:2}
+  .links,.identity {gap:8px;width:100%;justify-content:space-between;font-size:14px}
+  .links button {padding:8px;gap:5px}
+  .links svg,.balance svg {width:20px}
+  #menu button {min-width:0;font-size:13px;padding:8px 2px;gap:4px}
+  .grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  dialog {padding:0 12px 14px;border-radius:18px}
+  .dialogHead {padding:12px 0}
+  .tile,.parent {padding:9px 5px}
+  .parent select {padding:6px;font-size:14px}
+  .parent .genes span,.tile .genes span {font-size:12px}
+  .parent .genes {gap:2px}
+  .product {flex-wrap:wrap;font-size:14px}
+  .product button {margin-left:auto}
+  .postcard {gap:6px}
+  .postcard>svg {width:70px}
+  .postcard>div {padding:9px}
+  .family {grid-template-columns:repeat(6,1fr)}
+  .tabs {gap:6px}
+  .tabs button {font-size:14px;padding:7px 10px}
+  .stamp {right:-8px}
+  .nameTag {padding:2px 6px}
+  .pet {min-width:44px}
+
+  .pet.chosen {z-index:150!important}
+}
+@media (max-width:380px) {
+  .links,.identity {font-size:12px}
+  .links button {font-size:12px}
+  #menu button {font-size:12px}
+  .parent .genes span,.tile .genes span {font-size:10px}
+}
+
+@media (min-width:1101px) {
+  #profile {gap:9px;padding:20px 24px}
+  .portrait>.cat {width:clamp(152px,13vw,184px)}
+  .habit {min-height:0}
+  #scene {align-self:center}
+}
+@media (max-width:760px) {
+  .identity {gap:5px;font-size:13px}
+  .identity h1 {font-size:29px;gap:4px}
+  .identity .balance {gap:3px}
+  .links {gap:5px}
+  .links button {font-size:13px}
+  .links .gold {flex-basis:100%}
+  #menu {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .layout>* {min-width:0}
+}
+@media (max-width:380px) {
+  .identity {font-size:12px}
+  .identity h1 {font-size:26px}
+  .links button {font-size:12px}
+}
+
+#notice:not(:empty) {font-size:15px;width:max-content;max-width:min(90vw,540px)}
+dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
+#portraits {grid-template-columns:repeat(6,minmax(0,1fr))}
+#portraits .tile {padding:8px;font-size:13px}
+@media (max-width:760px) {
+  #portraits {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .identity {justify-content:space-between}
+  .links button {gap:4px;padding:8px 7px}
+  .links .settings {width:44px}
+  .links span {display:none}
+  .profileTop h2 {min-width:0}
+  .links .settings {flex-shrink:0}
+  .identity {flex-wrap:wrap}
+}
+
+#cafeArea {min-width:0;align-self:center}
+#roomNav:not(:empty) {display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px}
+#roomNav .cosmeticsShortcut {flex-shrink:0;padding:8px 12px}
+#roomNav .cosmeticsShortcut svg {width:24px}
+@media(max-width:600px) {
+  #roomNav:has(select) .cosmeticsShortcut {width:44px;padding:8px}
+  #roomNav:has(select) .cosmeticsShortcut span {display:none}
+}
+#roomNav select {flex:1;min-width:0}
+#scene {touch-action:pan-y}
+#animals {pointer-events:none}
+#profile {overflow-wrap:anywhere}
+#profile h2 {min-width:0}
+#profile select {max-width:100%;min-width:0}
+.rest:not(:empty) {display:block;color:#833d34}
+.age {text-align:center;max-width:65%}
+.heartSteps {display:flex;gap:1px}
+.heartSteps svg {width:17px}
+#petButton {touch-action:none;user-select:none;-webkit-user-select:none}
+#petButton:active {transform:none}
+.filters input {font:inherit;background:white;border-radius:12px;padding:8px;border:1px solid var(--line);min-height:44px;max-width:100%}
+.filterRow {display:grid;grid-template-columns:1fr repeat(3,minmax(44px,90px));gap:5px;align-items:center;margin-bottom:6px}
+.filterRow button {padding:5px}
+.genes span.marked {background:#d3edda}
+.bases {grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr}
+.bases .tile>span {text-wrap:balance;color:#685361;margin-bottom:4px}
+.bases .tile>strong {font-size:18px}
+/* Let the description absorb extra space, keeping the controls together. */
+.geneButton {display:block;background:transparent;border:0;box-shadow:none;padding:0;width:100%;border-radius:8px}
+.geneButton .genes {width:100%;margin:auto}
+.bases .tile>.shopGenePairs {margin-top:auto}
+.geneDetails {width:100%;text-align:left;border-collapse:collapse}
+.geneDetails td,.geneDetails th {padding:8px;border-bottom:1px solid var(--line)}
+.geneDetails code {font-weight:bold;color:var(--green)}
+@media(max-width:480px) {
+  .geneDetails {font-size:13px}
+  .geneDetails td,.geneDetails th {padding:6px 4px}
+}
+.bases .tile>button,.bases .tile>select {width:100%;max-width:176px;margin-top:0}
+.bases .tile>select {text-align:center}
+.shopGenePairs .genes {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.bases .genes span {
+  display:grid;place-items:center;min-height:31px;padding:0;border-radius:8px;
+  font:700 15px/1 ui-monospace,monospace;background:#fffaf0;color:var(--plum)
+}
+.bases .genes .mixed {
+  background:#d9efe5;border:1px solid #a9d6c6;color:#16594b
+}
+.cats .genes span {font-size:12px}
+.tile select {max-width:100%;font-size:14px}
+.product>svg {width:90px}
+.product button {max-width:100%}
+#profile .portrait>.cat {width:clamp(128px,12vw,175px)}
+#menu button {padding:8px}
+#menu button:first-child {white-space:nowrap}
+#menu svg {width:27px}
+#notice:not(:empty) {overflow-wrap:anywhere}
+.cats button {overflow-wrap:anywhere}
+.bulk-move {background:#f7ebd8;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:12px 0}
+.bulk-move .actions {margin:0;gap:8px}
+.bulk-move .actions + .actions {margin-top:8px}
+.bulk-move select {min-width:0;max-width:100%;flex:1 1 200px}
+.bulk-move small {display:block;margin-top:8px}
+.move-tile {position:relative;padding-top:30px}
+.move-check {position:absolute;top:8px;right:8px;width:23px;height:23px;border:2px solid var(--green);border-radius:6px;display:grid;place-items:center;background:var(--light);color:var(--green);font-size:16px;line-height:1}
+.move-tile.marked .move-check {background:var(--green);color:white}
+.pet,.yarn {
+  position:absolute;display:block;transform:translate(-50%,-50%);background:transparent;
+  padding:0;border:0;box-shadow:none;pointer-events:auto;min-width:44px;min-height:44px;
+  width:var(--width);aspect-ratio:1;transition:none;touch-action:manipulation;
+}
+.pet:hover:not(:disabled),.pet:active:not(:disabled),.yarn:hover:not(:disabled),.yarn:active:not(:disabled) {
+  background:transparent;transform:translate(-50%,-50%)
+}
+.actor {display:block;width:var(--width);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.actor>.cat {width:100%;overflow:visible;scale:var(--face,1) 1}
+.actor .eye {transform-origin:center;transform-box:fill-box;animation:blink 7s var(--delay) infinite}
+@keyframes blink {0%,96%,100% {transform:scaleY(1)} 98% {transform:scaleY(.08)}}
+.actor .tail {transform-origin:117px 170px;animation:tail 13s var(--delay) infinite}
+@keyframes tail {0%,80%,100% {transform:rotate(0)} 85% {transform:rotate(-5deg)} 91% {transform:rotate(3deg)}}
+.closed {display:none}
+.pet.love .closed {display:block}
+.pet.love .eye {display:none}
+.pet.love .tail {transform:rotate(-17deg);animation:none}
+.pet.love .actor {animation:petting .6s infinite alternate}
+@keyframes petting {to {transform:translate(-50%,-52%) rotate(-3deg)}}
+.pet.love .reaction,.pet.food .reaction {display:block}
+.reaction {display:none;position:absolute;top:-7%;right:8%;width:26%}
+.reaction svg {width:100%}
+.nameTag {position:absolute;left:50%;bottom:1%;transform:translateX(-50%);background:var(--light);padding:2px 8px;border-radius:20px;box-shadow:0 2px 3px #44292944;white-space:nowrap;max-width:19cqw;overflow:hidden;text-overflow:ellipsis;font-size:clamp(10px,1.65cqw,17px);display:none}
+.pet.chosen .nameTag,.pet:hover .nameTag,.pet:focus-visible .nameTag {display:block}
+.pet.chosen .actor>.cat {filter:drop-shadow(0 1px 2px #fff1bd)}
+.pet:hover,.pet:focus-visible,.pet.food,.pet.love {z-index:200!important}
+.pet.sleep .cat {animation:breathe 5s infinite ease-in-out;transform-origin:50% 90%}
+@keyframes breathe {50% {transform:translateY(-1.5%)}}
+.pet.running .foot {animation:step .22s infinite alternate}
+.pet.running .foot+.foot {animation-delay:-.22s;animation-direction:alternate-reverse}
+@keyframes step {to {transform:translateY(-9px)}}
+.pet .prop {display:none;position:absolute;pointer-events:none}
+.pet.habit .prop {display:block}
+.pet.habit0 .prop {inset:30% 6% 4%;background:linear-gradient(100deg,#d28e4b,#eeb46e);border:2px solid #774539;border-radius:6%;box-shadow:inset 0 1.2cqw #f2c487}
+.pet.habit0 .prop::after {content:"";position:absolute;left:40%;top:10%;width:20%;height:34%;background:#ffdf92}
+.pet.habit1 .prop {width:26%;height:12%;top:0;right:5%;border-radius:100% 0;border-top:3px solid white;transform:rotate(22deg)}
+.pet.habit2 .prop {inset:83% 5% 1%;background:#65ac9e;border-radius:48%;border:2px solid #366962;z-index:-1}
+.pet.habit2.habit .foot+.foot {transform:translateY(-5px)}
+.pet.startled .eye {transform:scale(1.2);animation:none}
+.pet.pawing .foot+.foot {transform-origin:100px 137px;transform:rotate(-60deg)}
+.pet.watching {z-index:177!important}
+.pet.watching .cat {transform-origin:50% 90%;transform:rotate(calc(var(--gaze) * 7deg))}
+.pet.watching .eye {translate:calc(var(--gaze) * -3px) 4px}
+.pet.watching .tail {animation:proudTail .8s ease-in-out infinite alternate}
+.pet.spoon-kitten .nameTag {display:none}
+.pet.spoon-kitten.pawing .foot+.foot {transform:translate(8px,6px) rotate(-60deg)}
+@keyframes proudTail {to {transform:rotate(-12deg)}}
+.pet.crouch .cat {transform-origin:50% 92%;transform:scale(1.09,.79)}
+.pet.running .cat {animation:bound .24s ease-in-out infinite alternate;transform-origin:50% 90%}
+@keyframes bound {to {transform:rotate(5deg) scale(1.04,.94)}}
+.pet.pawing,.pet.crouch {z-index:176!important}
+.pet.crouch .nameTag {display:none}
+.rally {position:absolute;bottom:85%;left:50%;font:bold clamp(14px,3cqw,26px) Georgia,serif;color:#fff4af;
+  text-shadow:1px 2px 3px #442739,-1px -1px 2px #442739;pointer-events:none;animation:rally .74s both}
+@keyframes rally {0% {transform:scale(.4)} 30% {transform:translateY(-25%) scale(1.2)} 100% {transform:translateY(-65%);opacity:0}}
+.yarn::before {content:"";position:absolute;inset:79% 15% 6%;background:#36283a38;border-radius:50%}
+.yarn {width:6.5%;z-index:180}
+.yarn svg {width:6.5cqw;position:absolute;left:50%;top:50%;translate:-50% -50%}
+#spoonButton {
+  position:absolute;transform:translate(-50%,-50%);width:7%;height:5%;padding:0;
+  background:transparent;border:0;box-shadow:none;pointer-events:auto;touch-action:manipulation;
+}
+/* The shared tray spans x=-80..84, y=591..668 in the café SVG viewBox. */
+#careKitButton {
+  position:absolute;left:10.17%;top:88.35%;width:13.67%;height:10.81%;
+  transform:translate(-50%,-50%);padding:0;background:transparent;
+  border:0;box-shadow:none;touch-action:manipulation;
+}
+#careKitButton[hidden] {display:none}
+#careKitButton:disabled {pointer-events:none}
+#scene:has(#careKitButton:not([hidden]):not(:disabled)) #careTray {filter:drop-shadow(0 0 3px #fff4bd)}
+#scene:has(#careKitButton:not(:disabled):is(:hover,:focus-visible)) #careTray {filter:drop-shadow(0 0 6px white) brightness(1.15)}
+#spoonButton:disabled {pointer-events:none}
+#scene:has(#spoonButton:is(:hover,:focus-visible)) #teaspoon {filter:drop-shadow(0 0 4px white) brightness(1.15)}
+.reduced * {transition:none!important;animation:none!important}
+.reduced .pet.love .tail {transform:none}
+#scene.arrive .pan {animation:panView .45s ease-out}
+@keyframes panView {from {translate:calc(var(--direction) * var(--drift)) 0}}
+#scene.arrive #animals {animation:roomIn .28s ease-out}
+@keyframes roomIn {from {transform:translateX(calc(var(--direction) * 3%));opacity:.5}}
+@media(max-width:1100px) {
+  .bases {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #menu button {font-size:15px}
+}
+@media(max-width:760px) {
+  .bases {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bases .shopGenePairs .genes span {font-size:14px;min-height:28px}
+  .bases .tile>button {padding-inline:6px;gap:4px}
+  .filterRow {font-size:14px;grid-template-columns:minmax(0,1fr) repeat(3,56px)}
+  .filterRow button {font-size:13px}
+  .links button {font-size:12px;gap:3px;padding:7px 5px}
+  .identity h1 {font-size:27px}
+  #menu button {font-size:12px;padding:5px 1px}
+  .product>svg {width:68px}
+  #profile .portrait>.cat {width:140px}
+  .care button {font-size:14px;gap:5px}
+  .heartSteps svg {width:14px}
+  .genes span {font-size:14px}
+  .parent .genes span,.tile .genes span,.cats .genes span {font-size:11px}
+  .parent select {font-size:12px}
+  #profile .age {font-size:12px}
+  .tile select {padding:6px}
+  .nameTag {padding:2px 4px}
+  .family {grid-template-columns:repeat(6,1fr)}
+  .product {overflow-wrap:anywhere}
+  #roomNav select {font-size:14px;padding:8px}
+}
+@media(max-width:380px) {
+  .links button {font-size:11px}
+  .identity {font-size:12px}
+  .identity h1 {font-size:24px}
+}
+@media(max-width:760px) {
+  #cafeArea {width:100%}
+}
+#scene .pet {min-width:44px;min-height:44px}
+.pet .actor {pointer-events:none}
+.pet .nameTag {pointer-events:none}
+.pet.chosen {z-index:150!important}
+.pet.running {z-index:175!important}
+.pet.running .nameTag,.pet.pawing .nameTag {display:none}
+.pet.love .actor .cat {transform-origin:center 85%}
+.pet.love .actor .cat .closed {display:block}
+.pet.sleep .actor {transition:opacity .15s}
+.harbor .cat {width:62px;height:62px}
+.reduced .pet.love .actor {transform:translate(-50%,-50%)}
+.pet.sleep .cat {transform-origin:center 85%}
+@media(max-width:760px) {
+  .identity {gap:6px;justify-content:space-between}
+  .balance {font-size:12px}
+  .identity h1 {font-size:25px}
+  #menu button {font-size:11px}
+  #profile h2 {font-size:24px}
+}
+
+/* Reserve the wrapped height of the longest adoption warning. */
+#profile .adoption-reason {display:grid;line-height:1.4}
+.adoption-reason > span {grid-area:1 / 1}
+.adoption-reason > span[aria-hidden="true"] {visibility:hidden}
+
+#notice.achievement-notice:not(:empty) {top:18px;bottom:auto;display:grid;gap:5px;background:#fff2cf;color:#65421e;border:2px solid #d9a033;padding:15px 26px;box-shadow:0 6px 24px #633f2c40;animation:achievement-in .28s ease-out}
+#notice.achievement-notice strong {font-size:14px;letter-spacing:.04em;text-transform:uppercase}
+#notice.achievement-notice span {font-size:20px;font-weight:700}
+@keyframes achievement-in {from {opacity:0;transform:translate(-50%,-12px)} to {opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce) {#notice.achievement-notice:not(:empty) {animation:none}}
+
+#visitor:not(:empty),.carePop {
+  position:absolute;display:flex;align-items:center;gap:7px;pointer-events:none;
+  background:var(--light);color:var(--green);border:1px solid #d5ad85;box-shadow:0 3px 6px #372b3e30;border-radius:24px;
+}
+#visitor:not(:empty) {left:2%;top:2%;z-index:210;font-size:clamp(10px,1.7cqw,16px);max-width:96%;padding:3px 8px;align-items:flex-start}
+#visitor>div {display:flex;align-items:center;gap:4px;min-width:0}
+#visitor>div+div {border-left:1px solid var(--line);padding-left:6px}
+#visitor>div:only-child {max-width:100%}
+#visitor span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#visitor svg {width:clamp(20px,4cqw,38px);flex:none;animation:wave .5s ease-out}
+.regular .coffee-arm,.regular .coffee,.regular .steam,.guest-face .guest-eye,.guest-face .sip-eye {
+  animation:7s ease-in-out infinite;
+  animation-delay:var(--sip-delay,0s);
+}
+.guest1 {--sip-delay:-2.3s}
+.guest2 {--sip-delay:-4.6s}
+.regular .coffee-arm {transform-origin:-45px 149px;animation-name:liftCup}
+.regular .coffee {transform-origin:-42px 169px;animation-name:tiltCup}
+.regular .steam {animation-name:fadeSteam}
+.sip-eye {opacity:0}
+.guest-face .guest-eye {animation-name:sipEyes}
+.guest-face .sip-eye {animation-name:closedEyes}
+@keyframes sipEyes {
+  0%,72%,93%,100% {opacity:1}
+  75%,88% {opacity:0}
+}
+@keyframes closedEyes {
+  0%,72%,93%,100% {opacity:0}
+  75%,88% {opacity:1}
+}
+@keyframes liftCup {
+  0%,65%,100% {transform:rotate(0)}
+  75%,88% {transform:rotate(-132deg)}
+}
+@keyframes tiltCup {
+  0%,65%,100% {transform:rotate(0)}
+  75%,88% {transform:rotate(138deg)}
+}
+@keyframes fadeSteam {
+  0%,65%,100% {opacity:1}
+  75%,88% {opacity:0}
+}
+.regular .stroking,.regular.petting .guest-arm {display:none}
+.regular.petting .stroking {display:block;transform-origin:34px 140px;animation:strokeCat .35s ease-in-out infinite alternate}
+@keyframes strokeCat {
+  from {transform:rotate(6deg)}
+  to {transform:rotate(-5deg)}
+}
+.pet.walking .actor,.pet.walking .cat {animation:none}
+.pet.walking .foot {animation:step .22s infinite alternate}
+.pet.walking .foot+.foot {animation-delay:-.22s}
+.pet.walking .reaction,.pet.walking .prop {display:none!important}
+.pet.walking .eye {display:block}
+.pet.walking .closed {display:none}
+#meals>div {position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:201;width:8cqw}
+#meals svg {width:100%}
+.pet.food:not(.local-meal) .nameTag {bottom:90%}
+.pet.love .nameTag {bottom:-9%}
+@keyframes wave {from {transform:rotate(-14deg) scale(.5)}}
+.carePop {top:20%;left:61%;padding:5px 10px;font-size:14px;white-space:nowrap;font-weight:bold;animation:happy 1.25s both}
+.carePop svg {width:22px}
+@keyframes happy {0% {transform:scale(.6);opacity:0} 20% {transform:translateY(-18%) scale(1.12)} 78% {opacity:1} 100% {transform:translateY(-80%);opacity:0}}
+.portrait:has(.carePop) .closed,.pet.food .closed {display:block}
+.portrait:has(.carePop) .eye,.pet.food .eye {display:none}
+.portrait:has(.love)>.cat {animation:nuzzle .48s ease-in-out alternate 2;transform-origin:50% 90%}
+@keyframes nuzzle {to {transform:rotate(-6deg) translateY(-4%)}}
+.portrait:has(.food)>.cat,.pet.food .cat {animation:nibble .32s ease-in-out alternate 4;transform-origin:50% 90%}
+@keyframes nibble {to {transform:scaleY(.91) rotate(3deg)}}
+.pet.food .cat {animation-delay:.54s}
+.pet.love .reaction,.pet.food .reaction {animation:happy 1s ease-out infinite}
+#petButton:active .heartSteps svg {animation:heartbeat .6s ease-out infinite}
+@keyframes heartbeat {40% {transform:scale(1.22)}}
+#profile .care button {white-space:nowrap;font-size:clamp(13px,1.35vw,16px);gap:4px}
+#profile .heartSteps svg {width:14px}
+@media (max-width:380px) {
+  #profile .traits,#profile .habit {font-size:13px}
+  #profile .care button {font-size:12px}
+  .carePop {left:54%}
+}
+@media (prefers-reduced-motion:reduce) {
+  #scene.arrive .pan,#scene.arrive #animals,.carePop,#visitor svg,.portrait>.cat,#petButton:active .heartSteps svg {animation:none!important}
+}
+
+.cat-activity {display:block;flex:0 0 1.4em;height:1.4em;min-height:1.4em;line-height:1.4;white-space:nowrap;text-align:center;color:#79513e;font-weight:600;margin:0}
+#pairReason:empty {min-height:1.4em}
+
+.pet.food.local-meal .prop {display:block;left:62%;top:70%;width:32%;inset:auto 2% 7% auto;background:none;border:0;box-shadow:none;z-index:1}
+.pet.food.local-meal .prop::after {display:none}
+.pet.food.local-meal .cat {animation-delay:0s}
+
+.achievements-complete {
+  background:linear-gradient(145deg,#fff1ad 0%,#f8cb62 48%,#e5a331 100%);
+  border-color:#a96e20;color:#593715;box-shadow:0 2px 0 #a96e20,0 0 12px #ecb23d60;
+}
+.achievements-complete:hover:not(:disabled) {background:linear-gradient(145deg,#fff5c3,#f4c252 55%,#e5a331)}
+.achievement-complete-summary {
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  padding:12px;margin:0 0 16px;border:1px solid #d5a248;border-radius:16px;
+  background:#ffe5a0;color:#69421d;font-size:18px;text-align:center;
+}
+.achievement-complete-summary svg {width:42px}
+
+.orangeFilters {grid-template-columns:1fr repeat(5,minmax(44px,90px))}
+.orangeForecast {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.orangeForecast div {background:#f7ebd8;border-radius:14px;padding:12px}
+.orangeForecast strong,.orangeForecast span {display:block}
+.orangeForecast span {margin-top:5px}
+.orangeForecast b {display:inline-block;background:var(--light);padding:2px 6px;border-radius:6px;font-family:monospace}
+.orangeForecast small {grid-column:1/-1}
+@media (max-width:600px) {
+  .orangeFilters {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .orangeFilters strong {grid-column:1/-1}
+  .orangeForecast {grid-template-columns:1fr;gap:6px}
+  .orangeForecast div {padding:8px 12px}
+}
