@@ -47,6 +47,10 @@ The runtime bundle and fonts are included under assets. Use Node.js 24 and npm c
 
 GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs.
 
+Open **Play preview → Details** in a pull request’s checks to try the game. Passing branches from this repository targeting main get a preview at `https://razzertaz.github.io/kitties2/previews/pr-N/` (replace N with the PR number). Each PR uses a separate save. Closing the PR removes its preview at the next deployment. Forks run tests only.
+
+The publisher runs from main after the test workflow finishes. It copies checked-in runtime files from passing commits and never executes preview code. Update the runtime file list in publish.yml when adding new assets.
+
 Based on [Kitties](https://github.com/Razzertaz/kitties/tree/2e571ed). See LICENSE and the three license files under assets. Harbor.png shows a staged café with unlocked cosmetics. No progress from this demo is written to your game.
 
 ![Miso sleeping while Cinnamon walks across the rug](Poses.png)
