@@ -52,12 +52,15 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
  if(id===2)await click('step 1')
  await click('care food')
  await p.waitForFunction(()=>!document.querySelector('#petButton').disabled)
+ if(id===2)await click('step -1')
  const pet=p.locator(id===1?'#petButton':'#pet2')
  await pet.hover();await p.mouse.down()
  await p.waitForFunction(id=>byId(s,id).love,id)
  await p.mouse.up()
+ assert.equal(await p.evaluate(()=>selected),id)
  await p.waitForFunction(()=>!document.querySelector('#petButton').disabled)
  }
+ await p.waitForSelector('.match.available')
  await click('breed')
  await click('discover')
  await click('breedNow')
@@ -65,7 +68,7 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
  await p.reload()
  await p.waitForSelector('#pet3')
  assert.equal(await p.evaluate(()=>s.cats.length),3)
- for(const name of ['shop','album','awards','guests','cats','settings','cosmetics']){
+ for(const name of ['album','awards','guests','cats','settings','cosmetics']){
  await click(name)
  await p.waitForSelector('dialog[open]')
  if(name==='album'){

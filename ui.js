@@ -100,7 +100,7 @@ function renderHeader() {
   $("top").innerHTML=`<button popovertarget="drawer" id="openMenu" aria-label="Open café menu">
       <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
       <span>${rooms[s.currentRoom-1].name}</span></button>
-    <span class="balance">${price(s.coins)}</span>`;
+    <button data-action="shop" class="balance" aria-label="Shop · ${s.coins} coins" title="Shop">${price(s.coins)}</button>`;
   const menu=[["cats","My Cats","cats",s.cats.length+" / "+capacity(s)],["breed","Breeding","love"],
     ["album","Album","album",count+" / "+fields.length],["guests","Guests","guests"],
     ["shop","Shop","shop"],["cosmetics","Cosmetics","cosmetics"],
@@ -215,7 +215,11 @@ function syncCareControls(now) {
     if(match){
       const parents=pair.map(id=>byId(s,id));
       const available=!!(parents[0]&&parents[1]&&!pairError(s,...parents,now)&&!pairActivityError(now));
-      if(match.classList.contains("available")!==available)match.classList.toggle("available",available);
+      if(match.classList.contains("available")!==available){
+        match.classList.toggle("available",available);
+        match.title=available?"Breeding · Pair ready":"Breeding";
+        match.setAttribute("aria-label",match.title);
+      }
     }
   }
   if(panel.open && screen==="breed") {
@@ -683,7 +687,7 @@ function settings() {
   return heading("Settings",`<details class="instructions"><summary>How to play</summary>
     <p>Feed both parents and hold to pet each one. The heart opens Breeding. Choose Have a Kitten when both parents are ready.</p>
     <p>Select a cat, then open its profile from the bottom bar to view genes, move rooms or find a home.</p>
-    ${window.harbor3D?"<p>Tap the floor to call your cat. Hold the selected cat to pet it. Drag to pan on narrow screens or rotate in Portrait. The corner button hides the controls. Tap it again or press Escape to return.</p>":""}</details>
+    ${window.harbor3D?"<p>Tap the floor to call your cat. Hold any cat to pet it. Tap your coins to open the shop. Drag to pan on narrow screens or rotate in Portrait. The corner button hides the controls. Tap it again or press Escape to return.</p>":""}</details>
     <div class="product"><strong>Reduced Motion</strong>${btn("motion",s.reduced?"On ✓":"Off")}</div>
     <div class="product"><strong>Breeding Hints</strong>${btn("hints",s.hints?"On ✓":"Off")}</div>
     <h3>Save your café</h3><div class="actions">${btn("export","Export Save")}${btn("import","Import Save")}
@@ -949,10 +953,15 @@ document.addEventListener("pointerdown",e=>{
     e.target.closest("button").setPointerCapture(e.pointerId);
     startPet(e.pointerId);
   }
-  if(e.button===0 && e.target.closest(".hit.active, #scene.closeup canvas") && !holding && !document.body.classList.contains("quiet")){
+  if(e.button===0 && e.target.closest(".hit, #scene.closeup canvas") && !holding && !document.body.classList.contains("quiet")){
     e.target.closest("button,canvas").setPointerCapture(e.pointerId);
-    const id=selected;
-    const start=()=>{if(selected===id)startPet(e.pointerId)};
+    const catButton=e.target.closest(".hit");
+    const id=catButton?Number(catButton.id.slice(3)):selected;
+    const start=()=>{
+      if(!byId(s,id) || !e.target.isConnected)return;
+      if(id!==selected)selectCat(id);
+      startPet(e.pointerId);
+    };
     clearTimeout(sceneHold);
     sceneHold=setTimeout(start,180);
   }

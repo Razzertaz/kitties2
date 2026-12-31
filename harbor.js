@@ -71,6 +71,7 @@ function bake(p){
 function discard(p){
   p.removeFromParent()
   p.traverse(o=>{
+    if(o.isInstancedMesh)o.dispose()
     if(o.geometry && o.geometry!==sphere && o.geometry!==cube)o.geometry.dispose()
     if(o.material?.userData.local){o.material.map?.dispose();o.material.dispose()}
   })
@@ -141,7 +142,87 @@ function regular(p,x,i){
   }
   cup(p,x,1.36,-2.36,ivory)
 }
-let room,boat,yarn,spoon,key,particles
+let room,boat,yarn,spoon,key,particles,glints,steam,beacon
+// Decoration is deterministic and never consumes the game's random draws.
+function timber(p,night,dusk){
+  const floor=painted(p,24,19.58,0,.001,5.245,ctx=>{
+    const shade=ctx.createRadialGradient(350,168,40,384,215,412)
+    shade.addColorStop(0,'#ffecb600')
+    shade.addColorStop(.58,'#83312019')
+    shade.addColorStop(1,night?'#180f33cf':'#62203190')
+    ctx.fillStyle=shade;ctx.fillRect(0,0,768,512)
+    ctx.lineWidth=.65
+    for(let i=0;i<22;i++){
+      const y=i*512/22
+      for(let j=0;j<20;j++){
+        const x=(i*131+j*57)%800-45,v=y+2+((j*11+i*17)%19)
+        ctx.strokeStyle=j%3?'#8f432520':'#fff3bd39'
+        ctx.beginPath();ctx.moveTo(x,v)
+        ctx.bezierCurveTo(x+21,v+2,x+35,v-2,x+49+j,v)
+        ctx.stroke()
+      }
+      for(let j=0;j<5;j++){
+        const x=384+(j-2.5+.5*(i%2))*153.6+5
+        ctx.fillStyle='#79382559'
+        for(const v of [5,18]){
+          ctx.beginPath();ctx.arc(x,y+v,.83,0,tau);ctx.fill()
+        }
+      }
+    }
+    if(!night){
+      ctx.transform(1,0,.37,1,-55,0)
+      const glow=ctx.createLinearGradient(0,20,0,389)
+      glow.addColorStop(0,dusk?'#ffcd7399':'#fff5bf77')
+      glow.addColorStop(1,'#ffebae00')
+      ctx.fillStyle=glow
+      for(let i=0;i<4;i++)ctx.fillRect(164+i*111,12,101,395)
+    }
+  })
+  floor.rotation.x=-PI/2
+  floor.material.depthWrite=false
+}
+function shoreline(p,night,dusk){
+  const village=group(p,0,-.8,-11.65)
+  const roofs=['#c55043','#387575','#965a4d']
+  const gable=new T.Shape()
+  gable.moveTo(-.22,0);gable.lineTo(.22,0);gable.lineTo(0,.18)
+  for(let i=0;i<10;i++){
+    const x=i*.49-1.6,h=.32+.32*(.5+.5*sin(i*7.8))
+    const y=.08+.21*cos(i*.75)
+    const walls=[ivory,'#ffbd77','#ed9680','#f4e3ba']
+    box(village,night?'#536080':walls[i%4],x,y+h/2,0,.44,h,.43)
+    shape(village,new T.ShapeGeometry(gable),night?'#536080':walls[i%4],x,y+h,.215)
+    for(const d of [-1,1]){
+      box(village,night?'#323b62':roofs[i%3],x+d*.126,y+h+.088,0,.341,.06,.52).rotation.z=-d*.68
+      box(village,night||dusk?'#ffe798':'#406b71',x+d*.097,y+h*.68,.219,.067,.1,.02)
+    }
+    box(village,roofs[i%3],x+.09,y+h+.11,-.08,.068,.25,.07)
+    box(village,teal,x,y+.095,.22,.088,.19,.02)
+  }
+  bake(village)
+  glints=group(p)
+  for(let i=0;i<2;i++){
+    const row=group(glints)
+    const col=basic(night?'#92bdd2':dusk?'#ffde95':'#befff6')
+    col.transparent=true;col.opacity=.68
+    const ripples=put(row,new T.InstancedMesh(cube,col,18),0,0,0)
+    for(let n=0;n<18;n++){
+      const x=(n*3.79+i*2.37)%11-5.5,z=-8.05-(n*1.73+i)%3.1
+      ripples.setMatrixAt(n,new T.Matrix4().makeScale(.12+.14*(1+sin(n)),.009,.045).setPosition(x,-.862,z))
+    }
+  }
+}
+function halo(p,x,y,z,size,color){
+  const glow=painted(p,size,size,x,y,z,ctx=>{
+    ctx.scale(1.5,1)
+    const g=ctx.createRadialGradient(256,256,1,256,256,256)
+    g.addColorStop(0,color+'c0');g.addColorStop(.34,color+'50');g.addColorStop(1,color+'00')
+    ctx.fillStyle=g;ctx.fillRect(0,0,512,512)
+  })
+  glow.material.depthWrite=false
+  glow.material.blending=T.AdditiveBlending
+  return glow
+}
 const basic=color=>{
   const m=new T.MeshBasicMaterial({color})
   m.userData.local=true
@@ -168,10 +249,12 @@ function harbor(s){
       ctx.beginPath();ctx.ellipse(70+(i*113)%640,120+(i*51)%140,night?1:24,night?1:6,0,0,tau);ctx.fill()
     }
   })
-  oval(p,basic('#fff4bc'),2.55,1.2,-11,.68)
+  oval(p,basic(night?'#f0f7ff':'#fff4bc'),2.55,1.2,-11,.61)
+  halo(p,2.55,1.2,-10.9,3,night?'#acdbff':'#ffdd88')
+  shoreline(p,night,dusk)
   box(p,basic(night?'#355579':dusk?'#d58179':'#50bcc4'),0,-.96,-8.7,30,.12,9)
   for(let i=0;i<60;i++)oval(p,night?'#6687a3':dusk?'#ffc989':'#90e4df',i*3.71%17-8.5,-.88,-5-i*1.615%6,.12+i%4*.09,.012,.033)
-  for(let i=0;i<7;i++)oval(p,night?'#434771':'#7cb3a1',i*3-9,-1.11,-11.6,2.5,.53+.54*cos(i*2),1.2)
+  for(let i=0;i<7;i++)oval(p,night?'#434771':'#7cb3a1',i*3-9,-1.11,-11.6,2.5,.46+.25*cos(i*2),1.2)
   const lx=-2.62+.2*(s.currentRoom-1)
   oval(p,teal,lx,-1.12,-9.6,1.32,.42,.71)
   drum(p,ivory,lx,-.32,-9.6,.24,2.14,.42)
@@ -179,6 +262,11 @@ function harbor(s){
   drum(p,dark,lx,.79,-9.6,.39,.11)
   drum(p,basic('#ffe578'),lx,1.04,-9.6,.218,.44)
   drum(p,rose,lx,1.42,-9.6,.02,.4,.38)
+  for(let j=0;j<8;j++){
+    const a=j*PI/4
+    drum(p,dark,lx+.28*sin(a),1.02,-9.6+.28*cos(a),.018,.46)
+  }
+  beacon=halo(p,lx,1.05,-9.22,1.84,'#ffcd62')
   boat=group(p,0,-.91,-10.04)
   box(boat,rose,0,.12,0,1.19,.25,.36,.12)
   drum(boat,wood,0,.68,0,.024,1.3)
@@ -188,7 +276,11 @@ function harbor(s){
     const m=basic(i<0?'#fff9e0':'#ffd36a');m.side=T.DoubleSide
     shape(boat,new T.ShapeGeometry(sail),m,0,0,0)
   }
+  box(boat,ivory,0,.19,.187,1.1,.048,.02)
+  for(let i=-1;i<=1;i++)oval(boat,dark,i*.26,.094,.185,.045,.045,.012)
+  box(boat,rose,.124,1.32,0,.25,.107,.04)
   bake(boat)
+  timber(p,night,dusk)
   // Maple planks, wainscot, window and striped valance.
   box(p,wood,0,-.18,3.8,24,.23,19)
   for(let j=0;j<22;j++)for(let i=-2;i<=2;i++)
@@ -225,6 +317,7 @@ function harbor(s){
     drum(p,teal,x,4.1,-2.83,.17,.45,.61)
     drum(p,gold,x,3.88,-2.83,.62,.06)
     drum(p,gold,x,4.38,-2.83,.105,.18)
+    halo(p,x,3.8,-2.35,night?2.54:1.55,'#ffbc63')
   }
   if(night||dusk){
     for(const x of [-4.84,4.84]){
@@ -245,6 +338,20 @@ function harbor(s){
     box(p,c,x,.93,-2.88,2.37,.38,1.59,.18)
     box(p,c,x,1.32,-3.55,2.4,1.28,.34,.17)
     for(let a=-1;a<=1;a++)oval(p,ivory,x+.66*a,1.59,-3.37,.052)
+  }
+  // A small wall clock above the espresso machine.
+  const clock=group(p,-7.18,3.86,-4.25)
+  oval(clock,teal,0,0,0,.64,.64,.11)
+  oval(clock,ivory,0,0,.08,.54,.54,.06)
+  for(let i=0;i<12;i++)oval(clock,wood,.44*sin(i*PI/6),.44*cos(i*PI/6),.144,.027)
+  for(const a of [-.65,1.1])box(clock,dark,.172*sin(a),.172*cos(a),.156,.04,.35,.024).rotation.z=-a
+  oval(clock,rose,0,0,.19,.055)
+  bake(clock)
+  steam=group(p,-7.18,2.53,-2.06)
+  for(const d of [-1,1]){
+    const mist=basic('#fff9eb')
+    mist.transparent=true;mist.depthWrite=false
+    tube(steam,mist,.014,[d*.31,0,0],[d*.36,.12,0],[d*.29,.22,0],[d*.32,.32,0])
   }
   // Espresso bar and handwritten menu.
   for(let i=0;i<5;i++){
@@ -359,7 +466,7 @@ function kitten(c){
   const mark=stripes[col%6],eye=point?'#62cfff':col%2?'#8dddb1':'#ffce61'
   const root=group(scene),body=group(root),head=group(body,0,1.42,.09)
   shadow(root,0,.03,.87,.61,.025)
-  const tail=group(body,.36,.33,-.28),feet=[],eyes=[],ears=[]
+  const tail=group(body,.36,.33,-.28),feet=[],eyes=[],ears=[],lids=[]
   const side=c.id%2?1:-1
   tail.position.x*=side
   tube(tail,tip,long?.205:.136,[0,0,0],[side*.61,.02,-.1],[side*.87,.3,.04],[side*.8,.79,.07])
@@ -385,6 +492,10 @@ function kitten(c){
     oval(iris,'#ffffff',-.041,.075,.103,.044)
     oval(iris,ivory,.043,-.043,.108,.019)
     eyes.push(bake(iris))
+    const lid=group(head,d*.344,-.018,.656)
+    lid.rotation.y=d*.39
+    tube(lid,col===0?'#ead6ae':'#352538',.021,[-.12,-.025,0],[0,.032,.024],[.12,-.025,0])
+    lids.push(bake(lid))
     oval(head,'#e58d85',d*.502,-.202,.542,.089,.043,.028).rotation.y=d*.52
     oval(head,white===2?ivory:col===0?'#81717c':'#ffe1b9',d*.093,-.206,.671,.134,.103,.061)
     tube(head,dark,.014,[0,-.211,.738],[d*.059,-.258,.734],[d*.125,-.232,.733])
@@ -418,7 +529,7 @@ function kitten(c){
   const ring=shape(root,new T.TorusGeometry(.98,.023,7,72),basic('#fff2ae'),0,.036,0)
   ring.rotation.x=PI/2
   lightModel(root)
-  return {root,body,head,tail,feet,ears,eyes,meal,ring,hearts,id,wear:c.wear}
+  return {root,body,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,wear:c.wear}
 }
 
 const models=new Map()
@@ -426,12 +537,38 @@ let zoom=0,spin=0,focus=false,previous=0,w=0,h=0
 let manualX=null,drag=null,range=0,lastSelected=null,nextWalk=7600
 const floor=new T.Plane(new T.Vector3(0,1,0),-.07)
 const ray=new T.Raycaster()
+// Compress the center on phones, retaining the actual positions of the chairs and bowls.
+function insetFor(cats,compact){
+  return cats.length<=3&&!compact?Math.max(0,2.72-Math.max(1.46,camera.right-1.36)):0
+}
+function mapX(x,inset){
+  const near=Math.max(0,1-Math.abs(Math.abs(x)-2.72)/2.12)
+  return x-Math.sign(x)*inset*near
+}
+function roomX(x,inset){
+  // Inverse of the two straight segments on either side of the founder's seat.
+  const a=Math.abs(x)
+  if(!inset||a<=.60||a>=4.84)return x
+  const side=Math.sign(x)
+  return side*(a<2.72-inset?.6+(a-.6)*2.12/(2.12-inset):4.84-(4.84-a)*2.12/(2.12+inset))
+}
+const ripple=shape(scene,new T.RingGeometry(.87,1,44),basic('#fff9ce'),0,.085,0)
+ripple.rotation.x=-PI/2
+ripple.material.transparent=true
+ripple.material.depthWrite=false
+let calledAt=-Infinity,calledRoom=0
 function callCat(ev){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2((ev.clientX-rect.x)/rect.width*2-1,1-(ev.clientY-rect.y)/rect.height*2),camera)
   const hit=ray.ray.intersectPlane(floor,new T.Vector3())
   if(!hit||hit.z<-.6||hit.z>6.2)return
-  if(activity.stroll(s,byId(s,selected),Date.now(),hit.x/.136+50,(hit.z-1.48)/.109+76)){
+  const inset=insetFor(roomCats(s),activity.compact)
+  const cat=byId(s,selected)
+  if(activity.stroll(s,cat,Date.now(),roomX(hit.x,inset)/.136+50,(hit.z-1.48)/.109+76)){
+    const [u,v]=activity.actions.get(cat.id).target
+    ripple.position.set(mapX(worldX(u),inset),.085,worldZ(v))
+    calledAt=activity.time
+    calledRoom=s.currentRoom
     nextWalk=activity.time+11000
   }
 }
@@ -463,6 +600,12 @@ function frame(s,cats,selected,activity,now){
   }
   const t=s.reduced?0:activity.time/1000,dt=Math.min(.1,(now-previous)/1000)
   previous=now
+  const wave=(activity.time-calledAt)/660
+  ripple.visible=wave<1 && calledRoom===s.currentRoom && !s.reduced && !focus
+  if(ripple.visible){
+    ripple.scale.setScalar(.15+.65*Math.sqrt(wave))
+    ripple.material.opacity=(1-wave)**2
+  }
   if(activity.time>=nextWalk && !focus && !s.reduced && !drag && !activity.run){
     nextWalk=activity.time+8500+Math.random()*8000
     const free=cats.filter(c=>!activity.actions.has(c.id)&&c.seat%15<13)
@@ -473,6 +616,17 @@ function frame(s,cats,selected,activity,now){
     }
   }
   boat.position.x=1.86+1.42*sin(t*.17);boat.rotation.z=.066*sin(1.7*t)
+  boat.position.y=-.91+.034*sin(1.7*t)
+  glints.children.forEach((row,i)=>{
+    row.position.x=.15*sin(t*.71+i*PI)
+    row.children[0].material.opacity=.55+.23*sin(t*1.8+i*PI)
+  })
+  beacon.material.opacity=.35+.55*Math.pow(.5+.5*cos(t*1.6),5)
+  steam.children.forEach((wisp,i)=>{
+    const phase=(.54*t+i*.34+.21)%1
+    wisp.position.set(.03*sin(5*t+i),.29*phase,0)
+    wisp.material.opacity=.55*sin(phase*PI)
+  })
   particles.children.forEach((v,i)=>v.position.y=(i*1.618+t*.13)%5)
   for(const [id,m] of models)if(!cats.some(c=>c.id===id)){discard(m.root);models.delete(id)}
   for(const c of cats){
@@ -483,31 +637,37 @@ function frame(s,cats,selected,activity,now){
     }
     const a=activity.actions.get(c.id),type=a?.type,play=activity.busy(c.id,now)==='play'
     const [u,v]=activity.position(c,now)
-    // Compress only the center of the play area on narrow displays.
-    const tuck=cats.length<=3 && !activity.compact
-    const dx=worldX(u),near=Math.max(0,1-Math.abs(Math.abs(dx)-2.72)/2.12)
-    const inset=tuck?Math.max(0,2.72-Math.max(1.46,camera.right-1.36)):0
-    const x=dx-Math.sign(dx)*inset*near,z=worldZ(v)
+    const x=mapX(worldX(u),insetFor(cats,activity.compact)),z=worldZ(v)
     const lift=Math.max(0,Math.min(1,(49-v)/9))
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
     const speed=s.reduced?0:Math.min(1,Math.hypot(x-(m.x??x),z-(m.z??z))/Math.max(.001,dt*4))
-    const vx=x-(m.x??x);m.x=x;m.z=z
+    const vx=x-(m.x??x),vz=z-(m.z??z)
+    m.x=x;m.z=z
+    m.stride=(m.stride||0)+Math.min(.5,Math.hypot(vx,vz))*5.2
     const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)
     const sleep=type==='sleep',love=type==='love',eat=type==='food' && speed<.25
     const q=t+c.id*2.7
     const leap=play&&!s.reduced?.21*Math.max(0,sin(t*8))*speed:0
     m.root.position.set(x,.072+leap+lift*(activity.run?.spoon && activity.run.id===c.id?1.32:perch),Math.max(-2.87,z))
     m.root.scale.setScalar(scale)
-    m.body.rotation.y+=(Math.sign(vx)*speed*1.07-x*.035-m.body.rotation.y)*(s.reduced?1:Math.min(1,dt*13))
-    m.body.position.y=speed*.084*Math.abs(sin(t*11))
+    const heading=Math.atan2(vx,Math.abs(vz)+.001)*.87
+    m.body.rotation.y+=(heading*speed-x*.035-m.body.rotation.y)*(s.reduced?1:Math.min(1,dt*13))
+    m.body.position.y=speed*.071*Math.abs(sin(m.stride))
     m.body.scale.y=(sleep?.61:1)+.016*sin(q*2.68)
     m.tail.rotation.x=.25*sin(2*q);m.tail.rotation.z=.22*cos(q*2.3)
     const gaze=s.reduced?0:Math.max(-.35,Math.min(.35,(cursor-x)*.065))
     m.head.rotation.set(eat?.56+.12*sin(12*t):sleep?.21:-.16+.048*sin(q*2),gaze+.125*sin(q*1.38),love?.27*sin(t*5):.069*cos(q))
     m.head.position.y=eat?1.08:sleep?1:1.42+.028*sin(2.4*q)
-    m.eyes.forEach(e=>e.scale.y=sleep||love?.075:Math.max(.07,Math.min(1,Math.abs((q%4.5)-2.5)*12)))
+    const blink=s.reduced?1:Math.min(1,Math.abs(q%4.5-2.5)*11)
+    const closed=sleep||love||blink<.2
+    m.eyes.forEach(e=>{e.visible=!closed;e.scale.y=blink})
+    m.lids.forEach(e=>{e.visible=closed;e.scale.y=sleep?-1:1})
     m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.26*Math.pow(Math.max(0,sin(q*3+i)),16)))
-    m.feet.forEach((f,i)=>f.rotation.x=speed*sin(11*t+(i===0||i===3?PI:0))*.89+(play&&i===1?-1:0))
+    m.feet.forEach((f,i)=>{
+      const step=sin(m.stride+((i===0||i===3)?PI:0))
+      f.rotation.x=speed*step*.84+(play&&i===1?-1:0)
+      f.position.y=.43+speed*.1*Math.max(0,step)
+    })
     m.meal.visible=eat && (v<92||u>4||a.instant)
     m.ring.visible=selected===c.id&&!focus&&!document.body.classList.contains('quiet')
     m.hearts.visible=love
@@ -519,8 +679,8 @@ function frame(s,cats,selected,activity,now){
     })
     const tag=$('pet'+c.id)
     if(tag){
-      const cls='hit'+(selected===c.id?' active':'')
-      if(tag.className!==cls)tag.className=cls
+      tag.classList.add('hit')
+      tag.classList.toggle('active',selected===c.id)
       const msg=sleep?'z z z':eat?'Yum!':c.name
       if(tag.dataset.name!==msg)tag.dataset.name=msg
       const size=(scale*100/camera.right)+'%'
@@ -549,10 +709,13 @@ function frame(s,cats,selected,activity,now){
   for(const [id,m] of models){
     const el=$('pet'+id),p=m.root.position
     if(!el)continue
-    const hint=id===selected?'Hold to pet':'Select cat'
+    const hint=id===selected?'Hold to pet':'Select or hold to pet'
     if(el.title!==hint)el.title=hint
     el.style.zIndex=String(20+Math.round(p.z*2))
     project(el,p.x,p.y+m.root.scale.x*1.18,p.z)
+    const bottom=(1-point.y)/2+m.root.scale.x*.56/camera.top
+    const above=bottom*h>h-(w<=640||h<=520?105:128)
+    if(el.classList.contains('above')!==above)el.classList.toggle('above',above)
   }
   yarn.visible=s.ballOut
   const [bx,by]=activity.ball
@@ -581,9 +744,12 @@ function snapshot(){
   renderer.setPixelRatio(1)
   renderer.setSize(1920,1140,false)
   const right=camera.right
+  const originalZoom=camera.zoom
+  camera.zoom=camera.top/1.94
   camera.right=camera.top*1920/1140;camera.left=-camera.right
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
+  camera.zoom=originalZoom
   camera.right=right;camera.left=-right
   camera.updateProjectionMatrix()
   const a=document.createElement('a')
@@ -617,7 +783,7 @@ if(renderer){
       }
     }
     const rect=area.getBoundingClientRect()
-    cursor=16*((ev.clientX-rect.x)/rect.width-.5)
+    cursor=center.x+2*camera.right*((ev.clientX-rect.x)/rect.width-.5)/camera.zoom
   })
   area.addEventListener('pointerleave',()=>cursor=0)
   document.body.classList.add('engine')
