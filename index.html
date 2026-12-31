@@ -2,25 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kitties 2 · Harbor Café</title>
   <link rel="stylesheet" href="style.css?v=5-shop-rotation">
   <script defer src="genetics.js?v=5-shop-hair"></script>
   <script defer src="cats.js?v=5-orange"></script>
   <script defer src="game.js?v=5-shop-rotation"></script>
-  <script defer src="scene.js?v=5-orange"></script>
-  <link rel="stylesheet" href="studio.css">
-  <script defer src="assets/harbor.js"></script>
+  <script defer src="scene.js?v=stage1"></script>
+  <link rel="stylesheet" href="studio.css?v=stage1">
+  <script defer src="assets/harbor.js?v=stage1"></script>
   <script defer src="sound.js"></script>
-  <script defer src="ui.js?v=5-shop-hair"></script>
+  <script defer src="ui.js?v=stage1"></script>
 </head>
 <body>
   <main>
-    <header id="top"></header>
     <aside id="warning" role="alert" hidden></aside>
     <div class="layout">
       <div id="cafeArea">
-      <nav id="roomNav" aria-label="Café controls"></nav>
       <section id="scene" aria-label="Harbor Café">
         <div id="view"></div>
         <div id="animals"></div>
@@ -40,9 +38,17 @@
       </section>
       </div>
       <section id="profile" aria-label="Cat profile"></section>
+      <header id="top"></header>
+      <button id="hideUI" type="button" data-action="quiet" title="Hide controls" aria-label="Hide controls" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+      </button>
+    </div>
+    <aside id="drawer" popover aria-label="Café menu">
+      <div class="drawerTitle"><h1>Kitties <b>2</b></h1><button popovertarget="drawer" popovertargetaction="hide" aria-label="Close menu">×</button></div>
+      <nav id="roomNav" aria-label="Café controls"></nav>
       <nav id="menu" aria-label="Café menu"></nav>
       <aside id="advice"></aside>
-    </div>
+    </aside>
   </main>
   <dialog id="panel" aria-labelledby="heading"></dialog>
   <dialog id="detail" aria-labelledby="detailTitle"></dialog>

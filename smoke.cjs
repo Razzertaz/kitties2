@@ -1,23 +1,43 @@
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
-const url=require('node:url').pathToFileURL(__dirname+'/index.html').href
+const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname+'/index.html').href
 ;(async()=>{
  const b=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
  try{
- const p=await b.newPage({viewport:{width:1440,height:900}})
+ const p=await b.newPage({viewport:{width:1100,height:720}})
  const errors=[]
  p.on('pageerror',e=>{errors.push(e);console.log(String(e),e.stack?.slice(0,480))})
  p.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.text().slice(0,150))})
- p.setDefaultTimeout(16000)
+ p.setDefaultTimeout(35000)
  await p.goto(url)
  await p.waitForSelector('#view canvas')
  await p.evaluate(()=>document.fonts.ready)
- const click=async a=>p.locator('[data-action="'+a+'"]').first().click()
- const layout=()=>p.evaluate(()=>Object.fromEntries(['#scene','#profile','#menu','#pet1','#pet2','#advice'].map(q=>{
+ const click=async a=>{
+   const sel='[data-action="'+a+'"]'
+   if(!await p.locator(sel+':visible').count() && await p.locator('#drawer '+sel).count())await p.click('#openMenu')
+   await p.locator(sel+':visible').first().click()
+ }
+ const layout=()=>p.evaluate(()=>Object.fromEntries(['#scene','#profile','#top','#pet1','#pet2'].map(q=>{
  const {x,y,width,height}=document.querySelector(q).getBoundingClientRect()
  return [q,[x,y,width,height].map(Math.round)]})))
  console.log(await layout())
+ await p.mouse.click(550,500)
+ await p.waitForFunction(()=>activity.actions.get(selected)?.type==='stroll')
  await click('music')
+ await p.keyboard.press('Escape')
+ await click('quiet')
+ assert(!await p.locator('#profile').isVisible())
+ await p.keyboard.press('Escape')
+ await click('step 1')
+ assert.equal(await p.evaluate(()=>selected),2)
+ await click('passport')
+ await click('explainGenes')
+ await p.waitForSelector('.geneDetails')
+ await p.keyboard.press('Escape')
+ await p.keyboard.press('Escape')
+ await click('breed')
+ await click('prepare 1')
+ assert.equal(await p.evaluate(()=>selected),1)
  await click('zoom')
  await click('turn 1')
  const dl=p.waitForEvent('download')
@@ -29,10 +49,10 @@ const url=require('node:url').pathToFileURL(__dirname+'/index.html').href
  console.log(download.suggestedFilename())
  await click('zoom')
  for(const id of [1,2]){
- await click('cat '+id)
+ if(id===2)await click('step 1')
  await click('care food')
  await p.waitForFunction(()=>!document.querySelector('#petButton').disabled)
- const pet=p.locator('#petButton')
+ const pet=p.locator(id===1?'#petButton':'#pet2')
  await pet.hover();await p.mouse.down()
  await p.waitForFunction(id=>byId(s,id).love,id)
  await p.mouse.up()
@@ -55,10 +75,23 @@ const url=require('node:url').pathToFileURL(__dirname+'/index.html').href
  }
  await p.keyboard.press('Escape')
  }
- for(const width of [1024,390,350]){
+ for(const width of [1024,390,350,320]){
  await p.setViewportSize({width,height:800})
  console.log(await layout())
- assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ assert(await p.evaluate(()=>{
+   const bar=document.querySelector('#profile')
+   const rect=bar.getBoundingClientRect()
+   return rect.left>=0 && rect.right<=innerWidth && bar.scrollWidth<=bar.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth
+ }))
+ if(width===390){
+   await p.mouse.move(310,270);await p.mouse.down();await p.mouse.move(60,270);await p.mouse.up()
+   await p.waitForFunction(()=>parseFloat(document.querySelector('#pet1').style.left)<0)
+   await click('step -1')
+   await p.waitForFunction(()=>parseFloat(document.querySelector('.hit.active').style.left)>0)
+   await click('shop')
+   await p.waitForSelector('dialog[open]')
+   await p.keyboard.press('Escape')
+ }
  }
  await p.evaluate(()=>{
    for(let i=3;i<15;i++)addBase(s,i%2?'Saffron':'Mist',i%3?'male':'female',Date.now());

@@ -190,8 +190,8 @@ function harbor(s){
   }
   bake(boat)
   // Maple planks, wainscot, window and striped valance.
-  box(p,wood,0,-.18,2,24,.23,15)
-  for(let j=0;j<16;j++)for(let i=-2;i<=2;i++)
+  box(p,wood,0,-.18,3.8,24,.23,19)
+  for(let j=0;j<22;j++)for(let i=-2;i<=2;i++)
     box(p,['#e8a569','#f3b677','#eeb074','#edab6c'][(i+2+3*j)%4],i*4.8+j%2*2.4,-.062,j*.89-4.1,4.78,.12,.88,.028)
   box(p,teal,0,.66,-4.54,24,1.34,.31)
   for(let i=-18;i<=18;i++)box(p,'#438e84',i*.5,.66,-4.36,.45,1.16,.06)
@@ -200,6 +200,19 @@ function harbor(s){
     box(p,'#ffe0a6',i*7.7,3.8,-4.6,4,5.3,.46)
     for(const x of [5.82,3.89])box(p,ivory,x*i,3.74,-4.42,.21,4.65,.33)
     box(p,wood,i*5.98,3.6,-4.41,.16,4.5,.37)
+  }
+  // A timber lintel and string of lights frame the taller phone camera.
+  box(p,wood,0,7.1,-4.43,24,3.5,.4)
+  for(let i=0;i<6;i++)box(p,i%2?oak:'#c3804a',0,5.9+i*.48,-4.19,23,.46,.14)
+  box(p,'#693735',0,5.8,-3.93,24,.17,.42,.04)
+  for(let i=-2;i<=2;i++){
+    const x=i*4
+    tube(p,dark,.018,[x-2,6.69,-3.84],[x,6.12,-3.84],[x+2,6.69,-3.84])
+    for(let j=-2;j<=2;j++){
+      const y=6.12+.09*j*j
+      drum(p,teal,x+j*.8,y-.05,-3.84,.045,.12)
+      oval(p,basic('#ffec9c'),x+j*.8,y-.17,-3.84,.095,.13,.095)
+    }
   }
   for(let i=-10;i<=10;i++){
     const c=i%2?ivory:rose
@@ -396,15 +409,34 @@ function kitten(c){
   }
   bake(head);bake(body)
   const meal=group(root,0,0,.89);dish(meal,0,0,0,rose);bake(meal)
+  const hearts=group(root)
+  const heartShape=new T.Shape()
+  heartShape.moveTo(0,-.14)
+  heartShape.bezierCurveTo(-.32,.08,-.09,.22,0,.09)
+  heartShape.bezierCurveTo(.09,.22,.32,.08,0,-.14)
+  for(let i=0;i<3;i++)shape(hearts,new T.ShapeGeometry(heartShape),basic(i===1?'#ffbb7d':'#fa5c63'),0,0,0)
   const ring=shape(root,new T.TorusGeometry(.98,.023,7,72),basic('#fff2ae'),0,.036,0)
   ring.rotation.x=PI/2
   lightModel(root)
-  return {root,body,head,tail,feet,ears,eyes,meal,ring,id,wear:c.wear}
+  return {root,body,head,tail,feet,ears,eyes,meal,ring,hearts,id,wear:c.wear}
 }
 
 const models=new Map()
 let zoom=0,spin=0,focus=false,previous=0,w=0,h=0
-const center=new T.Vector3(0,1.65,0),point=new T.Vector3()
+let manualX=null,drag=null,range=0,lastSelected=null,nextWalk=7600
+const floor=new T.Plane(new T.Vector3(0,1,0),-.07)
+const ray=new T.Raycaster()
+function callCat(ev){
+  const rect=canvas.getBoundingClientRect()
+  ray.setFromCamera(new T.Vector2((ev.clientX-rect.x)/rect.width*2-1,1-(ev.clientY-rect.y)/rect.height*2),camera)
+  const hit=ray.ray.intersectPlane(floor,new T.Vector3())
+  if(!hit||hit.z<-.6||hit.z>6.2)return
+  if(activity.stroll(s,byId(s,selected),Date.now(),hit.x/.136+50,(hit.z-1.48)/.109+76)){
+    nextWalk=activity.time+11000
+  }
+}
+const limit=(v,bound)=>Math.max(-bound,Math.min(bound,v))
+const center=new T.Vector3(0,1.06,0),point=new T.Vector3()
 function project(el,x,y,z){
   point.set(x,y,z).project(camera)
   el.style.left=(point.x+1)*50+'%';el.style.top=(1-point.y)*50+'%'
@@ -418,12 +450,28 @@ function frame(s,cats,selected,activity,now){
   if(!width||!height)return
   if(width!==w||height!==h){
     w=width;h=height
-    renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+    renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2350000/(w*h))))
     renderer.setSize(w,h,false)
-    camera.top=8*h/w;camera.bottom=-camera.top
+    manualX=null
+    const aspect=w/h
+    const span=Math.min(13.4,Math.max(10.3,10.3+(1.5-aspect)*3.1))
+    camera.top=span/2
+    camera.bottom=-camera.top
+    camera.right=camera.top*aspect
+    camera.left=-camera.right
+    range=Math.max(0,8.48-camera.right)
   }
   const t=s.reduced?0:activity.time/1000,dt=Math.min(.1,(now-previous)/1000)
   previous=now
+  if(activity.time>=nextWalk && !focus && !s.reduced && !drag && !activity.run){
+    nextWalk=activity.time+8500+Math.random()*8000
+    const free=cats.filter(c=>!activity.actions.has(c.id)&&c.seat%15<13)
+    if(free.length && cats.length<=7){
+      const c=free[Math.floor(Math.random()*free.length)]
+      const [sx]=activity.position(c,now)
+      activity.stroll(s,c,now,sx+(sx<50?1:-1)*(8+Math.random()*14),88+Math.random()*14)
+    }
+  }
   boat.position.x=1.86+1.42*sin(t*.17);boat.rotation.z=.066*sin(1.7*t)
   particles.children.forEach((v,i)=>v.position.y=(i*1.618+t*.13)%5)
   for(const [id,m] of models)if(!cats.some(c=>c.id===id)){discard(m.root);models.delete(id)}
@@ -434,12 +482,17 @@ function frame(s,cats,selected,activity,now){
       models.set(c.id,m=kitten(c))
     }
     const a=activity.actions.get(c.id),type=a?.type,play=activity.busy(c.id,now)==='play'
-    const [u,v]=activity.position(c,now),x=worldX(u),z=worldZ(v)
+    const [u,v]=activity.position(c,now)
+    // Compress only the center of the play area on narrow displays.
+    const tuck=cats.length<=3 && !activity.compact
+    const dx=worldX(u),near=Math.max(0,1-Math.abs(Math.abs(dx)-2.72)/2.12)
+    const inset=tuck?Math.max(0,2.72-Math.max(1.46,camera.right-1.36)):0
+    const x=dx-Math.sign(dx)*inset*near,z=worldZ(v)
     const lift=Math.max(0,Math.min(1,(49-v)/9))
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
     const speed=s.reduced?0:Math.min(1,Math.hypot(x-(m.x??x),z-(m.z??z))/Math.max(.001,dt*4))
     const vx=x-(m.x??x);m.x=x;m.z=z
-    const scale=(adult(c,now)?1:.67)*(activity.compact?.83:1)
+    const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)
     const sleep=type==='sleep',love=type==='love',eat=type==='food' && speed<.25
     const q=t+c.id*2.7
     const leap=play&&!s.reduced?.21*Math.max(0,sin(t*8))*speed:0
@@ -456,33 +509,54 @@ function frame(s,cats,selected,activity,now){
     m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.26*Math.pow(Math.max(0,sin(q*3+i)),16)))
     m.feet.forEach((f,i)=>f.rotation.x=speed*sin(11*t+(i===0||i===3?PI:0))*.89+(play&&i===1?-1:0))
     m.meal.visible=eat && (v<92||u>4||a.instant)
-    m.ring.visible=selected===c.id&&!focus
+    m.ring.visible=selected===c.id&&!focus&&!document.body.classList.contains('quiet')
+    m.hearts.visible=love
+    if(love)m.hearts.children.forEach((heart,i)=>{
+      const r=s.reduced?.45:((t*1.1+i/3)%1)
+      heart.position.set((i-1)*.52+.08*sin(r*6),2.2+r*.95,.3)
+      heart.rotation.x=-.3
+      heart.scale.setScalar(Math.sin(r*PI))
+    })
     const tag=$('pet'+c.id)
     if(tag){
-      tag.className='hit'+(selected===c.id?' active':'')
-      const msg=love?'♥ ♥ ♥':sleep?'z z z':eat?'Yum!':c.name
+      const cls='hit'+(selected===c.id?' active':'')
+      if(tag.className!==cls)tag.className=cls
+      const msg=sleep?'z z z':eat?'Yum!':c.name
       if(tag.dataset.name!==msg)tag.dataset.name=msg
-      tag.style.setProperty('--size',(scale*12.7)+'%')
+      const size=(scale*100/camera.right)+'%'
+      if(tag.style.getPropertyValue('--size')!==size)tag.style.setProperty('--size',size)
+      tag.style.height=(scale*112/camera.top)+'%'
     }
   }
   const target=models.get(selected)?.root
   $("zoom").disabled=!target
-  const smooth=s.reduced?1:1-Math.exp(-dt*7)
+  if(lastSelected!==selected){manualX=null;lastSelected=selected}
+  const smooth=s.reduced||drag?1:1-Math.exp(-dt*9)
   zoom+=((focus&&target?1:0)-zoom)*smooth
-  center.lerp(focus&&target?point.copy(target.position).add(new T.Vector3(0,1.18*target.scale.x,0)):point.set(0,1.65,0),smooth)
+  const margin=Math.max(0,camera.right-1.27)
+  const offset=target?.position.x||0
+  const autoX=offset-limit(offset,margin)
+  const following=activity.busy(selected,now)
+  const aim=limit(following?autoX:manualX??autoX,range)
+  const floorY=1.05-Math.max(0,1-h/560)*1.24
+  if(focus && target)point.copy(target.position).y+=1.02*target.scale.x
+  else point.set(aim,floorY,0)
+  center.lerp(point,smooth)
   const theta=zoom*spin
-  camera.zoom=1+zoom*1.55
+  camera.zoom=1+zoom*(Math.min(camera.top/1.94,camera.right/1.84)-1)
   camera.position.set(24*sin(theta),11-zoom*5,24*cos(theta)).add(center)
   camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   for(const [id,m] of models){
     const el=$('pet'+id),p=m.root.position
     if(!el)continue
+    const hint=id===selected?'Hold to pet':'Select cat'
+    if(el.title!==hint)el.title=hint
     el.style.zIndex=String(20+Math.round(p.z*2))
     project(el,p.x,p.y+m.root.scale.x*1.18,p.z)
   }
   yarn.visible=s.ballOut
   const [bx,by]=activity.ball
-  yarn.position.set(worldX(bx),.43,worldZ(by)-.39)
+  yarn.position.set(worldX(bx),.43,worldZ(by)-.72)
   yarn.rotation.z=-activity.angle*PI/180
   if($('roll3'))project($('roll3'),...yarn.position.toArray())
   const hits=activity.run?.hits||0
@@ -506,7 +580,12 @@ function snapshot(){
   const ratio=renderer.getPixelRatio()
   renderer.setPixelRatio(1)
   renderer.setSize(1920,1140,false)
+  const right=camera.right
+  camera.right=camera.top*1920/1140;camera.left=-camera.right
+  camera.updateProjectionMatrix()
   renderer.render(scene,camera)
+  camera.right=right;camera.left=-right
+  camera.updateProjectionMatrix()
   const a=document.createElement('a')
   a.href=canvas.toDataURL();a.download='Kitties-'+Date.now()+'.png';a.click()
   renderer.setSize(w,h,false)
@@ -515,11 +594,32 @@ function snapshot(){
 let cursor=0
 if(renderer){
   const area=document.getElementById('scene')
+  area.addEventListener('pointerdown',ev=>{
+    if(ev.button!==0||ev.target!==canvas)return
+    drag={id:ev.pointerId,start:ev.clientX,y:ev.clientY,from:center.x,angle:spin}
+    canvas.setPointerCapture(ev.pointerId)
+  })
+  area.addEventListener('pointerup',ev=>{
+    if(drag?.id===ev.pointerId && !focus && !drag.moved && Math.abs(ev.clientY-drag.y)<8)callCat(ev)
+  })
+  area.addEventListener('lostpointercapture',ev=>{
+    if(drag?.id===ev.pointerId)drag=null
+  })
   area.addEventListener('pointermove',ev=>{
+    if(drag?.id===ev.pointerId){
+      const dx=ev.clientX-drag.start
+      if(Math.abs(dx)>6){
+        drag.moved=true
+        if(focus){
+          cancelPet()
+          spin=limit(drag.angle+dx*.004,.68)
+        }else if(range)manualX=limit(drag.from-dx*camera.right*2/w,range)
+      }
+    }
     const rect=area.getBoundingClientRect()
     cursor=16*((ev.clientX-rect.x)/rect.width-.5)
   })
   area.addEventListener('pointerleave',()=>cursor=0)
   document.body.classList.add('engine')
-  window.harbor3D={frame,closeup,snapshot,turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
+  window.harbor3D={frame,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
 }

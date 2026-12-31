@@ -6,7 +6,12 @@
 
 For offline play, open **index.html** directly in Edge, Chrome or Firefox. No network, server or installation is required. The 3D café uses WebGL 2. A browser without WebGL 2 uses the illustrated café. The cards and collection keep the illustrated portraits in both modes.
 
-Select Miso, click **Feed**, then hold **Hold to pet** until all three hearts fill. Repeat with Cinnamon and choose **Breeding → Have a Kitten**. In the 3D café, **Portrait** follows the selected cat. Turn the camera using the arrows and choose **Save PNG** to take a 1920 × 1140 picture. The music note starts or stops the optional waltz.
+Select Miso, click **Feed**, then hold the pet button until all three hearts fill. Repeat with Cinnamon and choose **Breeding → Have a Kitten** using the heart in the bottom bar.
+
+- Tap the name in the bottom bar to manage a cat. Use the arrows to switch cats.
+- Open the top-left menu for the album, shop, room controls, music and settings.
+- In the 3D room, tap the floor to call a cat, hold the selected cat to pet it, or drag to pan on a narrow screen.
+- Open **Portrait** to rotate the camera and save a 1920 × 1140 PNG. The corner button hides the controls. Tap it again or press Escape to bring them back.
 
 Progress belongs to this browser and location. Use **Settings → Export Save** before moving the folder, changing browsers or clearing site data. Use **Import Save** to continue from a Kitties JSON export. The new save key is separate from the original game.
 

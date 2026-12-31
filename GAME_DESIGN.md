@@ -87,8 +87,14 @@ Preserve the cozy collection loop, meaningful breeding choices, visible genetic 
 
 ## Kitties 2 additions
 
-The local edition renders the room and cats with Three.js, retaining illustrated album cards. Each cat has an articulated face, ears, tail and paws. The selected cat can be followed in Portrait mode, with an adjustable camera and a PNG export. The music control plays a synthesized waltz and short care and birth cues for this session.
+Kitties 2 renders the room and cats with Three.js, retaining illustrated album cards. Each cat has an articulated face, ears, tail and paws. The selected cat can be followed in Portrait mode, with an adjustable camera and a PNG export. The music control plays a synthesized waltz and short care and birth cues for this session.
 
 With hints enabled and no specific goal, Find best pair for new coats sums exact probabilities for all missing photos per kitten. It considers adult pairs across the café, excluding resting mothers. Ties prefer less outstanding care. The button changes the selection only. Care, busy checks, space, and the explicit breeding action still apply. The first litter prompt tracks four care steps for the selected pair.
 
 Save schema 5 is unchanged. Kitties 2 uses a separate local storage suffix (.harbor3d). Transfer an original café manually via JSON.
+
+### Room controls
+
+The room fills the viewport. The top-left menu contains secondary actions and progress. The bottom bar switches cats, opens the selected profile, handles care and highlights Breeding when the current pair is ready. Breeding links back to each parent needing care. The top-right corner button toggles an unobstructed view.
+
+In 3D, tapping a free patch of floor calls the selected cat over for 2.6 seconds before it walks home. Idle cats occasionally explore in rooms with up to seven cats. Care can interrupt a walk. Reduced Motion disables these walks. Holding the selected cat or the portrait view starts the same petting interaction as the button. Dragging pans a narrow view or rotates a portrait. These interactions do not change the save schema or rewards.

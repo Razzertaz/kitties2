@@ -1672,6 +1672,28 @@ test("Discovery match breaks ties by care without mutating the café",()=>{
   equal(JSON.stringify(s),before);
 });
 
+test("Floor walks pause at the destination, return home and yield to care",()=>{
+  const s=fresh(),room=new RoomActivity(()=>.6),c=s.cats[0];
+  const start=room.position(c,clock);
+  expect(room.stroll(s,c,clock,42,96));
+  const move=room.actions.get(c.id);
+  room.frame(s,clock+move.out,move.out);
+  equal(room.position(c,clock),[42,96]);
+  room.frame(s,clock+move.until,move.until-move.out);
+  equal(room.position(c,clock),start);
+  expect(room.stroll(s,c,clock,40,90));
+  expect(room.perform(s,{type:"care",id:c.id,key:"food"},clock));
+  room.syncCare(s,clock);
+  expect(!room.stroll(s,c,clock,55,80));
+  equal(room.actions.get(c.id).type,"food");
+});
+test("Floor walks respect reduced motion and occupied seats",()=>{
+  const s=fresh(),room=new RoomActivity(),c=s.cats[0];
+  expect(!room.stroll(s,c,clock,...room.position(s.cats[1],clock)));
+  s.reduced=true;
+  expect(!room.stroll(s,c,clock,42,96));
+});
+
 function runTests() {
   return testCases.map(({name,run})=>{
     try { run(); return {name,ok:true}; }

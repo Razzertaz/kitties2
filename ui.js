@@ -96,13 +96,18 @@ function save() {
 }
 function renderHeader() {
   const complete=allAchievementsEarned(s);
-  $("top").innerHTML=`<div class="identity"><h1>${paw("#20695d")}Kitties <b>2</b></h1>
-    <span class="balance">${price(s.coins)} coin${s.coins===1?"":"s"}</span><span class="balance">${icon("cats")}${s.cats.length}/${capacity(s)} cats</span></div>
-    <div class="links">${s.wonAt?btn("win",paw("#ce8925")+" Winner","gold"):""}
-      ${btn("album",icon("album")+" Album "+total(s)+"/"+fields.length,"albumButton")}
-      ${btn("awards",icon(complete?"medal":"award")+" Awards",complete?"achievements-complete":"",false,complete?'aria-label="Achievements · All earned"':"")}
-      ${btn("settings",icon("settings")+'<span>Settings</span>',"settings",false,'aria-label="Settings"')}
-    </div>`;
+  const count=total(s);
+  $("top").innerHTML=`<button popovertarget="drawer" id="openMenu" aria-label="Open café menu">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+      <span>${rooms[s.currentRoom-1].name}</span></button>
+    <span class="balance">${price(s.coins)}</span>`;
+  const menu=[["cats","My Cats","cats",s.cats.length+" / "+capacity(s)],["breed","Breeding","love"],
+    ["album","Album","album",count+" / "+fields.length],["guests","Guests","guests"],
+    ["shop","Shop","shop"],["cosmetics","Cosmetics","cosmetics"],
+    ["awards","Awards",complete?"medal":"award",Object.keys(s.awards).length+" / "+achievements.length],
+    ["settings","Settings","settings"]];
+  $("menu").innerHTML=menu.map(([action,name,img,stat])=>btn(action,icon(img)+`<span>${name}${stat?"<small>"+stat+"</small>":""}</span>`)).join("")+
+    (s.wonAt?btn("win",paw("#ce8925")+" Winner","gold"):"");
   $("warning").hidden=!blocked && damaged===undefined;
   $("warning").innerHTML=damaged!==undefined?
     "This save is damaged. Your café is running in memory. "+btn("backup","Download original")+btn("settings","Settings"):
@@ -117,7 +122,7 @@ function renderRoomNav() {
     <select id="room" aria-label="Select room">${roomOptions()}</select>
     ${btn("room "+(s.currentRoom+1),"→","",s.currentRoom===s.roomCount,'aria-label="Next room"')}`:"";
   $("roomNav").innerHTML=(rooms||'<strong>Harbor Café</strong>')+
-    btn("music","♫",jukebox.active()?"ready":"",false,'aria-label="Café music" title="Café music" aria-pressed="'+jukebox.active()+'"')+btn("cosmetics",icon("cosmetics")+"<span>Cosmetics</span>","cosmeticsShortcut",false,'aria-label="Cosmetics" title="Cosmetics"');
+    btn("music","♫",jukebox.active()?"ready":"",false,'aria-label="Café music" title="Café music" aria-pressed="'+jukebox.active()+'"');
 }
 function geneRow(c,highlight=false) {
   return `<div class="genes">${c.g.map((p,i)=>{
@@ -142,32 +147,49 @@ function petButton(c) {
   return `<button id="petButton" class="${c.love?"ready":"primary"}" data-action="pet" aria-label="${c.love?"Petted":"Pet"}">
     ${petContents(c)}</button>`;
 }
+function stepCat(direction) {
+  const cats=roomCats(s);
+  if(!cats.length)return;
+  const i=cats.findIndex(c=>c.id===selected);
+  selectCat(cats[(i+direction+cats.length)%cats.length].id);
+}
 function profile() {
   const c=byId(s,selected);
   if(!c || roomOf(c)!==s.currentRoom) {
-    $("profile").innerHTML="<h2>This room is ready for cats</h2>"+btn("cats","My Cats","primary");
+    $("profile").innerHTML=btn("cats","Move a cat here")+btn("shop","Shop","primary");
     return;
   }
-  const error=adoptionError(s,c,Date.now());
-  const wardrobe=accessories.filter(k=>s.owned.includes(k));
-  const options=roomOptions(true);
   const boost=canBoost(c,Date.now());
-  const busy=activity.busy(c.id,Date.now());
-  const feedLabel=boost?(c.food?"Snack":"Feed")+" · −30s":c.food?"Fed ✓":"Feed";
-  $("profile").innerHTML=`<div class="profileTop"><h2 title="${label(c)}" style="--chars:${Math.max(1,c.name.length)}">${label(c)}</h2><span class="age">${sex(c)} · ${ageTag(c)}</span></div>
-    <div class="portrait">${portrait(c,true)}<span class="coatNumber">Nº ${String(field(c.g,c.sex)+1).padStart(3,"0")}</span></div>
-    <div class="traits">${description(field(c.g,c.sex))}${parts(field(c.g,c.sex))[5]?"":" · No colorpoint"}</div>
-    ${btn("explainGenes",geneRow(c),"geneButton",false,'aria-label="Explain genes"')}
-    <div class="care">${btn("care food",svg("0 0 48 48",bowl(c.food))+feedLabel,c.food&&!boost?"ready":"primary",!!busy,boost?'title="Hand-feed once to grow up 30 seconds sooner"':"")}
-      ${petButton(c)}</div>
-    <small id="catActivity" class="cat-activity" role="status">${activityLabel[busy]||""}</small>
-    <p class="habit">${boost?"Hand-feed once to grow up 30 seconds sooner.":!adult(c,Date.now())?"A full tummy! Growing up 30 seconds sooner.":habits[c.id%3][0]}</p>
+  const cats=roomCats(s);
+  const step=(d,label)=>btn("step "+d,d<0?"‹":"›","step",cats.length<2,'aria-label="'+label+' cat" title="'+label+' cat"');
+  $("profile").innerHTML=`${step(-1,"Previous")}
+    ${btn("passport",`<span class="portrait">${portrait(c,true)}</span><span class="who"><b>${label(c)}</b>
+      <small id="catActivity" role="status"></small></span>`,"identity",false,'aria-label="View '+label(c)+' details" title="Cat profile, genes & accessories"')}
+    ${step(1,"Next")}
+    <div class="care">
+      ${btn("care food",svg("0 0 48 48",bowl(c.food))+'<span>'+(boost?"−30s":c.food?"Fed":"Feed")+'</span>',c.food&&!boost?"ready":"primary",false,'aria-label="Feed"')}
+      ${petButton(c)}
+    </div>
+    ${btn("breed",icon("love"),"match",false,'aria-label="Breeding" title="Breeding"')}`;
+  syncCareControls(Date.now());
+}
+function passport(){
+  const c=byId(s,selected);
+  if(!c)return heading("Empty room",btn("cats","My Cats"));
+  const coat=field(c.g,c.sex),error=adoptionError(s,c,Date.now());
+  const wardrobe=accessories.filter(k=>s.owned.includes(k)),options=roomOptions(true);
+  return heading(label(c),`<div class="passport">
+    <div class="portrait">${portrait(c,true)}<span class="coatNumber">№ ${String(coat+1).padStart(3,"0")}</span></div>
+    <p>${sex(c)} · ${ageTag(c)} · ${roomName(roomOf(c))}</p>
+    <strong>${description(coat)}</strong>
+    ${btn("explainGenes",'<span>Coat genes</span>'+geneRow(c)+"<b>›</b>","geneButton",false,'aria-label="Explain genes"')}
+    ${status(c)}
+    <p class="habit">${canBoost(c,Date.now())?"A snack cuts growth time by 30 seconds.":!adult(c,Date.now())?"Growing up 30 seconds sooner.":habits[c.id%3][0]}</p>
     ${wardrobe.length?`<label>Accessory <select id="wear"><option value="">None</option>${wardrobe.map(k=>`<option value="${k}" ${k===c.wear?"selected":""}>${items[k][0]}</option>`).join("")}</select></label>`:""}
     ${options?`<select id="move" aria-label="Move to Room"><option value="">Move to Room</option>${options}</select>`:""}
-    ${btn("lockCat "+c.id,c.locked?"🔒 Unlock Cat":"🔓 Protect Cat",c.locked?"ready":"")}
+    ${btn("lockCat "+c.id,c.locked?"Unlock Cat":"Protect Cat",c.locked?"ready":"")}
     ${btn("adopt "+c.id,"Find a Home "+price(standardPay),"home",!!error)}
-    <small class="adoption-reason"><span aria-hidden="true">Keep one adult female until another grows up.</span><span>${error}</span></small>`;
-  syncCareControls(Date.now());
+    <small>${error}</small></div>`);
 }
 function pairActivityError(now) {
   const cat=pair.map(id=>byId(s,id)).find(c=>c && activity.busy(c.id,now));
@@ -177,13 +199,25 @@ function syncCareControls(now) {
   const busy=activity.busy(selected,now);
   const feed=$("profile").querySelector('[data-action="care food"]');
   const pet=$("petButton"),status=$("catActivity");
-  if(feed) feed.disabled=!!busy;
+  const current=byId(s,selected);
+  if(feed) feed.disabled=!!busy || !!(current?.food && !canBoost(current,now));
   // Do not disable the captured button mid-gesture: it must receive release.
   if(pet) {
     pet.disabled=!!busy && holding?.id!==selected;
     if(pet.getAttribute("aria-disabled")!==String(!!busy)) pet.setAttribute("aria-disabled",String(!!busy));
   }
-  if(status && status.textContent!==(activityLabel[busy]||"")) status.textContent=activityLabel[busy]||"";
+  if(status && current){
+    const ready=!missingCare(current)&&!busy;
+    const msg=activityLabel[busy] || rest(current) || (!adult(current,now)?age(current):ready?"Cared for ✓":current.food?"Needs pets":current.love?"Needs food":"View profile ›");
+    if(status.textContent!==msg)status.textContent=msg;
+    if(status.classList.contains("complete")!==ready)status.classList.toggle("complete",ready);
+    const match=$("profile").querySelector(".match");
+    if(match){
+      const parents=pair.map(id=>byId(s,id));
+      const available=!!(parents[0]&&parents[1]&&!pairError(s,...parents,now)&&!pairActivityError(now));
+      if(match.classList.contains("available")!==available)match.classList.toggle("available",available);
+    }
+  }
   if(panel.open && screen==="breed") {
     const [a,b]=pair.map(id=>byId(s,id));
     const error=pairActivityError(now)||pairError(s,a,b,now);
@@ -201,23 +235,48 @@ function syncCareControls(now) {
     if(kit) kit.disabled=!ready;
   }
 }
+let guiding=false;
 function advice() {
-  let text="";
-  if(!free(s)) text=fullMessage+(s.roomCount<10?btn("shop","View in Shop"):"");
-  else if(s.target!==null) text=btn("breed",`Breeding Goal #${s.target+1} · ${description(s.target)}`,"target");
-  else if(s.wonAt) text="All "+fields.length+" photos collected!";
-  else if(!s.owned.includes("brush") && s.coins>=44) text="Grooming Brush · 44 coins "+btn("shop","View in Shop");
-  else if(s.hints && !s.born) text=s.cats.slice(0,2).every(c=>!missingCare(c))?"Miso and Cinnamon are ready. Open Breeding.":"Feed and pet Miso and Cinnamon to welcome your first kitten.";
-  else if(s.hints && (!s.purchases.Saffron || !s.purchases.Mist)) text="Pair Saffron and Mist for tortoiseshell daughters.";
-  else text=total(s)+"/"+fields.length+" photos · "+completed(s)+" completed guest stories";
-  if(!s.born && s.hints && free(s) && s.target===null){
-    const parents=pair.map(id=>byId(s,id)).filter(Boolean);
-    const next=parents.find(missingCare);
-    if(parents.length===2)text=next?
-      btn("cat "+next.id,"Care for "+label(next))+"<span>"+parents.reduce((n,c)=>n+Number(c.food)+Number(c.love),0)+"/4 · First litter</span>":
-      btn("breed","Meet your first kitten →","primary");
+  const parents=pair.map(id=>byId(s,id)).filter(Boolean);
+  const display=$("advice");
+  const now=Date.now();
+  const valid=parents.length===2&&!pairError(s,...parents,now,false);
+  const current=byId(s,selected);
+  const todo=parents.filter(missingCare);
+  const guide=valid && (guiding || (!s.born && s.hints && s.target===null));
+  let action="",title="",copy="",progress="";
+  if(!free(s)){
+    title="Café full";
+    copy="Find a home or add a room.";
+    action=btn("cats","My Cats");
+  } else if(guide){
+    const next=todo.find(c=>c===current)||todo[0];
+    const done=4-parents.reduce((n,c)=>n+missingCare(c),0);
+    title=s.born?"Selected pair":"First litter";
+    progress=`<progress value="${done}" max="4" aria-label="Care steps"></progress>`;
+    copy=next?label(next)+" needs "+[!next.food&&"food",!next.love&&"pets"].filter(Boolean).join(" and "):"Both parents cared for";
+    if(next && next!==current)action=btn("cat "+next.id,"Go to "+label(next)+" ›","primary");
+    else if(!next)action=btn("breed","Breeding ›","primary");
+    else action=`<strong>${done} / 4</strong>`;
+  } else if(s.target!==null){
+    title="Goal #"+(s.target+1);
+    copy=description(s.target);
+    action=btn("breed","View pair ›");
+  } else {
+    const queue=s.cats.filter(missingCare);
+    const next=queue.find(c=>c!==current && !activity.busy(c.id,now)) || queue.find(c=>c!==current);
+    if(queue.length){
+      title="Café care";
+      copy=queue.length+" "+(queue.length===1?"cat needs":"cats need")+" care";
+      progress=`<progress aria-label="Cats cared for" value="${s.cats.length-queue.length}" max="${s.cats.length}"></progress>`;
+      if(next)action=btn("cat "+next.id,"Next cat ›");
+    }else{
+      title="All cats cared for";
+      copy="Time to choose a pair";
+      action=btn("breed","Breeding ›","primary");
+    }
   }
-  $("advice").innerHTML=paw("#ca714e")+text;
+  display.innerHTML=paw("#b46738")+`<div class="task"><b>${title}</b><span>${copy}</span>${progress}</div>`+action;
 }
 function render() {
   document.body.classList.toggle("reduced",s.reduced);
@@ -230,8 +289,9 @@ function render() {
   const now=Date.now();
   nextDeadline=Math.min(...s.cats.flatMap(c=>[c.adultAt,c.restUntil]).filter(t=>t>now));
 }
-$("menu").innerHTML=[["cats","My Cats","cats"],["breed","Breeding","love"],["guests","Guests","guests"],["shop","Shop","shop"]]
-  .map(([action,name,img])=>btn(action,icon(img)+name,action==="breed"?"primary":"")).join("");
+$("drawer").addEventListener("toggle",()=>{
+  if($("drawer").matches(":popover-open"))advice();
+});
 function showDialog(dialog,html) {
   const scroll=dialog.scrollTop;
   const focus=dialog.contains(document.activeElement)?document.activeElement:null;
@@ -254,6 +314,7 @@ function showDialog(dialog,html) {
 }
 function openPanel(key) {
   screen=key;
+  if(key==="breed" && pair.some(id=>!byId(s,id))) ensurePair();
   if(key==="album" && s.target!==null) {
     const target=parts(s.target);
     color=target[0];
@@ -265,7 +326,8 @@ function openPanel(key) {
   panel.scrollTop=0;
 }
 function renderPanel() {
-  const pages={cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
+  const pages={passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
+  panel.dataset.screen=screen;
   showDialog(panel,pages[screen]());
   syncCareControls(Date.now());
 }
@@ -423,7 +485,7 @@ function breeding() {
     const c=byId(s,id);
     return `<div class="parent"><select data-parent="${i}" aria-label="${i===0?"Male parent":"Female parent"}"><option value="">Choose a ${i===0?"male":"female"} cat</option>
       ${grown.filter(p=>p.sex===(i===0?"male":"female")).map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${label(p)} · ${sex(p)} · Room ${roomOf(p)}</option>`).join("")}</select>
-      ${c?portrait(c,true)+sex(c)+" · "+ageTag(c)+" · "+description(field(c.g,c.sex))+(parts(field(c.g,c.sex))[5]?"":" · No colorpoint")+geneRow(c)+status(c):""}</div>`;
+      ${c?portrait(c,true)+sex(c)+" · "+ageTag(c)+" · "+description(field(c.g,c.sex))+(parts(field(c.g,c.sex))[5]?"":" · No colorpoint")+geneRow(c)+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
   }).join("");
   let forecast="";
   if(s.hints && valid) {
@@ -448,7 +510,7 @@ function breeding() {
     <div class="actions">${btn("clearTarget","Clear Breeding Goal")}</div>${guide()}`:""}
     ${s.hints&&!goal?btn("discover","Find best pair for new coats","findPair"):""}
     <div class="parents">${parents}</div>
-    <div class="actions">
+    <div class="actions litterActions">
       ${s.owned.includes("tray")?btn("pairCare","Care for Pair","",!!pairActivityError(now)||!valid||!missingCare(a)&&!missingCare(b)):""}
       ${s.owned.includes("basket")?`<select id="litter" aria-label="Litter size"><option value="1">One kitten</option>
         <option value="3" ${wanted===3?"selected":""}>Up to three</option></select>`:""}
@@ -618,7 +680,11 @@ function win() {
     ${btn("album","View Album","primary")}${btn("close","Keep Playing")}</div>`);
 }
 function settings() {
-  return heading("Settings",`<div class="product"><strong>Reduced Motion</strong>${btn("motion",s.reduced?"On ✓":"Off")}</div>
+  return heading("Settings",`<details class="instructions"><summary>How to play</summary>
+    <p>Feed both parents and hold to pet each one. The heart opens Breeding. Choose Have a Kitten when both parents are ready.</p>
+    <p>Select a cat, then open its profile from the bottom bar to view genes, move rooms or find a home.</p>
+    ${window.harbor3D?"<p>Tap the floor to call your cat. Hold the selected cat to pet it. Drag to pan on narrow screens or rotate in Portrait. The corner button hides the controls. Tap it again or press Escape to return.</p>":""}</details>
+    <div class="product"><strong>Reduced Motion</strong>${btn("motion",s.reduced?"On ✓":"Off")}</div>
     <div class="product"><strong>Breeding Hints</strong>${btn("hints",s.hints?"On ✓":"Off")}</div>
     <h3>Save your café</h3><div class="actions">${btn("export","Export Save")}${btn("import","Import Save")}
     ${damaged!==undefined?btn("backup","Download original"):""}</div><h3>Start over</h3>${btn("reset","New Game","danger")}`);
@@ -670,8 +736,10 @@ function selectCat(id) {
   cancelPet();
   if(roomOf(c)!==s.currentRoom) dispatch({type:"room",room:roomOf(c)});
   selected=id;
+  window.harbor3D?.follow();
   profile();
   renderScene();
+  advice();
 }
 function showVisits(visits) {
   const box=$("visitor");
@@ -711,6 +779,7 @@ function dispatch(action,petHold=false) {
   if(type==="room" || type==="move") selected=type==="move"?id:roomCats(s)[0]?.id;
   if(type==="moveCats") selected=action.ids[0];
   if(type==="adopt") {
+    if(panel.open && screen==="passport")panel.close();
     petSteps.delete(id);
     ensurePair();
     if(selected===id) selected=roomCats(s)[0]?.id;
@@ -720,6 +789,7 @@ function dispatch(action,petHold=false) {
     }
   }
   if(type==="breed") {
+    guiding=false;
     birth=result.babies;
     birthIndex=0;
     for(const id of pair) petSteps.delete(id);
@@ -776,6 +846,7 @@ function replaceGame(data) {
   resetMoveSelection();
   selectedSex={};
   birth=[];
+  guiding=false;
   petSteps.clear();
   $("animals").replaceChildren();
   panel.close();
@@ -818,15 +889,20 @@ function petProgress(id,steps) {
   const button=$("petButton");
   if(button) {
     button.innerHTML=petContents(c);
-    button.className=c.love?"ready":"primary";
+    button.classList.toggle("ready",c.love);
+    button.classList.toggle("primary",!c.love);
+    if(c.love)button.classList.remove("petting");
     button.setAttribute("aria-label",c.love?"Petted":"Pet");
   }
 }
+let sceneHold;
 function cancelPet() {
+  clearTimeout(sceneHold);
   if(!holding) return;
   clearTimeout(holding.timer);
   const id=holding.id;
   holding=null;
+  $("petButton")?.classList.remove("petting");
   activity.finishPet(id,Date.now());
   paintScene();
   const c=byId(s,selected);
@@ -847,7 +923,10 @@ function advancePet(now) {
 }
 function startPet(input) {
   if(holding || !byId(s,selected) || !activity.beginCare(selected,["love"],Date.now(),true)) return;
+  window.harbor3D?.follow();
   const h=holding={id:selected,input,start:performance.now(),initial:petSteps.get(selected)||0,steps:0};
+  $("petButton")?.style.setProperty("--elapsed",(-.6*h.initial)+"s");
+  $("petButton")?.classList.toggle("petting",!s.owned.includes("brush")&&!byId(s,selected).love);
   paintScene();
   if(s.owned.includes("brush") || byId(s,selected).love) petProgress(selected,3);
   else {
@@ -870,26 +949,45 @@ document.addEventListener("pointerdown",e=>{
     e.target.closest("button").setPointerCapture(e.pointerId);
     startPet(e.pointerId);
   }
-  if(e.target.closest("#scene") && !e.target.closest("button")) swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
+  if(e.button===0 && e.target.closest(".hit.active, #scene.closeup canvas") && !holding && !document.body.classList.contains("quiet")){
+    e.target.closest("button,canvas").setPointerCapture(e.pointerId);
+    const id=selected;
+    const start=()=>{if(selected===id)startPet(e.pointerId)};
+    clearTimeout(sceneHold);
+    sceneHold=setTimeout(start,180);
+  }
+  if(!window.harbor3D && e.target.closest("#scene:not(.closeup)") && !e.target.closest("button")) swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
 });
 document.addEventListener("pointerup",e=>{
+  clearTimeout(sceneHold);
   releasePet(e.pointerId);
   if(swipe?.id===e.pointerId) {
     const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
     swipe=null;
-    if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) dispatch({type:"room",room:s.currentRoom-Math.sign(dx)});
+    if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5){
+      if(s.roomCount>1)dispatch({type:"room",room:s.currentRoom-Math.sign(dx)});
+      else stepCat(-Math.sign(dx));
+    }
   }
 });
 document.addEventListener("pointercancel",()=>{swipe=null;cancelPet()});
 document.addEventListener("focusout",e=>{if(e.target.id==="petButton") cancelPet()});
 window.addEventListener("blur",cancelPet);
 document.addEventListener("keydown",e=>{
+  if($("drawer").matches(":popover-open"))return;
+  if(document.body.classList.contains("quiet")){
+    if(e.key==="Escape")$("hideUI").click();
+    return;
+  }
   if(e.target.id==="petButton" && [" ","Enter"].includes(e.key)) {
     e.preventDefault();
     if(!e.repeat) startPet(e.key);
   }
   if(!panel.open && !detail.open && !confirmBox.open && !e.target.matches("input,select") && ["ArrowRight","ArrowLeft"].includes(e.key)) {
-    dispatch({type:"room",room:s.currentRoom+(e.key==="ArrowRight"?1:-1)});
+    e.preventDefault();
+    const d=e.key==="ArrowRight"?1:-1;
+    if(e.shiftKey || s.roomCount>1 && !$("profile").contains(e.target))dispatch({type:"room",room:s.currentRoom+d});
+    else stepCat(d);
   }
 });
 document.addEventListener("keyup",e=>{
@@ -909,14 +1007,22 @@ document.addEventListener("change",e=>{
   const input=e.target;
   if(input.id==="bulkRoom") {moveRoom=Number(input.value);renderPanel();}
   if(input.id==="wear") dispatch({type:"wear",id:selected,key:input.value});
-  if(input.id==="room" || input.id==="move") dispatch({type:input.id,id:selected,room:Number(input.value)});
+  if(input.id==="room" || input.id==="move"){
+    if(dispatch({type:input.id,id:selected,room:Number(input.value)})){
+      if(input.id==="move")panel.close();
+      else $("drawer").hidePopover();
+    }
+  }
   if(input.dataset.sex) {
     selectedSex[input.dataset.sex]=input.value;
     const g=genesForSex(shopGenes(s,input.dataset.sex),input.value);
     input.closest(".tile").querySelector(".shopGenePairs").innerHTML=geneRow({g});
   }
   if(input.id==="litter") wanted=Number(input.value);
-  if(input.dataset.parent!==undefined) pair[input.dataset.parent]=Number(input.value)||null;
+  if(input.dataset.parent!==undefined){
+    pair[input.dataset.parent]=Number(input.value)||null;
+    advice();
+  }
   if(["age","sex","filterRoom"].includes(input.id)) {
     if(input.id==="filterRoom") filters.room=Number(input.value);
     else filters[input.id]=input.value;
@@ -930,8 +1036,17 @@ document.addEventListener("click",event=>{
   if(!button || button.disabled) return;
   const [type,key,extra]=button.dataset.action.split(" ");
   const id=Number(key);
+  if(button.closest("#drawer") && !["music","room"].includes(type))$("drawer").hidePopover();
   if(event.detail>1 && ["adopt","confirm","buy","buyAlbum","keep"].includes(type)) return;
   switch(type) {
+    case "quiet": {
+      const quiet=document.body.classList.toggle("quiet");
+      $("hideUI").setAttribute("aria-pressed",String(quiet));
+      $("hideUI").title=quiet?"Show controls":"Hide controls";
+      $("hideUI").setAttribute("aria-label",$("hideUI").title);
+      break;
+    }
+    case "passport": openPanel("passport");break;
     case "music": jukebox.toggle();renderRoomNav();break;
     case "zoom": harbor3D.closeup(!$("scene").classList.contains("closeup")); break;
     case "turn": harbor3D.turn(id*.22);break;
@@ -939,14 +1054,20 @@ document.addEventListener("click",event=>{
     case "close": button.closest("dialog").close(); break;
     case "cats": case "breed": case "shop": case "guests": case "album":
     case "awards": case "settings": case "cosmetics": case "win": openPanel(type); break;
-    case "cat":
+    case "step":
+      stepCat(id);
+      $("profile").querySelector('[data-action="step '+id+'"]')?.focus({preventScroll:true});
+      break;
+    case "prepare": case "cat":
+      if(type==="prepare") guiding=true;
       panel.close();
       selectCat(id);
-      if(innerWidth<=760) $("profile").scrollIntoView({block:"nearest"});
+
       break;
     case "room": dispatch({type,room:id}); break;
     case "pet": break;
     case "care": {
+      window.harbor3D?.follow();
       const c=byId(s,selected),before=c.adultAt;
       if(dispatch({type,id:selected,key})) {
         careFeedback(key,before===c.adultAt?"Yum!":adult(c,Date.now())?"Grown up!":"−30s");
@@ -1054,7 +1175,9 @@ document.addEventListener("click",event=>{
     case "import": $("importFile").click();break;
   }
 });
-panel.addEventListener("close",()=>{if(!panel.open) resetMoveSelection()});
+panel.addEventListener("close",()=>{
+  if(!panel.open){resetMoveSelection();advice();}
+});
 detail.addEventListener("close",()=>{if(!detail.open && birth.length) closeBirth()});
 for(const dialog of [panel,detail,confirmBox]) {
   dialog.addEventListener("close",placeNotice);

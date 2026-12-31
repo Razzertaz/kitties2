@@ -263,6 +263,19 @@ class RoomActivity {
     const elapsed=this.time-r.at;
     return r.passes.find(p=>p.id===id && elapsed>=p.at-650 && elapsed<=p.at+740);
   }
+  stroll(state,c,now,x,y) {
+    if(!c || state.reduced || this.run || roomOf(c)!==state.currentRoom || this.busy(c.id,now))return false;
+    const action=this.actions.get(c.id);
+    if(action && action.type!=="stroll")return false;
+    const from=this.position(c,now),back=home(c,now,this.compact);
+    const target=[Math.min(96,Math.max(4,x)),Math.min(105,Math.max(62,y))];
+    const distance=([u,v])=>Math.hypot((u-target[0])*1.25,v-target[1]);
+    if(distance(from)<3 || roomCats(state).some(other=>other!==c && distance(this.position(other,now))<14))return false;
+    const duration=p=>Math.max(440,Math.round(distance(p)*24));
+    const out=duration(from),returnMs=duration(back);
+    this.actions.set(c.id,{type:"stroll",start:this.time,until:this.time+out+2600+returnMs,from,target,out,returnMs});
+    return true;
+  }
   position(c,now) {
     const [x,y]=home(c,now,this.compact),a=this.actions.get(c.id);
     const run=this.run;
@@ -305,6 +318,14 @@ class RoomActivity {
     }
     if(!a) return [x,y];
     const elapsed=this.time-a.start;
+    if(a.type==="stroll"){
+      const remaining=a.until-this.time;
+      const returning=remaining<a.returnMs;
+      const [sx,sy]=returning?[x,y]:a.from;
+      const t=clamp(returning?remaining/a.returnMs:elapsed/a.out);
+      const blend=t*t*(3-2*t);
+      return [lerp(sx,a.target[0],blend),lerp(sy,a.target[1],blend)];
+    }
     if(a.phase?.target && !a.instant) {
       const [tx,ty]=a.phase.target;
       const returning=a.phase.returnHome && this.time>a.until-walkMs;
