@@ -87,7 +87,7 @@ Preserve the cozy collection loop, meaningful breeding choices, visible genetic 
 
 ## Kitties 2 additions
 
-Kitties 2 renders the room and cats with Three.js, retaining illustrated album cards. Each cat has an articulated face, ears, tail and paws. The selected cat can be followed in Portrait mode, with an adjustable camera and a PNG export. The music control plays a synthesized waltz and short care and birth cues for this session.
+Kitties 2 renders the room and cats with Three.js, retaining illustrated album cards. Each cat has an articulated face, ears, tail and paws. While walking, the cat faces its direction of travel and steps with all four legs. Stride length scales with body size. Sleeping cats curl up with closed eyes, a still head and gentle breathing. They ignore the pointer until awake. The selected cat can be followed in Portrait mode, with an adjustable camera and a PNG export. The music control plays a synthesized waltz and short care and birth cues for this session.
 
 With hints enabled and no specific goal, Find best pair for new coats sums exact probabilities for all missing photos per kitten. It considers adult pairs across the café, excluding resting mothers. Ties prefer less outstanding care. The button changes the selection only. Care, busy checks, space, and the explicit breeding action still apply. The first litter prompt tracks four care steps for the selected pair.
 

@@ -17,8 +17,10 @@ Progress belongs to this browser and location. Use **Settings → Export Save** 
 
 ## Development
 
-The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js, npm test for game rules, npm run smoke for isolated headless Edge integration tests and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
+The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
 
-GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js.
+GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js or pose.mjs.
 
 Based on [Kitties](https://github.com/Razzertaz/kitties/tree/2e571ed). See LICENSE and the three license files under assets. Harbor.png shows a staged café with unlocked cosmetics. No progress from this demo is written to your game.
+
+![Miso sleeping while Cinnamon walks across the rug](Poses.png)

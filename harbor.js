@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {advancePose,headAngles,pawStep} from './pose.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -465,7 +466,8 @@ function kitten(c){
   const tip=fur[col%6],base=point?pointCoats[col%6]:tip,patch=col>=6?fur[col>=8?5:4]:null
   const mark=stripes[col%6],eye=point?'#62cfff':col%2?'#8dddb1':'#ffce61'
   const root=group(scene),body=group(root),head=group(body,0,1.42,.09)
-  shadow(root,0,.03,.87,.61,.025)
+  const trunk=group(body),collar=group(body),shade=group(body)
+  shadow(shade,0,.03,.87,.61,.025)
   const tail=group(body,.36,.33,-.28),feet=[],eyes=[],ears=[],lids=[]
   const side=c.id%2?1:-1
   tail.position.x*=side
@@ -473,9 +475,14 @@ function kitten(c){
   oval(tail,patch||tip,side*.8,.79,.07,long?.207:.137)
   if(pattern>=0)for(let i=0;i<3;i++)oval(tail,mark,side*(.87-i*i*.011),.33+i*.15,.062,long?.212:.145,.057,long?.212:.145)
   bake(tail)
+  const curl=group(body)
+  tube(curl,tip,long?.205:.145,[.24,.39,-.54],[.84,.32,-.37],[1,.21,.08],[.85,.17,.56],[.45,.17,.81],[.14,.18,.89])
+  oval(curl,patch||tip,.14,.18,.89,long?.207:.148)
+  if(pattern>=0)for(let i=0;i<3;i++)oval(curl,mark,.31+i*.16,.17,.86-i*i*.028,.052,long?.21:.15,long?.21:.15).rotation.y=i*.26
+  bake(curl)
   const paint=isHead=>coatMap(base,tip,patch,pattern,mark,white,isHead)
-  furBall(body,paint(false),0,.68,-.08,.61,.74,.57)
-  if(white || long)oval(body,white?ivory:base,0,.77,.31,.43,.48,.23)
+  furBall(trunk,paint(false),0,0,0,.61,.74,.57)
+  if(white || long)oval(trunk,white?ivory:base,0,.09,.39,.43,.48,.23)
   furBall(head,paint(true),0,0,0,.87,.717,.698)
   for(const d of [-1,1]){
     const ear=group(head,d*.53,.45,0)
@@ -494,31 +501,30 @@ function kitten(c){
     eyes.push(bake(iris))
     const lid=group(head,d*.344,-.018,.656)
     lid.rotation.y=d*.39
-    tube(lid,col===0?'#ead6ae':'#352538',.021,[-.12,-.025,0],[0,.032,.024],[.12,-.025,0])
+    tube(lid,col===0?'#ead6ae':'#352538',.021,[-.12,-.02,0],[-.06,.02,.02],[0,.032,.024],[.06,.02,.02],[.12,-.02,0])
     lids.push(bake(lid))
     oval(head,'#e58d85',d*.502,-.202,.542,.089,.043,.028).rotation.y=d*.52
     oval(head,white===2?ivory:col===0?'#81717c':'#ffe1b9',d*.093,-.206,.671,.134,.103,.061)
     tube(head,dark,.014,[0,-.211,.738],[d*.059,-.258,.734],[d*.125,-.232,.733])
     for(let i of [0,1])tube(head,col===0?ivory:'#684445',.009,[d*.57,-.19-.076*i,.474],[d*.785,-.2-.108*i,.43],[d*1.013,-.156-.21*i,.383])
-    oval(body,base,d*.427,.349,-.063,.284,.319,.38)
-    for(let j of [0,1]){
-      const foot=group(body,d*(j?.24:.495),.43,j?.354:.034)
-      oval(foot,base,0,-.066,0,.177,.29,.166)
-      oval(foot,white?ivory:tip,0,-.285,.07,.187,.142,.222)
-      feet.push(bake(foot))
+    for(const front of [false,true]){
+      const thigh=oval(body,base,0,0,0,1)
+      const shin=oval(body,base,0,0,0,1)
+      const paw=oval(body,white?ivory:tip,0,0,0,.187,.142,.222)
+      feet.push({d,front,thigh,shin,paw})
     }
   }
   oval(head,'#6f3a47',0,-.174,.743,.085,.057,.044)
   oval(head,'#ffaca7',0,-.16,.767,.069,.038,.03)
   if(c.wear){
     const cloth=c.wear==='bow'?rose:'#64dbc0'
-    oval(body,cloth,0,.88,.032,.64,.144,.597)
+    oval(collar,cloth,0,.88,.032,.64,.144,.597)
     if(c.wear==='bow'){
-      for(const d of [-1,1])oval(body,cloth,d*.166,.849,.618,.161,.136,.09).rotation.z=d*.34
-      oval(body,gold,0,.85,.69,.096)
-    }else box(body,cloth,.22,.64,.572,.21,.56,.11,.053).rotation.z=.34
+      for(const d of [-1,1])oval(collar,cloth,d*.166,.849,.618,.161,.136,.09).rotation.z=d*.34
+      oval(collar,gold,0,.85,.69,.096)
+    }else box(collar,cloth,.22,.64,.572,.21,.56,.11,.053).rotation.z=.34
   }
-  bake(head);bake(body)
+  bake(head);bake(collar)
   const meal=group(root,0,0,.89);dish(meal,0,0,0,rose);bake(meal)
   const hearts=group(root)
   const heartShape=new T.Shape()
@@ -529,7 +535,61 @@ function kitten(c){
   const ring=shape(root,new T.TorusGeometry(.98,.023,7,72),basic('#fff2ae'),0,.036,0)
   ring.rotation.x=PI/2
   lightModel(root)
-  return {root,body,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,wear:c.wear}
+  return {root,body,trunk,shade,collar,curl,side,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,wear:c.wear}
+}
+
+// Two segments join a shoulder or hip to a planted paw. Knees and
+// elbows bend in opposite directions and the paw remains parallel to the floor.
+function segment(mesh,x,y,z,endY,endZ,r){
+  mesh.position.set(x,(y+endY)/2,(z+endZ)/2)
+  mesh.rotation.x=Math.atan2(z-endZ,y-endY)
+  mesh.scale.set(r,Math.hypot(y-endY,z-endZ)/2+r*.66,r)
+}
+function poseLegs(m,play,bob){
+  const {walk,nap,cycle}=m
+  for(const {d,front,thigh,shin,paw} of m.feet){
+    const step=pawStep(cycle,front,d>0)
+    const swat=play&&front&&d<0?.29:0
+    const px=d*(front?.24+.035*walk:.495-.185*walk)
+    const pz=(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat
+    const py=.145+walk*step.lift+swat
+    const az=front?.35+.105*walk:-.063-.442*walk
+    const ay=(front?.68:.46)+(front?.26:.48)*walk+bob
+    const ky=(ay+py)*.5
+    const kz=(az+pz)*.5+(front?-1:1)*(.05+.095*walk)
+    segment(thigh,px,ay,az,ky,kz,front?.175:.28-.066*walk)
+    segment(shin,px,ky,kz,py,pz,.165-.023*walk)
+    for(const part of [thigh,shin]){
+      part.position.y*=1-.56*nap
+      part.scale.multiplyScalar(1-.48*nap)
+    }
+    paw.position.set(px+(front?-.31:.24)*nap,py,pz+nap*(front?.24:-.25))
+  }
+}
+
+function poseBody(m,q,sleep,eat,love,play,reduced){
+  const {walk,nap,cycle,side}=m
+  const bob=.033*walk*Math.cos(cycle*2*tau)
+  const breath=.016*Math.sin(q*(sleep?1.8:2.68))
+  m.body.rotation.y=m.yaw
+  m.shade.scale.set(1-.25*walk,1,1+.69*walk+.23*nap)
+  m.trunk.position.set(.19*nap,.68+.26*walk-.23*nap+bob,-.08-.12*nap)
+  m.trunk.scale.set(1-.17*walk+.41*nap,1-.34*walk-.38*nap+breath,1+.68*walk+.2*nap)
+  m.collar.visible=nap<.5
+  m.collar.position.set(0,.14*walk+bob,.34*walk)
+  m.collar.rotation.x=.18*walk
+  m.tail.visible=nap<.5
+  m.curl.visible=!m.tail.visible
+  m.tail.position.set(side*(.36-.32*walk),.33+.67*walk,-.28-.45*walk)
+  m.tail.rotation.set(.22*sin(2*q)*(1-walk),side*1.5*walk,side*.54*walk+.18*cos(q*2.3),'YZX')
+  m.head.rotation.set(...headAngles(sleep,nap,walk,cursor,m.x,q,eat,love,reduced))
+  m.head.position.set(-.31*nap,(eat?1.08:1.42)-.15*walk-.62*nap+bob+.028*sin(2.4*q)*(1-nap),.09+.66*walk+.35*nap)
+  const blink=reduced?1:Math.min(1,Math.abs(q%4.5-2.5)*11)
+  const closed=sleep||nap>.55||love||blink<.2
+  m.eyes.forEach(e=>{e.visible=!closed;e.scale.y=blink})
+  m.lids.forEach(e=>{e.visible=closed;e.scale.y=sleep?-1:1})
+  m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.22*nap+(sleep?0:.26*Math.pow(Math.max(0,sin(q*3+i)),16))))
+  poseLegs(m,play,bob)
 }
 
 const models=new Map()
@@ -640,34 +700,17 @@ function frame(s,cats,selected,activity,now){
     const x=mapX(worldX(u),insetFor(cats,activity.compact)),z=worldZ(v)
     const lift=Math.max(0,Math.min(1,(49-v)/9))
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
-    const speed=s.reduced?0:Math.min(1,Math.hypot(x-(m.x??x),z-(m.z??z))/Math.max(.001,dt*4))
-    const vx=x-(m.x??x),vz=z-(m.z??z)
-    m.x=x;m.z=z
-    m.stride=(m.stride||0)+Math.min(.5,Math.hypot(vx,vz))*5.2
     const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)
-    const sleep=type==='sleep',love=type==='love',eat=type==='food' && speed<.25
+    const asleep=type==='sleep'
+    const sleep=asleep && (a.seat===undefined || a.instant ||
+      activity.time-a.start>=900 && a.until-activity.time>=900)
+    advancePose(m,x,z,activity.time,scale,sleep,s.reduced)
+    const love=type==='love',eat=type==='food' && m.walk<.25
     const q=t+c.id*2.7
-    const leap=play&&!s.reduced?.21*Math.max(0,sin(t*8))*speed:0
+    const leap=play&&!s.reduced?.21*Math.max(0,sin(t*8))*m.walk:0
     m.root.position.set(x,.072+leap+lift*(activity.run?.spoon && activity.run.id===c.id?1.32:perch),Math.max(-2.87,z))
     m.root.scale.setScalar(scale)
-    const heading=Math.atan2(vx,Math.abs(vz)+.001)*.87
-    m.body.rotation.y+=(heading*speed-x*.035-m.body.rotation.y)*(s.reduced?1:Math.min(1,dt*13))
-    m.body.position.y=speed*.071*Math.abs(sin(m.stride))
-    m.body.scale.y=(sleep?.61:1)+.016*sin(q*2.68)
-    m.tail.rotation.x=.25*sin(2*q);m.tail.rotation.z=.22*cos(q*2.3)
-    const gaze=s.reduced?0:Math.max(-.35,Math.min(.35,(cursor-x)*.065))
-    m.head.rotation.set(eat?.56+.12*sin(12*t):sleep?.21:-.16+.048*sin(q*2),gaze+.125*sin(q*1.38),love?.27*sin(t*5):.069*cos(q))
-    m.head.position.y=eat?1.08:sleep?1:1.42+.028*sin(2.4*q)
-    const blink=s.reduced?1:Math.min(1,Math.abs(q%4.5-2.5)*11)
-    const closed=sleep||love||blink<.2
-    m.eyes.forEach(e=>{e.visible=!closed;e.scale.y=blink})
-    m.lids.forEach(e=>{e.visible=closed;e.scale.y=sleep?-1:1})
-    m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.26*Math.pow(Math.max(0,sin(q*3+i)),16)))
-    m.feet.forEach((f,i)=>{
-      const step=sin(m.stride+((i===0||i===3)?PI:0))
-      f.rotation.x=speed*step*.84+(play&&i===1?-1:0)
-      f.position.y=.43+speed*.1*Math.max(0,step)
-    })
+    poseBody(m,q,sleep,eat,love,play,s.reduced)
     m.meal.visible=eat && (v<92||u>4||a.instant)
     m.ring.visible=selected===c.id&&!focus&&!document.body.classList.contains('quiet')
     m.hearts.visible=love
@@ -685,7 +728,7 @@ function frame(s,cats,selected,activity,now){
       if(tag.dataset.name!==msg)tag.dataset.name=msg
       const size=(scale*100/camera.right)+'%'
       if(tag.style.getPropertyValue('--size')!==size)tag.style.setProperty('--size',size)
-      tag.style.height=(scale*112/camera.top)+'%'
+      tag.style.height=(scale*(112-29*m.nap)/camera.top)+'%'
     }
   }
   const target=models.get(selected)?.root
@@ -699,7 +742,7 @@ function frame(s,cats,selected,activity,now){
   const following=activity.busy(selected,now)
   const aim=limit(following?autoX:manualX??autoX,range)
   const floorY=1.05-Math.max(0,1-h/560)*1.24
-  if(focus && target)point.copy(target.position).y+=1.02*target.scale.x
+  if(focus && target)point.copy(target.position).y+=(1.02-.27*models.get(selected).nap)*target.scale.x
   else point.set(aim,floorY,0)
   center.lerp(point,smooth)
   const theta=zoom*spin
@@ -712,8 +755,8 @@ function frame(s,cats,selected,activity,now){
     const hint=id===selected?'Hold to pet':'Select or hold to pet'
     if(el.title!==hint)el.title=hint
     el.style.zIndex=String(20+Math.round(p.z*2))
-    project(el,p.x,p.y+m.root.scale.x*1.18,p.z)
-    const bottom=(1-point.y)/2+m.root.scale.x*.56/camera.top
+    project(el,p.x,p.y+m.root.scale.x*(1.18-.31*m.nap),p.z)
+    const bottom=(1-point.y)/2+m.root.scale.x*(.56-.145*m.nap)/camera.top
     const above=bottom*h>h-(w<=640||h<=520?105:128)
     if(el.classList.contains('above')!==above)el.classList.toggle('above',above)
   }
