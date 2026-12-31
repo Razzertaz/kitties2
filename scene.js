@@ -14,6 +14,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>1-(1-clamp(t))**2;
 const widthFor=(c,now,compact=false)=>compact?(adult(c,now)?13.6:9.52):(adult(c,now)?17:11.9);
+const walkDistance=([x,y],[u,v])=>Math.hypot((u-x)*1.25,v-y);
 const ballHome=[50,115];
 const spoonTap=1150, spoonLand=1750;
 const eatingMs=2000, pettingMs=1250, walkMs=540;
@@ -93,7 +94,16 @@ class RoomActivity {
         }
         // Translate real-time expiry into the animation clock for the walking pose.
         this.actions.get(c.id).until=this.time+phase.until-now;
-      } else if(a?.phase) this.actions.delete(c.id);
+      } else if(a?.phase) {
+        this.actions.delete(c.id);
+        // Stationary care interrupts a walk. Start a fresh pause at the
+        // actual stopping point so the old return deadline cannot teleport it.
+        if(!a.phase.target && !a.instant && !state.reduced){
+          const back=home(c,now,this.compact);
+          if(a.from[0]!==back[0] || a.from[1]!==back[1])
+            this.startStroll(c,a.from,a.from,back);
+        }
+      }
     }
   }
   kitReady(state,now) {
@@ -269,12 +279,15 @@ class RoomActivity {
     if(action && action.type!=="stroll")return false;
     const from=this.position(c,now),back=home(c,now,this.compact);
     const target=[Math.min(96,Math.max(4,x)),Math.min(105,Math.max(62,y))];
-    const distance=([u,v])=>Math.hypot((u-target[0])*1.25,v-target[1]);
+    const distance=p=>walkDistance(p,target);
     if(distance(from)<3 || roomCats(state).some(other=>other!==c && distance(this.position(other,now))<14))return false;
-    const duration=p=>Math.max(440,Math.round(distance(p)*24));
-    const out=duration(from),returnMs=duration(back);
-    this.actions.set(c.id,{type:"stroll",start:this.time,until:this.time+out+2600+returnMs,from,target,out,returnMs});
+    this.startStroll(c,from,target,back);
     return true;
+  }
+  startStroll(c,from,target,back) {
+    const duration=p=>Math.max(440,Math.round(walkDistance(p,target)*24));
+    const out=walkDistance(from,target)===0?0:duration(from),returnMs=duration(back);
+    this.actions.set(c.id,{type:"stroll",start:this.time,until:this.time+out+2600+returnMs,from,target,out,returnMs});
   }
   position(c,now) {
     const [x,y]=home(c,now,this.compact),a=this.actions.get(c.id);
@@ -320,12 +333,14 @@ class RoomActivity {
     const elapsed=this.time-a.start;
     if(a.type==="stroll"){
       const remaining=a.until-this.time;
+      if(elapsed>=a.out && remaining>=a.returnMs)return a.target;
       const returning=remaining<a.returnMs;
       const [sx,sy]=returning?[x,y]:a.from;
       const t=clamp(returning?remaining/a.returnMs:elapsed/a.out);
       const blend=t*t*(3-2*t);
       return [lerp(sx,a.target[0],blend),lerp(sy,a.target[1],blend)];
     }
+    if(a.phase && !a.phase.target && !a.instant)return a.from;
     if(a.phase?.target && !a.instant) {
       const [tx,ty]=a.phase.target;
       const returning=a.phase.returnHome && this.time>a.until-walkMs;

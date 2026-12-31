@@ -1687,6 +1687,35 @@ test("Floor walks pause at the destination, return home and yield to care",()=>{
   expect(!room.stroll(s,c,clock,55,80));
   equal(room.actions.get(c.id).type,"food");
 });
+test("Petting freezes the current walk position until a smooth return",()=>{
+  for(const stage of ["outbound","arrived","returning"]){
+    const s=fresh(),room=new RoomActivity(()=>.6),c=s.cats[0];
+    const start=room.position(c,clock);
+    expect(room.stroll(s,c,clock,49,94));
+    const move=room.actions.get(c.id);
+    let now=clock;
+    const advance=ms=>{now+=ms;room.frame(s,now,ms);};
+    advance(stage==="outbound"?move.out/2:stage==="arrived"?move.out+500:move.until-move.returnMs/2);
+    const spot=room.position(c,now);
+    expect(spot[0]>start[0]);
+    expect(room.beginCare(c.id,["love"],now,true));
+    room.syncCare(s,now);
+    equal(room.position(c,now),spot);
+    advance(3200);
+    equal(room.position(c,now),spot);
+    expect(room.perform(s,{type:"care",id:c.id,key:"love"},now,true));
+    room.finishPet(c.id,now);
+    advance(pettingMs);
+    equal(room.position(c,now),spot);
+    equal(room.busy(c.id,now),"");
+    const back=room.actions.get(c.id);
+    advance(back.until-room.time-back.returnMs/2);
+    const halfway=room.position(c,now);
+    expect(halfway[0]>start[0] && halfway[0]<spot[0]);
+    advance(back.until-room.time);
+    equal(room.position(c,now),start);
+  }
+});
 test("Floor walks respect reduced motion and occupied seats",()=>{
   const s=fresh(),room=new RoomActivity(),c=s.cats[0];
   expect(!room.stroll(s,c,clock,...room.position(s.cats[1],clock)));
