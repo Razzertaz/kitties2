@@ -82,6 +82,68 @@ poseTest("Garden rows stay between the header and dock at every guest count",()=
   }
 });
 
+const {gardenBeat,gardenPath,gardenSeats}=require("./garden-pose.mjs");
+const {paintFur}=require("./coats.mjs");
+poseTest("Garden couples keep their places when the roll order changes",()=>{
+  const cats=Array.from({length:6},(_,i)=>({id:i+1}));
+  const previous=new Map(cats.map((c,slot)=>[c.id,{slot}]));
+  const pairs=[{a:cats[3],b:cats[2]},{a:cats[0],b:cats[1]}];
+  const {seats,mates}=gardenSeats(cats,pairs,previous);
+  assert.deepEqual(seats,cats);
+  assert.equal(mates.get(3),4);
+  assert.equal(mates.get(4),3);
+  assert.equal(mates.has(5),false);
+  const next=gardenSeats(cats,[{a:cats[2],b:cats[5]}],previous);
+  assert.equal(new Set(next.seats).size,6);
+  assert.equal(Math.floor(next.seats.indexOf(cats[2])/2),Math.floor(next.seats.indexOf(cats[5])/2));
+});
+poseTest("Garden greetings are synchronised, stay planted during contact and respect reduced motion",()=>{
+  for(const [spacing,scale] of [[2.16,.71],[2.16,.88],[2.34,.87],[3.26,1]]){
+    let touches=0;
+    for(let i=0;i<960;i++){
+      const left=gardenBeat(i/60,1,2,1,spacing,scale,false);
+      const right=gardenBeat(i/60,2,1,-1,spacing,scale,false);
+      assert.equal(left.lean,right.lean);
+      assert.equal(left.heart,right.heart);
+      assert.ok(Math.abs(left.x+right.x)<1e-8);
+      assert.ok(spacing-left.x+right.x>=1.95*scale);
+      if(left.lean>.99){
+        assert.equal(left.step,0);
+        touches++;
+      }
+    }
+    assert.ok(touches>150);
+    const reduced=t=>gardenBeat(t,1,2,1,spacing,scale,true);
+    assert.deepEqual(reduced(0),reduced(5));
+  }
+});
+poseTest("Garden guests exchanging places take opposite arcs and arrive exactly",()=>{
+  for(let i=0;i<=100;i++){
+    const a=gardenPath(-1.6,0,1.6,0,i*.015),b=gardenPath(1.6,0,-1.6,0,i*.015);
+    assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>1.65);
+  }
+  assert.deepEqual(gardenPath(2,1,2,1,3),{x:2,z:1,done:true});
+});
+poseTest("Body markings differ from the face, keep points pale and reserve white chests for SS",()=>{
+  function strokes(part,pattern,white,point=false){
+    const paths=[];
+    const ctx={fillRect(){},beginPath(){},save(){},restore(){},translate(){},scale(){},moveTo(){},
+      fill(){paths.push(this.fillStyle)},stroke(){paths.push(this.strokeStyle)},
+      ellipse(...args){paths.push(args)},bezierCurveTo(...args){paths.push(args)}};
+    paintFur(ctx,part,{base:point?"pale":"fur",tip:"fur",patch:null,mark:"ink",ivory:"cream",pattern,white});
+    return paths;
+  }
+  for(const part of ["body","haunch","tail"]){
+    const coats=[-1,0,1,2].map(n=>strokes(part,n,0));
+    assert.equal(new Set(coats.map(c=>JSON.stringify(c))).size,4);
+    for(const n of [0,1,2])assert.notDeepEqual(strokes(part,n,0),strokes("head",n,0));
+  }
+  assert.deepEqual(strokes("body",1,0,true),[]);
+  assert.deepEqual(strokes("body",2,1),strokes("body",2,0));
+  assert.ok(strokes("body",2,2).includes("cream"));
+});
+
+
 for (const result of results) {
   console.log(result.ok ? "PASS " + result.name : "FAIL " + result.name + ": " + result.error);
 }

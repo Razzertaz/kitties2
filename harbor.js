@@ -1,3 +1,5 @@
+import {gardenBeat,gardenSeats,gardenPath} from './garden-pose.mjs'
+import {paintFur} from './coats.mjs'
 import {cafeFrame,gardenFrame,floorDepth,floorRow} from './framing.mjs'
 import * as T from 'three'
 import {advancePose,headAngles,pawStep} from './pose.mjs'
@@ -484,48 +486,24 @@ function harbor(s){
   p.children.at(-1).castShadow=false
 }
 
-// Paint in object space so the face markings bend around the cheeks.
-function coatMap(base,tip,patch,pattern,mark,white,isHead){
-  const c=document.createElement('canvas');c.width=c.height=512
-  const ctx=c.getContext('2d')
-  function spot(color,x,y,w,h,r=0){
-    ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,w,h,r,0,tau);ctx.fill()
-  }
-  ctx.fillStyle=base;ctx.fillRect(0,0,512,512)
-  if(isHead && base!==tip){
-    const g=ctx.createRadialGradient(256,284,89,256,284,247)
-    g.addColorStop(0,tip);g.addColorStop(1,base)
-    ctx.fillStyle=g;ctx.fillRect(0,0,512,512)
-  }
-  if(patch){
-    spot(patch,125,94,115,142,-.6);spot(patch,445,335,90,120,.5)
-    spot(patch,54,299,50,59)
-  }
-  if(pattern===0){
-    for(let i=-1;i<=1;i++)spot(mark,256+i*65,50,17,118-i*i*21,-i*.18)
-    for(let i of [-1,1])for(let j of [0,1])spot(mark,256+i*237,273+j*54,69,13,-i*.17)
-  }else if(pattern===1){
-    ctx.lineWidth=28;ctx.strokeStyle=mark;ctx.lineCap='round'
-    for(let i of [-1,1]){
-      ctx.beginPath();ctx.moveTo(256+i*25,0)
-      ctx.bezierCurveTo(256+i*20,220,256+i*155,80,256+i*160,39);ctx.stroke()
-      ctx.beginPath();ctx.arc(256+i*243,263,58,0,tau);ctx.stroke()
-    }
-  }else if(pattern===2){
-    for(let i=0;i<14;i++)spot(mark,93+i*93%341,16+i*47%134,17,21,i)
-    for(let i of [-1,1])for(let j=0;j<4;j++)spot(mark,256+i*(193+j%2*37),209+39*j,16,15)
-  }
-  if(white===2){
-    spot(ivory,256,357,51,189);spot(ivory,256,461,140,109)
-  }
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
-  const mat=new T.MeshStandardMaterial({map});mat.userData.local=true
+function furMaterial(part,coat){
+  const card=document.createElement('canvas')
+  card.width=part==='haunch'?128:part==='tail'?256:512
+  card.height=part==='head'?512:part==='body'?256:128
+  const ctx=card.getContext('2d')
+  ctx.scale(card.width/512,card.height/512)
+  paintFur(ctx,part,coat)
+  const map=new T.CanvasTexture(card)
+  map.colorSpace=T.SRGBColorSpace
+  const mat=new T.MeshStandardMaterial({map})
+  mat.userData.local=true
   return mat
 }
-function furBall(p,mat,x,y,z,w,h,d){
-  const g=new T.SphereGeometry(1,44,32),{position,uv}=g.attributes
-  for(let i=0;i<position.count;i++)uv.setXY(i,.5+.5*position.getX(i),.5+.5*position.getY(i))
-  shape(p,g,mat,x,y,z,w,h,d)
+function furBall(p,mat,part,w,h,d){
+  const g=new T.SphereGeometry(1,44,32)
+  if(part==='body')g.rotateX(-PI/2).rotateZ(PI/2)
+  else g.rotateY(-PI/2)
+  return shape(p,g,mat,0,0,0,w,h,d)
 }
 function kitten(c){
   const id=field(c.g,c.sex),[col,,pattern,long,white,point]=parts(id)
@@ -537,19 +515,20 @@ function kitten(c){
   const tail=group(body,.36,.33,-.28),feet=[],eyes=[],ears=[],lids=[]
   const side=c.id%2?1:-1
   tail.position.x*=side
-  tube(tail,tip,long?.205:.136,[0,0,0],[side*.61,.02,-.1],[side*.87,.3,.04],[side*.8,.79,.07])
+  const coat={base,tip,patch,pattern,mark,white,ivory}
+  const tailFur=pattern>=0||patch?furMaterial('tail',coat):tip
+  tube(tail,tailFur,long?.205:.136,[0,0,0],[side*.61,.02,-.1],[side*.87,.3,.04],[side*.8,.79,.07])
   oval(tail,patch||tip,side*.8,.79,.07,long?.207:.137)
-  if(pattern>=0)for(let i=0;i<3;i++)oval(tail,mark,side*(.87-i*i*.011),.33+i*.15,.062,long?.212:.145,.057,long?.212:.145)
   bake(tail)
   const curl=group(body)
-  tube(curl,tip,long?.205:.145,[.24,.39,-.54],[.84,.32,-.37],[1,.21,.08],[.85,.17,.56],[.45,.17,.81],[.14,.18,.89])
+  tube(curl,tailFur,long?.205:.145,[.24,.39,-.54],[.84,.32,-.37],[1,.21,.08],[.85,.17,.56],[.45,.17,.81],[.14,.18,.89])
   oval(curl,patch||tip,.14,.18,.89,long?.207:.148)
-  if(pattern>=0)for(let i=0;i<3;i++)oval(curl,mark,.31+i*.16,.17,.86-i*i*.028,.052,long?.21:.15,long?.21:.15).rotation.y=i*.26
   bake(curl)
-  const paint=isHead=>coatMap(base,tip,patch,pattern,mark,white,isHead)
-  furBall(trunk,paint(false),0,0,0,.61,.74,.57)
-  if(white || long)oval(trunk,white?ivory:base,0,.09,.39,.43,.48,.23)
-  furBall(head,paint(true),0,0,0,.87,.717,.698)
+  const patterned=!point&&(pattern>=0||patch)
+  const hip=patterned?furMaterial('haunch',coat):base
+  furBall(trunk,patterned||white===2?furMaterial('body',coat):base,'body',.61,.74,.57)
+  if(white===2||long)oval(trunk,white===2?ivory:base,0,.09,.39,.43,.48,.23)
+  furBall(head,furMaterial('head',coat),'head',.87,.717,.698)
   for(const d of [-1,1]){
     const ear=group(head,d*.53,.45,0)
     drum(ear,tip,0,.126,0,.068,.72,.345).scale.z=.69
@@ -574,8 +553,8 @@ function kitten(c){
     tube(head,dark,.014,[0,-.211,.738],[d*.059,-.258,.734],[d*.125,-.232,.733])
     for(let i of [0,1])tube(head,col===0?ivory:'#684445',.009,[d*.57,-.19-.076*i,.474],[d*.785,-.2-.108*i,.43],[d*1.013,-.156-.21*i,.383])
     for(const front of [false,true]){
-      const thigh=oval(body,base,0,0,0,1)
-      const shin=oval(body,base,0,0,0,1)
+      const thigh=front?oval(body,base,0,0,0,1):furBall(body,hip,'haunch',1,1,1)
+      const shin=oval(body,point?tip:base,0,0,0,1)
       const paw=oval(body,white?ivory:tip,0,0,0,.187,.142,.222)
       feet.push({d,front,thigh,shin,paw})
     }
@@ -611,7 +590,7 @@ function segment(mesh,x,y,z,endY,endZ,r){
   mesh.rotation.x=Math.atan2(z-endZ,y-endY)
   mesh.scale.set(r,Math.hypot(y-endY,z-endZ)/2+r*.66,r)
 }
-function poseLegs(m,play,bob){
+function poseLegs(m,play,bob,lift=0){
   const {walk,nap,cycle}=m
   for(const {d,front,thigh,shin,paw} of m.feet){
     const step=pawStep(cycle,front,d>0)
@@ -633,7 +612,7 @@ function poseLegs(m,play,bob){
   }
 }
 
-function poseBody(m,q,sleep,eat,love,play,reduced){
+function poseBody(m,q,sleep,eat,love,play,reduced,garden=null){
   const {walk,nap,cycle,side}=m
   const bob=.033*walk*Math.cos(cycle*2*tau)
   const breath=.016*Math.sin(q*(sleep?1.8:2.68))
@@ -648,14 +627,15 @@ function poseBody(m,q,sleep,eat,love,play,reduced){
   m.curl.visible=!m.tail.visible
   m.tail.position.set(side*(.36-.32*walk),.33+.67*walk,-.28-.45*walk)
   m.tail.rotation.set(.22*sin(2*q)*(1-walk),side*1.5*walk,side*.54*walk+.18*cos(q*2.3),'YZX')
-  m.head.rotation.set(...headAngles(sleep,nap,walk,cursor,m.x,q,eat,love,reduced))
+  m.head.rotation.set(...headAngles(sleep,nap,walk,garden?m.x:cursor,m.x,q,eat,love,reduced))
+  if(garden&&!sleep)m.head.rotation.y+=garden.gaze
   m.head.position.set(-.31*nap,(eat?1.08:1.42)-.15*walk-.62*nap+bob+.028*sin(2.4*q)*(1-nap),.09+.66*walk+.35*nap)
-  const blink=reduced?1:Math.min(1,Math.abs(q%4.5-2.5)*11)
+  const blink=reduced?1:Math.min(1-(garden?.blink||0),Math.abs(q%4.5-2.5)*11)
   const closed=sleep||nap>.55||love||blink<.2
   m.eyes.forEach(e=>{e.visible=!closed;e.scale.y=blink})
   m.lids.forEach(e=>{e.visible=closed;e.scale.y=sleep?-1:1})
   m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.22*nap+(sleep?0:.26*Math.pow(Math.max(0,sin(q*3+i)),16))))
-  poseLegs(m,play,bob)
+  poseLegs(m,play,bob,garden?.paw)
 }
 
 const models=new Map()
@@ -1361,14 +1341,17 @@ function makeGarden(s,nursery,narrow,stamp){
     cam.left=-horizontal;cam.right=horizontal;cam.top=vertical;cam.bottom=-vertical
     cam.position.set(0,center/cos(angle)+30*sin(angle),30*cos(angle));cam.lookAt(0,center/cos(angle),0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
     wings.forEach((g,i)=>{
-      const a=i*13.4+t*.61
-      g.position.set((side-1)*sin(a),1.96+.48*sin(a*3.1),wall+2.6+1.7*cos(a*1.8))
-      g.children.forEach((wing,j)=>wing.rotation.y=(j?1:-1)*sin(t*12+i)*1.25)
+      const a=i*13.4+t*(.34+.055*(i%4)),flutter=sin(t*(15+i*.43)+i)
+      const hover=.5+.5*cos(a*2.7)
+      g.position.set((side-1)*sin(a)+.21*sin(4*a),1.8+.66*hover+.095*flutter,wall+2.36+1.49*cos(a*1.8))
+      g.rotation.set(-.37+.24*sin(a*3),.64*cos(a),-.32*cos(2*a))
+      g.children.forEach((wing,j)=>wing.rotation.y=(j?1:-1)*(.61+flutter*.81))
     })
     petals.children.forEach((m,i)=>{
-      const a=i*2.12+t*.47
-      m.position.set(side*sin(i*113)+.6*sin(a),5-(i*7.52+t*.53)%5,wall+4.8+4.2*cos(i*11))
+      const a=i*2.12+t*(.83+.09*(i%5)),fall=(i*.618+t*(.089+.007*(i%6)))%1
+      m.position.set(side*sin(i*113)+.47*sin(a)+.16*sin(t),5*(1-fall),wall+4.8+4.2*cos(i*11)+.34*cos(a))
       m.rotation.set(a*2,a,a*.7)
+      m.scale.set(.068,.025,.048).multiplyScalar(Math.min(1,fall*10,(1-fall)*8))
     })
     drops.forEach((drop,i)=>{
       const u=(t*1.27+i*.27)%1
@@ -1377,47 +1360,77 @@ function makeGarden(s,nursery,narrow,stamp){
     for(const [id,m] of residents)if(!cats.some(c=>c.id===id)){
       discard(m.root);discard(m.bed);residents.delete(id)
     }
-    const ordered=nursery?cats:[...pairs.flatMap(p=>[p.a,p.b]),...cats.filter(c=>!pairs.some(p=>p.a===c||p.b===c))]
-    ordered.forEach((c,i)=>{
+    const activePairs=nursery||s.garden.paused?[]:pairs
+    const {seats,mates}=gardenSeats(cats,activePairs,residents)
+    seats.forEach((c,i)=>{
       let m=residents.get(c.id)
       if(!m){
         m=kitten(c);world.add(m.root);m.bed=group(world)
         if(nursery){
           oval(m.bed,i%2?lilac:'#df805d',0,.12,0,.95,.21,.77)
           oval(m.bed,ivory,0,.22,0,.84,.16,.66)
+          m.nap=1
         }
         m.ring.visible=m.meal.visible=false
         residents.set(c.id,m)
       }
-      const row=Math.floor(i/cols),col=i%cols
-      const paired=!nursery&&i<pairs.length*2
-      const phase=t*.85+Math.floor(i/2)*1.73
-      const cuddle=paired&&!s.garden.paused?Math.max(0,Math.min(1,2.5*sin(phase))):0
+      const row=Math.floor(i/cols),col=i%cols,side=i%2?-1:1
       const slotX=(col-(Math.min(cols,cats.length-row*cols)-1)*.5)*spacing
-      const x=slotX+
-        (paired?(i%2?-1:1)*cuddle*(spacing*.5-.72*scale):nursery||s.reduced?0:.28*sin(phase))
-      const z=origin+(row-(rows-1)*.5)*stride
-      const dt=Math.max(0,Math.min(.1,t-(m.t??t)));m.t=t
-      const step=s.reduced||m.x==null||m.cols!==cols?1:Math.min(1,dt*3/Math.max(.001,Math.hypot(m.x-x,m.z-z)))
-      m.cols=cols
-      const px=m.x==null?x:m.x+(x-m.x)*step,pz=m.z==null?z:m.z+(z-m.z)*step
+      const slotZ=origin+(row-(rows-1)*.5)*stride
       const size=nursery?scale*.67:scale,q=s.reduced?0:t+c.id*2.61
-      advancePose(m,px,pz,t*1000,size,nursery,s.reduced)
+      const mate=mates.get(c.id)
+      const reflow=m.cols!==cols||m.rows!==rows
+      const changed=m.mate!==mate||m.slot!==i
+      if(reflow||changed){
+        m.trip=!reflow&&!s.reduced&&!nursery&&m.x!=null?{x:m.x,z:m.z,start:t}:null
+        m.slot=i;m.mate=mate;m.cols=cols;m.rows=rows
+        m.since=t
+      }
+      const path=m.trip&&gardenPath(m.trip.x,m.trip.z,slotX,slotZ,t-m.trip.start)
+      if(path?.done)m.trip=null
+      const partner=mate&&residents.get(mate)
+      const waiting=m.trip||partner?.trip
+      if(waiting)m.since=t
+      const beat=gardenBeat(t-Math.max(m.since,partner?.since||0),c.id,mate,side,spacing,scale,s.reduced||nursery||waiting)
+      const px=m.trip?path.x:slotX+beat.x,pz=m.trip?path.z:slotZ+beat.z
+      advancePose(m,px,pz,t*1000,size,nursery,s.reduced,m.trip?null:beat)
       m.root.position.set(px,nursery?.33:.048,pz)
       m.root.scale.setScalar(size)
       m.bed.position.set(px,0,pz);m.bed.scale.set(scale,1,scale)
-      const love=cuddle>.95&&m.walk<.35
-      poseBody(m,q,nursery,false,love,false,s.reduced)
-      if(paired)m.head.rotation.y=(i%2?-1:1)*.52*cuddle
-      m.hearts.visible=love&&i%2===0
-      m.hearts.children.forEach((heart,j)=>{
-        const u=(t*.68+j/3)%1
-        heart.position.set(.56+.36*j,2.19+.83*u,.03)
-        heart.scale.setScalar(Math.sin(PI*u))
+      poseBody(m,q,nursery,false,false,false,s.reduced,beat)
+      if(!nursery){
+        m.head.position.x+=side*(.131*beat.lean+.024*beat.rub)
+        m.head.position.y+=.052*beat.rub-.06*beat.lean
+        m.head.rotation.z+=side*(.14*beat.lean+.093*beat.rub)
+        m.head.rotation.x+=.1*beat.lean+.053*beat.rub
+        m.body.rotation.z=-side*.036*beat.lean+.064*beat.paw
+        m.ears[side>0?0:1].rotation.z+=side*beat.ear*.27
+        // Rest tails outside the pair. Fold them back in a crowded row.
+        const mirror=-side*m.side
+        m.tail.scale.x=mirror
+        m.tail.position.x*=mirror
+        m.tail.rotation.y=mirror*m.tail.rotation.y-side*(1-m.walk)*(spacing<2.5?.96:.44)
+        m.tail.rotation.z*=mirror
+        m.tail.rotation.x+=.13*beat.lean*sin(t*2.5+c.id)
+        m.head.rotation.x+=.38*beat.sniff
+        m.head.position.y-=.12*beat.sniff
+        m.head.position.z+=.14*beat.sniff
+      }else if(!s.reduced){
+        const stir=Math.max(0,cos(q*.71))**36
+        m.ears[0].rotation.z+=.19*stir*sin(q*9)
+        m.head.position.y+=.018*sin(q*1.8)
+        m.curl.rotation.y=.035*stir
+      }
+      m.hearts.visible=side===1&&beat.heart>0&&beat.heart<1
+      if(m.hearts.visible)m.hearts.children.forEach((heart,j)=>{
+        const u=Math.min(1,Math.max(0,beat.heart*1.6-j*.3))
+        heart.position.set(.96+(j-1)*.37+.11*sin(5*u+j),1.99+u*.88,.06)
+        heart.scale.setScalar(sin(PI*u)*.85)
+        heart.rotation.set(-angle,0,.18*sin(6*u+j))
       })
       const el=$('roseCat'+c.id)
       if(el){
-        point.set(slotX*.75+px*.25,.06,pz+.44*size).project(cam)
+        point.set(m.trip?px:slotX*.75+px*.25,.06,pz+.44*size).project(cam)
         el.style.maxWidth=Math.max(28,spacing*w/(2*horizontal)*.77)+'px'
         el.style.left=(point.x+1)*50+'%';el.style.top=(1-point.y)*50+'%'
       }
