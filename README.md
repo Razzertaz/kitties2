@@ -34,13 +34,13 @@ Every 30 seconds in the garden or café, each ready pair gets a 15% chance until
 
 Tap a name in the garden to care for a guest. The nursery keeps garden kittens separate from the breeding roster, even after they grow up. Everyone keeps a café seat. **Take home** removes a nursery listing and **Find a home** starts the usual adoption confirmation. No one is adopted automatically.
 
-![Twelve garden guests at sunset](RoseGarden.png)
+![Three pairs greeting each other at sunset](RoseGarden.png)
 
 ## Development
 
-The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js, framing.mjs or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests, npm run test:layout for viewport checks and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
+The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests, npm run test:layout for viewport checks and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
 
-GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js, framing.mjs or pose.mjs.
+GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs.
 
 Based on [Kitties](https://github.com/Razzertaz/kitties/tree/2e571ed). See LICENSE and the three license files under assets. Harbor.png shows a staged café with unlocked cosmetics. No progress from this demo is written to your game.
 
