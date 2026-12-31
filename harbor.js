@@ -64,9 +64,11 @@ function bake(p){
     m.updateMatrix()
     const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
     g.applyMatrix4(m.matrix)
-    const rgb=new Float32Array(g.attributes.position.count*3)
-    for(let i=0;i<rgb.length;i+=3)m.material.color.toArray(rgb,i)
-    g.setAttribute('color',new T.BufferAttribute(rgb,3))
+    if(!g.hasAttribute('color')){
+      const rgb=new Float32Array(g.attributes.position.count*3)
+      for(let i=0;i<rgb.length;i+=3)m.material.color.toArray(rgb,i)
+      g.setAttribute('color',new T.BufferAttribute(rgb,3))
+    }
     pieces.push(g);p.remove(m)
   }
   if(pieces.length)shape(p,mergeGeometries(pieces),solid,0,0,0)
@@ -505,6 +507,19 @@ function furBall(p,mat,part,w,h,d){
   else g.rotateY(-PI/2)
   return shape(p,g,mat,0,0,0,w,h,d)
 }
+// A single soft window reflection painted into the pupil stays flush at grazing angles.
+const pupilGeometry=(()=>{
+  const g=new T.SphereGeometry(1,36,26),p=g.attributes.position
+  const ink=new T.Color('#21192b'),light=new T.Color('#fff1dc'),tint=new T.Color()
+  const rgb=new Float32Array(p.count*3)
+  for(let i=0;i<p.count;i++){
+    const u=(p.getX(i)+.29)/.24,v=(p.getY(i)-.34)/.19
+    const glow=p.getZ(i)>0 ? .8*Math.exp(-((u*u+v*v)**2)):0
+    tint.copy(ink).lerp(light,glow).toArray(rgb,i*3)
+  }
+  g.setAttribute('color',new T.BufferAttribute(rgb,3))
+  return g
+})()
 function kitten(c){
   const id=field(c.g,c.sex),[col,,pattern,long,white,point]=parts(id)
   const tip=fur[col%6],base=point?pointCoats[col%6]:tip,patch=col>=6?fur[col>=8?5:4]:null
@@ -540,9 +555,7 @@ function kitten(c){
     iris.rotation.y=d*.28
     oval(iris,'#291d31',0,0,0,.158,.187,.079)
     oval(iris,eye,0,-.015,.026,.14,.164,.063)
-    oval(iris,'#21192b',0,.016,.047,.107,.136,.065)
-    oval(iris,'#ffffff',-.041,.075,.103,.044)
-    oval(iris,ivory,.043,-.043,.108,.019)
+    shape(iris,pupilGeometry,'#21192b',0,.016,.055,.107,.136,.054)
     eyes.push(bake(iris))
     const lid=group(head,d*.344,-.018,.656)
     lid.rotation.y=d*.39

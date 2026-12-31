@@ -822,6 +822,7 @@ function dispatch(action,petHold=false) {
   if(type==="buy" && key==="room") notify(roomName(s.roomCount)+" is open!");
   save();
   render();
+  if(type==="buy"&&key==="garden") GardenUI.unlock();
   if(result.visits) showVisits(result.visits);
   if(type==="gardenBirth"){
     const {cat,fresh}=result.babies[0];
