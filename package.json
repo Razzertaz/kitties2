@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node run-tests.cjs",
     "build": "esbuild harbor.js --bundle --minify --outfile=assets/harbor.js",
-    "smoke": "node smoke.cjs"
+    "smoke": "node smoke.cjs && node bay-smoke.cjs"
   },
   "keywords": [],
   "author": "",

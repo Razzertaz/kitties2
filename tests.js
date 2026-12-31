@@ -1723,6 +1723,122 @@ test("Floor walks respect reduced motion and occupied seats",()=>{
   expect(!room.stroll(s,c,clock,42,96));
 });
 
+test("The harbour is optional in old saves and rejects forged unlocks",()=>{
+  const s=fresh();
+  expect(!s.bay && Bay.valid(s));
+  expect(!Bay.claim(s)&&!Bay.cast(s,1,1,0)&&!Bay.land(s,1,10,true)&&!Bay.cast(s,99,0,1));
+  expect(!s.bay);
+  Bay.land(s,1,0,false,()=>0);
+  for(const mutate of [b=>b.chapter=4,b=>b.bonds[1]++,b=>b.log[0].best=99,b=>b.log[2].n=-1,
+    b=>b.orders.pop(),b=>b.orders[0]=1.5,b=>b.lights=1,b=>b.bonds[s.nextId]=1]){
+    const copy=JSON.parse(JSON.stringify(s));
+    mutate(copy.bay);
+    equal(decode(JSON.stringify(copy),clock),null);
+  }
+  equal(decode(JSON.stringify(s),clock),s);
+});
+test("Reeling takes timed pulls and three misses lose only the cast",()=>{
+  const s=fresh(),r=Bay.cast(s,1,0,0);
+  Bay.pull(r);equal(r.hits,0);
+  Bay.advance(r,2);
+  for(const dt of [.68,.79]){Bay.advance(r,dt);Bay.pull(r);}
+  equal(r.phase,"landed");
+  const hard=Bay.cast(s,1,0,2);
+  Bay.advance(hard,3);
+  for(let i=0;i<3;i++){Bay.advance(hard,.16);Bay.pull(hard);}
+  equal(hard.phase,"lost");expect(!s.bay);
+  s.reduced=true;
+  const calm=Bay.cast(s,1,0,2);
+  Bay.advance(calm,3);
+  for(let i=0;i<4;i++){Bay.advance(calm,40);Bay.pull(calm);}
+  equal(calm.phase,"landed");
+});
+test("Catch records, habitat rotation, companion ranks and repeat rewards",()=>{
+  const s=fresh(),first=Bay.cast(s,1,0,0);
+  const best=Bay.land(s,1,0,true,()=>.99);
+  equal(best.coins,8);expect(best.fresh&&best.level);
+  equal(Bay.cast(s,1,0,0).id,1);
+  const again=Bay.land(s,1,0,false,()=>0);
+  equal(again.coins,2);expect(!again.record);
+  equal(s.bay.log[0].best,best.cm);
+  expect(Bay.cast(s,1,0,0).radius>first.radius);
+  equal(Bay.cast(s,2,0,0).radius,first.radius);
+  equal([0,1,4,10].map(Bay.level),[0,1,2,3]);
+});
+test("Orders need the right ticket and layers, with every recipe available in one rotation",()=>{
+  const s=fresh();
+  equal(Bay.serve(s,0,"010"),0);
+  equal(Bay.serve(s,5,"030"),0);
+  expect(!s.bay);
+  for(let i=0;i<9;i++)equal(Bay.serve(s,i,Bay.drinks[i][1]),6);
+  equal(Bay.variety(s.bay),9);
+  equal(Bay.serve(s,0,"001"),2);
+  equal(decode(JSON.stringify(s),clock),s);
+});
+test("All seven harbour letters are reachable, saved and paid once",()=>{
+  const s=fresh();
+  let now=clock;
+  function seal(n){
+    expect(Bay.claim(s),"Letter "+n);
+    equal(s.bay.chapter,n);
+    expect(decode(JSON.stringify(s),now),"Invalid save at letter "+n);
+  }
+  function fish(zone,spot){
+    const r=Bay.cast(s,1,zone,spot);
+    expect(Bay.land(s,1,r.id,true,()=>.5));
+  }
+  fish(0,0);seal(1);expect(!Bay.claim(s));
+  feedPair(s);
+  for(let i=0;i<2;i++)Bay.serve(s,i,Bay.drinks[i][1]);
+  seal(2);
+  for(const spot of [0,1,1,2])fish(0,spot);
+  birthOf(s);seal(3);
+  for(const spot of [0,0,1,1,2])fish(1,spot);
+  seal(4);
+  photos(s,12);
+  for(let i=2;i<9;i++)Bay.serve(s,i,Bay.drinks[i][1]);
+  fish(2,0);fish(2,0);seal(5);
+  for(let i=0;i<3;i++)birthOf(s,1,2,()=>.75,1,now+=restMs);
+  seal(6);
+  for(const spot of [1,1,2])fish(2,spot);
+  seal(7);
+  const coins=s.coins;
+  expect(!Bay.claim(s));equal(s.coins,coins);
+});
+
+
+test("Secret orders have exactly one solution, persist and reward only a correct glass",()=>{
+  const s=fresh();
+  expect(!Bay.solve(s,Bay.special(s).answer));
+  Bay.serve(s,0,"001");Bay.serve(s,1,"113");
+  function permutations(xs){
+    if(!xs.length)return [""];
+    return xs.flatMap(x=>permutations(xs.filter(i=>i!==x)).map(rest=>x+rest));
+  }
+  for(let i=0;i<120;i++){
+    const order=Bay.special(s);
+    const matches=permutations(order.choices).filter(x=>order.clues.every(c=>c.test(x)));
+    equal(matches,[order.answer]);
+    const before=s.coins;
+    expect(!Bay.solve(s,[...order.answer].reverse().join("")));
+    equal(s.coins,before);
+    if(i%20===0)equal(Bay.special(decode(JSON.stringify(s),clock)).answer,order.answer);
+    expect(Bay.solve(s,order.answer));
+    equal(s.coins,before+12);
+  }
+  equal(s.bay.specials,120);
+});
+test("A fishing companion keeps their history after adoption",()=>{
+  const s=fresh();
+  birthOf(s);
+  Bay.land(s,3,1,true,()=>.5);
+  expect(moveHome(s,3));
+  equal(s.bay.bonds[3],1);
+  expect(!Bay.cast(s,3,0,1));
+  equal(decode(JSON.stringify(s),clock),s);
+});
+
+
 function runTests() {
   return testCases.map(({name,run})=>{
     try { run(); return {name,ok:true}; }

@@ -1,0 +1,172 @@
+/* Lantern Bay • letters, field guide and the coffee counter */
+#bayDoor{width:100%;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;text-align:left;background:radial-gradient(circle at 82% 55%,#ffd777 0 15px,transparent 16px),linear-gradient(155deg,#123b46 22%,#277778 70%,#de9358);color:#fff7df;padding:11px 16px;border:0;position:relative;overflow:hidden}
+#bayDoor:after{content:"";position:absolute;inset:auto 0 0 60%;height:28px;background:#12434b;clip-path:polygon(0 95%,12% 54%,32% 80%,46% 52%,65% 70%,73% 37%,100% 80%,100% 100%,0 100%)}
+#bayDoor b{font:700 22px Fraunces,Georgia,serif}
+#bayDoor small{color:#fff2c9;font-size:12px;display:block}
+#bayDoor i{font:30px Georgia;z-index:1}
+#openMenu{position:relative}
+#openMenu.letterReady:after{content:"";position:absolute;top:3px;left:8px;width:9px;height:9px;border-radius:50%;background:#ffbf68;border:2px solid #13413d}
+:is(#setSail,#serveCoffee){display:none;position:absolute;z-index:17;transform:translate(-50%,-50%);width:8%;height:14%;background:none;box-shadow:none;border:0;border-radius:50%;padding:0}
+.engine:not(.quiet) #scene:not(.closeup) :is(#setSail,#serveCoffee){display:flex}
+:is(#serveCoffee,#setSail):is(:hover,:focus-visible):after,#setSail.letterReady:after{content:"Lantern Bay";white-space:nowrap;position:absolute;bottom:93%;background:#194542;color:ivory;border-radius:22px;font-size:13px;padding:5px 12px}
+#serveCoffee:is(:hover,:focus-visible):after{content:"Coffee bar"}
+#setSail.letterReady:after{content:"✉";background:#ffe5a0;color:#6b3f24;font-size:18px;padding:0 7px}
+#panel[data-screen=bay]{width:min(920px,95vw);background:#fffbef;scrollbar-color:#d8b27f transparent}
+#panel[data-screen=bay] .dialogHead{background:#fffbef;border:0;margin:0;color:#174e50}
+#panel[data-screen=bay] h3{margin:8px 0 10px}
+.bayTabs,.orders,.ingredients,.serveRow,.bayOptions,.seaTop,.seaMate,.gift,.mate,.reelInfo,.recipe{display:flex;gap:8px;align-items:center}
+.bayTabs{padding:5px;margin:0 0 16px;background:#efe6d4;border-radius:16px}
+.bayTabs button{flex:1;background:none;min-height:40px;padding:6px;border:0;box-shadow:none}
+.bayTabs .primary{background:#185854}
+.bayTabs button:not(.primary):hover{background:#fffbf0}
+.bayTabs .primary:hover{background:#164a49}
+.bayGrid{display:grid;grid-template-columns:1.04fr 1fr;gap:18px}
+.letter{background:linear-gradient(120deg,#fff1ce,#fff7e2);border:1px solid #edd1a5;border-radius:19px;padding:20px;box-shadow:0 4px #b2773814}
+.letter p,.orderText p,.sealed p{font:italic 17px/1.49 Georgia,serif;color:#6e493a}
+.overline{font-size:11px;text-transform:uppercase;letter-spacing:.135em;color:#95502f;font-weight:800}
+.taskline{display:grid;grid-template-columns:1fr auto;font-size:14px;gap:4px 12px;margin:11px 0}
+.taskline progress{grid-column:1/-1;width:100%;height:7px;accent-color:#26766d;appearance:none;border:0;border-radius:10px;overflow:hidden}
+.taskline progress::-webkit-progress-bar{background:#ebd7b4}
+.taskline progress::-webkit-progress-value{background:#26766d;border-radius:10px}
+.gift{border-top:1px dashed #caab80;margin-top:16px;padding-top:12px;font-size:14px}
+.wide{width:100%;margin:12px 0 0}
+.mate{margin:16px 0 6px}
+.mate svg{width:72px}
+.mate>div{flex:1;min-width:0}
+.mate label{font-size:14px;display:flex;justify-content:flex-start}
+.mate select{padding:6px;min-width:0;max-width:60%;flex:1}
+.mate strong,.mate small{display:block;font-size:14px}
+.mate strong{margin-top:5px}
+.destinations{display:grid;gap:12px;grid-template-rows:repeat(3,minmax(124px,1fr))}
+.port{border:0;isolation:isolate;position:relative;overflow:hidden;align-items:end;justify-content:space-between;text-align:left;padding:14px 18px;color:white;border-radius:20px}
+.portArt{width:100%;border-radius:16px}
+.port .portArt{position:absolute;inset:0;height:100%;z-index:-2;border-radius:0;transition:scale .3s ease}
+.port:not(:disabled):hover .portArt{scale:1.07}
+.port:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0f363dfc,transparent 85%);z-index:-1}
+.port:disabled{opacity:.79;filter:saturate(.53)}
+.port b{font:700 24px Fraunces,Georgia,serif}
+.port small{display:block;color:white}
+.port i{font:25px Georgia;background:#fff2d6;color:#194945;width:41px;height:41px;border-radius:50%;display:grid;place-items:center}
+.bayOptions{flex-wrap:wrap;margin-top:18px}
+.bayOptions button{font-size:14px;padding:8px 12px}
+.bayOptions small{flex:1;min-width:210px}
+.bookSummary{text-align:center;background:#f8eaca;border-radius:15px;padding:10px;margin-bottom:20px}
+.fishGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.specCard{flex-direction:column;justify-content:start;padding:9px 5px;font-size:14px;gap:0;line-height:1.2;background:linear-gradient(#def3ec,#fffaf0)}
+.specCard small{font-size:12px;margin-top:5px}
+.specimen{width:100%;max-width:200px;filter:drop-shadow(0 6px 0 #092f3415)}
+.unseen .specimen{filter:brightness(.34) saturate(.1);opacity:.42}
+.sealed{text-align:center;display:flex;flex-direction:column;align-items:center;margin:auto;max-width:520px;gap:9px;padding:14px}
+.sealed button{margin:12px 0}
+.orders button{flex:1;flex-direction:column;align-self:stretch;line-height:1.15;gap:4px;padding:12px 5px}
+.orders button.chosen{background:#f9ddaf;border-color:#c2874a;color:#663817}
+.orders small{font-size:13px}
+.counter{display:grid;grid-template-columns:1fr 38%;background:linear-gradient(#fff3d8 76%,#d09868 76%);border-radius:20px;margin-top:14px;min-height:240px;overflow:hidden}
+.orderText{margin:18px;background:#fffdf6;border-radius:6px;padding:19px;box-shadow:0 7px 18px #3f240c24;align-self:center;transform:rotate(-1deg)}
+.recipe{flex-wrap:wrap;gap:6px 12px}
+.recipe span{display:flex;gap:5px;align-items:center;font-size:14px}
+.recipe .done{color:#147663}
+.ingredient i,.recipe i{width:26px;height:26px;border-radius:50%;display:block;border:1px solid #572a252b;box-shadow:inset 0 -3px 0 #4623141a}
+.recipe i{width:16px;height:16px}
+.cupArt{position:relative;display:grid;place-content:center;isolation:isolate}
+.glass{display:flex;flex-direction:column-reverse;width:130px;height:145px;border:7px solid #fffef7;border-radius:12px 12px 44px 44px;background:#b3cbc35c;position:relative}
+.glass:before{content:"";position:absolute;left:100%;width:40px;height:60px;top:24px;border:11px solid #fffef7;border-radius:5px 32px 32px 5px;z-index:-1}
+.glass:after{content:"";position:absolute;inset:7px auto 21px 13px;width:11px;border-radius:12px;background:#ffffff59}
+.glass div{height:33.333%;box-shadow:inset 0 3px #ffffff38}
+.glass div:first-child{border-radius:0 0 35px 35px}
+.saucer{background:#f8fde8;box-shadow:0 6px #cbddcd,0 13px #4726243d;width:210px;height:35px;position:absolute;top:calc(50% + 50px);left:50%;translate:-50%;border-radius:50%;z-index:-1}
+.ingredients{display:grid;grid-template-columns:repeat(6,1fr);margin:14px 0}
+.ingredient{padding:10px 5px;flex-direction:column;font-size:14px;gap:4px}
+.serveRow{justify-content:center}
+.barFeedback{text-align:center;margin:10px auto;color:#85502e}
+.atSea :is(#top,#profile,#hideUI,#animals,#meals,#toy,#visitor,#serveCoffee,#setSail,#careKitButton,.camera,#notice){display:none!important}
+#expedition:not([hidden]){display:block;position:fixed;inset:0;z-index:110;color:#fff9eb;overflow:hidden;touch-action:manipulation}
+.atSea:not(.engine) #expedition{background:linear-gradient(#82dce1,#ffe8b5 25%,#3bafaa 25%,#14425b)}
+.seaTop,.seaMate,.seaHint,.reelBox,.catchCard,.cast{position:absolute;box-shadow:0 5px 20px #1226322b;border:1px solid #fff5cd50}
+.seaTop,.seaMate,.seaHint,.reelBox,.cast{background:#113941ed;backdrop-filter:blur(9px);border-radius:26px}
+.seaTop{top:max(env(safe-area-inset-top),14px);left:14px;padding:5px 17px 5px 5px;gap:16px;z-index:2}
+.seaTop button{min-height:36px;border-radius:22px;padding:6px 12px;color:#143c3f}
+.seaTop strong{font:19px Fraunces,Georgia,serif}
+.seaMate{right:14px;top:max(env(safe-area-inset-top),14px);padding:4px 16px 4px 7px;max-width:37vw}
+.seaMate svg{width:39px}
+.seaMate span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seaMate small{display:block;color:#ffdd97;font-size:12px}
+.cast{transform:translate(-50%,-50%);border-radius:18px;color:white;display:flex;flex-direction:column;padding:7px 17px;gap:0;background:#113944c9}
+.cast:hover:not(:disabled){background:#174651;transform:translate(-50%,-54%)}
+.cast small{color:#ffdc91}
+#shoal0{left:20%;top:45%}
+#shoal1{left:52%;top:35%}
+#shoal2{left:80%;top:53%}
+.seaHint,.reelBox{bottom:max(15px,env(safe-area-inset-bottom));left:50%;translate:-50%;width:max-content;max-width:94vw;text-align:center;padding:11px 22px}
+.reelBox{width:min(440px,94vw);padding:13px 20px}
+.reelInfo{justify-content:space-between;font-size:15px}
+.reelBox small{color:#ffe8b9;display:block;margin-top:6px;font-size:13px}
+#pull{width:100%;color:#532d20;background:#ffca75;border:0;font-size:18px;touch-action:manipulation}
+.track{height:22px;border-radius:20px;background:#071e2a;position:relative;margin:10px 0 14px}
+#sweet{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(120deg,#48c69e,#48c69e 6px,#65d6af 6px,#65d6af 12px);border-radius:6px}
+#needle{position:absolute;top:-4px;bottom:-4px;width:8px;translate:-50%;background:#fffaf0;border-radius:8px;box-shadow:0 1px 5px #39261596}
+.catchCard{color:var(--plum);background:#fff9e8;top:50%;left:50%;translate:-50% -50%;width:min(380px,92vw);max-height:85dvh;overflow:auto;text-align:center;padding:20px;border-radius:24px;z-index:4}
+.catchCard h3{font-size:28px;margin:10px auto}
+.catchCard .specimen{margin:auto;max-height:23dvh}
+.catchCard button{margin:4px;padding-inline:12px}
+@media(min-width:950px){.catchCard{left:73%}}
+@media(max-width:680px){
+  .bayGrid{grid-template-columns:1fr;gap:11px;display:flex;flex-direction:column-reverse}
+  .destinations{grid-template-rows:repeat(3,78px);gap:7px}
+  .port{padding:8px 12px;align-items:center}
+  .port b{font-size:19px}
+  .port:after{background:linear-gradient(90deg,#103543ed,transparent)}
+  .bayTabs button,.orders button{font-size:13px}
+  .letter{padding:14px}
+  .letter p,.orderText p{font-size:15px;line-height:1.3}
+  .fishGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .specCard{font-size:12px}
+  .ingredients{grid-template-columns:repeat(3,1fr);gap:6px}
+  .ingredient{font-size:13px;padding:6px;flex-direction:row}
+  .ingredient i{width:18px;height:18px}
+  .orders{gap:4px}
+  .orders small{font-size:11px}
+  .orderText{padding:11px;margin:9px}
+  .counter{grid-template-columns:1fr 31%;min-height:195px}
+  .cupArt{transform:scale(.49)}
+  .recipe{display:grid;gap:2px}
+  .recipe span{font-size:12px}
+  #panel .orderText h3{font-size:19px}
+  .seaTop{left:50%;translate:-50%;width:max-content;max-width:97vw;gap:8px;font-size:13px;padding-right:10px}
+  .seaTop strong{font-size:16px}
+  .seaMate{right:50%;translate:50%;top:calc(max(env(safe-area-inset-top),14px) + 52px);max-width:80vw;width:max-content;font-size:13px;padding:2px 10px}
+  .seaMate svg{width:32px}
+  .seaHint{font-size:13px}
+  .cast{padding:6px 11px;font-size:13px}
+  .cast small{font-size:11px}
+}
+@media(max-height:500px){
+  .seaMate{display:none}
+  .reelBox{padding:6px 16px;bottom:5px}
+  .reelBox small{display:none}
+  .track{height:15px;margin:7px 0}
+  .seaHint{font-size:12px;padding:6px 12px;bottom:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.reduced) .glass div{animation:pour .32s ease-out;transform-origin:bottom}
+  body:not(.reduced) .catchCard{animation:appear .24s ease-out}
+  @keyframes pour{from{transform:scaleY(0)}}
+}
+.glass div{display:grid;place-items:center;font-size:13px;font-weight:800;color:white;text-shadow:0 1px 3px #241205,0 0 3px #241205}
+.clue{font-size:15px;margin-block:6px}
+.ingredients.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+#expedition>.portArt{height:34%;border-radius:0}
+@media(max-width:680px){
+  .ingredients.four{grid-template-columns:repeat(2,1fr)}
+  .glass div{font-size:19px}
+  .clue{font-size:13px}
+}
+
+.engine.atSea #scene{width:100%}
+.engine .cast{translate:0 min(8vh,55px)}
+.engine .cast:before{content:"";position:absolute;inset:-8vh 0 0}
+@media(max-height:500px){
+  .engine .cast{translate:0 6vh}
+}
+#scene :is(#setSail,#serveCoffee):hover{background:transparent;transform:translate(-50%,-50%)}
+#scene #setSail.letterReady:after{bottom:76%;pointer-events:none}

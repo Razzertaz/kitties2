@@ -98,3 +98,13 @@ Save schema 5 is unchanged. Kitties 2 uses a separate local storage suffix (.har
 The room fills the viewport. The top-left menu contains secondary actions and progress. The bottom bar switches cats, opens the selected profile, handles care and highlights Breeding when the current pair is ready. Breeding links back to each parent needing care. The top-right corner button toggles an unobstructed view.
 
 In 3D, tapping a free patch of floor calls the selected cat over for 2.6 seconds before it walks home. Idle cats occasionally explore in rooms with up to seven cats. Petting stops a walking cat at its current position. It stays there throughout petting and pauses for another 2.6 seconds before walking home. Feeding can still interrupt a walk. Reduced Motion disables these walks. Holding any cat selects it and starts the same petting interaction as the button. Holding the portrait view pets the selected cat. A ripple marks accepted floor calls. The coin balance opens the shop directly. Dragging pans a narrow view or rotates a portrait. These interactions do not change the save schema or rewards.
+
+## Lantern Bay
+
+The optional harbour campaign shares the café wallet and reads existing birth, feeding and album counts. Seven letters follow the rebuilding of the lantern festival. Sealing a letter grants its coins and unlock once. Bunting, a counter bell, lanterns and a golden cat appear in the 3D room. Selecting a sky overrides Lantern Night. The player can turn the festival decorations off without losing progress.
+
+Each port has five species. The shallows and channel alternate between two species each, preferring the one with fewer catches. Deep water holds the fifth. A cast takes two to four successful pulls. Waiting costs nothing. Three missed pulls end that cast. Calm fishing and Reduced Motion keep the needle in the target. Each cat earns a wider target at one, four and ten catches. The guide stores counts and best lengths. A companion moving out leaves past catches intact.
+
+The counter offers three tickets at a time, prioritizing the least served recipes. After two drinks the secret menu offers a four-layer logic puzzle. The café seed and number solved determine the next order. Clues eliminate permutations until one remains. Undo and retries are free. Specials reward coins separately from the nine recipes.
+
+Version 5 saves optionally contain a bay record. The original game's album, achievements and win conditions stay independent. A cast or half-filled glass is temporary. Completed catches, orders, special puzzles, settings and sealed letters save immediately.

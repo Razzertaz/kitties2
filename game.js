@@ -536,7 +536,7 @@ function buy(s,key,now,sex,room) {
     s.owned.push(key);
     if(key==="ball") s.ballOut=true;
     if(decorations.includes(key)) s.active.push(key);
-    if(key==="golden" || key==="night") s.sky=key;
+    if(key==="golden" || key==="night"){s.sky=key;if(s.bay)s.bay.night=false;}
   }
   return true;
 }
@@ -698,6 +698,7 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex) {
     case "sky":
       if(key!=="day" && (!["golden","night"].includes(key) || !s.owned.includes(key))) return null;
       s.sky=key;
+      if(s.bay)s.bay.night=false;
       break;
     case "ball":
       if(!s.owned.includes("ball")) return null;
@@ -745,6 +746,7 @@ function validGame(s,now=Date.now()) {
     typeof s.album!=="object" || typeof s.awards!=="object" ||
     !Array.isArray(s.cats) || s.cats.length>capacity(s) || !Array.isArray(s.cards) ||
     !s.guests || typeof s.guests!=="object" || Array.isArray(s.guests)) return false;
+  if(!Bay.valid(s))return false;
   const purchased=Object.keys(bases).reduce((sum,k)=>sum+s.purchases[k],0);
   if(s.albumPurchases!==undefined && !natural(s.albumPurchases)) return false;
   if(s.nextId!==purchased+s.born+(s.albumPurchases||0)+1 || s.nextId!==s.cats.length+s.adopted+1 ||

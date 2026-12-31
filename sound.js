@@ -1,6 +1,8 @@
 // A slow, generative waltz. Schedule against the audio clock instead of the render loop.
 const jukebox=(()=>{
   let ctx,bus,timer,next,beat=0,on=false;
+  let waves=null;
+  const seaChords=[[50,57,65,69,76],[46,53,62,69,72],[48,55,64,67,74],[45,52,60,67,71]];
   const chords=[[48,55,64,71,74],[45,52,60,67,71],[41,48,57,64,67],[43,50,59,62,69]];
   const melody=[4,3,null,2,null,3,4,null,3,2,1,null,3,null,4,3,2,null,2,3,4,null,3,null];
   function pluck(note,t,level,length){
@@ -17,12 +19,12 @@ const jukebox=(()=>{
     if(!on||document.hidden)return;
     next=Math.max(next,ctx.currentTime+.02);
     while(next<ctx.currentTime+.6){
-      const chord=chords[Math.floor(beat/6)%4],i=beat%6;
+      const chord=(waves?seaChords:chords)[Math.floor(beat/6)%4],i=beat%6;
       if(i===0)pluck(chord[0],next,.048,3.8);
       else if(i%2===0)for(const j of [1,2])pluck(chord[j],next+.04*j,.024,2.1);
       const n=melody[beat%24];
       if(n!==null)pluck(chord[n]+(beat%48>=24?12:0),next,.032,2.5);
-      next+=.435;beat++;
+      next+=waves?.54:.435;beat++;
     }
   }
   document.addEventListener("visibilitychange",()=>{
@@ -32,6 +34,26 @@ const jukebox=(()=>{
   });
   return {
     active:()=>on,
+    shore(enter){
+      if(!on)return;
+      if(waves){
+        const {source,gain,mod}=waves;
+        gain.gain.setTargetAtTime(0,ctx.currentTime,.12);
+        source.stop(ctx.currentTime+.65);mod.stop(ctx.currentTime+.65);waves=null;
+      }
+      if(!enter)return;
+      const buffer=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
+      const samples=buffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+      const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+      const mod=ctx.createOscillator(),depth=ctx.createGain();
+      source.buffer=buffer;source.loop=true;
+      filter.frequency.value=560;mod.frequency.value=.17;depth.gain.value=330;
+      mod.connect(depth).connect(filter.frequency);
+      gain.gain.value=0;gain.gain.setTargetAtTime(.069,ctx.currentTime,.6);
+      source.connect(filter).connect(gain).connect(bus);
+      source.start();mod.start();waves={source,gain,mod};
+    },
     toggle(){
       if(!ctx){
         ctx=new AudioContext();bus=ctx.createGain();bus.connect(ctx.destination);
@@ -45,7 +67,7 @@ const jukebox=(()=>{
     },
     cue(type){
       if(!on)return;
-      const notes={food:[72,76],love:[67,71,74],breed:[60,64,67,72,76]}[type];
+      const notes={pour:[62,69],serve:[64,69,76],cast:[76,69,62],bite:[81,81],catch:[69,73,76,81],miss:[55,50],reel:[72,76],food:[72,76],love:[67,71,74],breed:[60,64,67,72,76]}[type];
       notes?.forEach((note,i)=>pluck(note,ctx.currentTime+i*.085,.054,1.35));
     }
   };

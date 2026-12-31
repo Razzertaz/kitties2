@@ -7,12 +7,15 @@
   <link rel="stylesheet" href="style.css?v=5-shop-rotation">
   <script defer src="genetics.js?v=5-shop-hair"></script>
   <script defer src="cats.js?v=5-orange"></script>
-  <script defer src="game.js?v=5-shop-rotation"></script>
-  <script defer src="scene.js?v=pet-position"></script>
+  <script defer src="game.js?v=lantern"></script>
+  <script defer src="bay.js?v=lantern"></script>
+  <script defer src="scene.js?v=lantern"></script>
   <link rel="stylesheet" href="studio.css?v=harbor2">
-  <script defer src="assets/harbor.js?v=poses1"></script>
-  <script defer src="sound.js"></script>
-  <script defer src="ui.js?v=harbor2"></script>
+  <link rel="stylesheet" href="bay.css?v=lantern">
+  <script defer src="assets/harbor.js?v=lantern"></script>
+  <script defer src="sound.js?v=lantern"></script>
+  <script defer src="ui.js?v=lantern"></script>
+  <script defer src="voyage.js?v=lantern"></script>
 </head>
 <body>
   <main>
@@ -34,6 +37,8 @@
           <button data-action="capture" title="Save a photo without labels">Save PNG</button>
           <button data-action="zoom" id="zoom">Portrait</button>
         </div>
+        <button id="setSail" data-action="bay" title="Visit Lantern Bay" aria-label="Visit Lantern Bay"></button>
+        <button id="serveCoffee" data-action="bayCoffee" title="Coffee bar" aria-label="Coffee bar"></button>
         <div id="visitor" role="status"></div>
       </section>
       </div>
@@ -46,10 +51,12 @@
     <aside id="drawer" popover aria-label="Café menu">
       <div class="drawerTitle"><h1>Kitties <b>2</b></h1><button popovertarget="drawer" popovertargetaction="hide" aria-label="Close menu">×</button></div>
       <nav id="roomNav" aria-label="Café controls"></nav>
+      <button id="bayDoor" data-action="bay"></button>
       <nav id="menu" aria-label="Café menu"></nav>
       <aside id="advice"></aside>
     </aside>
   </main>
+  <section id="expedition" hidden aria-label="Fishing trip"></section>
   <dialog id="panel" aria-labelledby="heading"></dialog>
   <dialog id="detail" aria-labelledby="detailTitle"></dialog>
   <dialog id="confirm" aria-labelledby="confirmTitle"></dialog>

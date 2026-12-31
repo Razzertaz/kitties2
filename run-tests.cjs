@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 // Load classic browser scripts into one shared context, as tests.html does.
 const context = vm.createContext({ structuredClone, console });
-for (const file of ["genetics.js", "game.js", "cats.js", "scene.js", "tests.js"]) {
+for (const file of ["genetics.js", "game.js", "bay.js", "cats.js", "scene.js", "tests.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });
 }
 

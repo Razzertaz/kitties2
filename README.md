@@ -15,6 +15,17 @@ Select Miso, click **Feed**, then hold the pet button until all three hearts fil
 
 Progress belongs to this browser and location. Use **Settings → Export Save** before moving the folder, changing browsers or clearing site data. Use **Import Save** to continue from a Kitties JSON export. The new save key is separate from the original game.
 
+## Lantern Bay
+
+Choose **☰ → Lantern Bay** or tap the sailboat in the 3D café. Take a cat to Gull Pier, pick a ripple and wait for a bite. Reel when the needle reaches the striped band. Use **1 / 2 / 3** to cast, **Space** to reel and **Escape** to head back. Turn on **Calm fishing** to skip the timing challenge.
+
+Seal the first letter back in the harbour. Seven letters connect your café to three fishing spots, fifteen fish and a lantern festival. Take the same cat along to build your bond. The **Field guide** keeps your records and letters.
+
+Tap the espresso machine or choose **Coffee bar** to fill a guest’s cup from the bottom up. Two completed orders unlock the **Secret menu**, a series of four-layer logic puzzles.
+
+![Apricot Sound at sunset](LanternBay.png)
+
+
 ## Development
 
 The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.

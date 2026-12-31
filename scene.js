@@ -509,6 +509,7 @@ function renderScene() {
   paintScene();
 }
 function paintScene() {
+  if(window.BayUI?.active())return;
   const now=Date.now();
   activity.syncCare(s,now);
   syncCareControls(now);
@@ -599,7 +600,10 @@ function paintScene() {
 }
 function animateScene(time) {
   frameId=null;
-  if(!document.hidden && !panel.open && !detail.open && !confirmBox.open) {
+  if(window.BayUI?.active()){
+    if(!document.hidden)BayUI.frame(time);
+    lastFrame=null;
+  } else if(!document.hidden && !panel.open && !detail.open && !confirmBox.open) {
     activity.frame(s,Date.now(),lastFrame===null?0:Math.min(100,time-lastFrame));
     paintScene();
     lastFrame=time;

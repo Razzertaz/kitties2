@@ -101,6 +101,10 @@ function renderHeader() {
       <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
       <span>${rooms[s.currentRoom-1].name}</span></button>
     <button data-action="shop" class="balance" aria-label="Shop · ${s.coins} coins" title="Shop">${price(s.coins)}</button>`;
+  const chapter=s.bay?.chapter||0,waiting=Bay.ready(s);
+  $("bayDoor").innerHTML=`<span><b>Lantern Bay</b><small>${waiting?"Letter ready to seal":chapter===7?"Keeper of the bay":"Fishing · Coffee bar · Letter "+(chapter+1)+"/7"}</small></span><i>›</i>`;
+  $("setSail").classList.toggle("letterReady",waiting||!s.bay);
+  $("openMenu").classList.toggle("letterReady",waiting||!s.bay);
   const menu=[["cats","My Cats","cats",s.cats.length+" / "+capacity(s)],["breed","Breeding","love"],
     ["album","Album","album",count+" / "+fields.length],["guests","Guests","guests"],
     ["shop","Shop","shop"],["cosmetics","Cosmetics","cosmetics"],
@@ -184,6 +188,7 @@ function passport(){
     <strong>${description(coat)}</strong>
     ${btn("explainGenes",'<span>Coat genes</span>'+geneRow(c)+"<b>›</b>","geneButton",false,'aria-label="Explain genes"')}
     ${status(c)}
+    ${btn("bay","Visit Lantern Bay · "+(s.bay?.bonds[c.id]||0)+" catches","bayLink")}
     <p class="habit">${canBoost(c,Date.now())?"A snack cuts growth time by 30 seconds.":!adult(c,Date.now())?"Growing up 30 seconds sooner.":habits[c.id%3][0]}</p>
     ${wardrobe.length?`<label>Accessory <select id="wear"><option value="">None</option>${wardrobe.map(k=>`<option value="${k}" ${k===c.wear?"selected":""}>${items[k][0]}</option>`).join("")}</select></label>`:""}
     ${options?`<select id="move" aria-label="Move to Room"><option value="">Move to Room</option>${options}</select>`:""}
@@ -330,7 +335,7 @@ function openPanel(key) {
   panel.scrollTop=0;
 }
 function renderPanel() {
-  const pages={passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
+  const pages={bay:()=>BayUI.page(),passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
   panel.dataset.screen=screen;
   showDialog(panel,pages[screen]());
   syncCareControls(Date.now());
@@ -983,7 +988,7 @@ document.addEventListener("pointercancel",()=>{swipe=null;cancelPet()});
 document.addEventListener("focusout",e=>{if(e.target.id==="petButton") cancelPet()});
 window.addEventListener("blur",cancelPet);
 document.addEventListener("keydown",e=>{
-  if($("drawer").matches(":popover-open"))return;
+  if(window.BayUI?.active()||$("drawer").matches(":popover-open"))return;
   if(document.body.classList.contains("quiet")){
     if(e.key==="Escape")$("hideUI").click();
     return;
@@ -1055,6 +1060,10 @@ document.addEventListener("click",event=>{
       $("hideUI").setAttribute("aria-label",$("hideUI").title);
       break;
     }
+    case "bay": BayUI.open();break;
+    case "bayCoffee": BayUI.open("coffee");break;
+    case "bayAction": BayUI.handle(key,extra);break;
+    case "cast":case "pull":case "again":case "ashore":BayUI.seaAction(type,id);break;
     case "passport": openPanel("passport");break;
     case "music": jukebox.toggle();renderRoomNav();break;
     case "zoom": harbor3D.closeup(!$("scene").classList.contains("closeup")); break;
@@ -1197,6 +1206,7 @@ for(const dialog of [panel,detail,confirmBox]) {
   });
 }
 function tick() {
+  if(window.BayUI?.active())return;
   const now=Date.now();
   if(!document.hidden && !detail.open && !confirmBox.open && (!panel.open || screen==="breed") &&
     s.owned.includes("regulars") && now>=nextVisit && s.cats.some(missingCare)) {
