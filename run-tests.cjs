@@ -49,6 +49,39 @@ poseTest("Cats face their travel direction and settle only after stopping",()=>{
   assert.equal(pose.nap,0);
 });
 
+const {cafeFrame,gardenFrame,floorDepth,floorRow}=require("./framing.mjs");
+const viewports=[[320,800],[390,844],[560,770],[780,780],[1050,760],[844,390],[640,320],[1080,360],[1440,600]];
+poseTest("Café overview contains both walls and the front row above the controls",()=>{
+  for(const [w,h] of viewports){
+    const bottom=h<420?65:94;
+    const {right,half,pitch,center,depth}=cafeFrame(w,h,bottom);
+    assert.ok(right>=8.56);
+    assert.ok(Math.abs(right/half-w/h)<1e-8);
+    const y=(z,up)=>h/2+((center-up)*Math.cos(pitch)+z*Math.sin(pitch))*h/(2*half);
+    assert.ok(y(-4.2,4.35)>=0);
+    assert.ok(y(floorDepth(115,depth),0)<=h-bottom+.01);
+  }
+});
+poseTest("Calls on a deeper floor round-trip to the original play coordinates",()=>{
+  for(const [w,h] of viewports){
+    const {depth}=cafeFrame(w,h,82);
+    for(const row of [49,62,76,100,105,115]){
+      assert.ok(Math.abs(floorRow(floorDepth(row,depth),depth)-row)<1e-7);
+    }
+  }
+});
+poseTest("Garden rows stay between the header and dock at every guest count",()=>{
+  for(const [w,h] of viewports)for(let n=1;n<=12;n++){
+    const top=h<420?48:82,bottom=h<420?68:128;
+    const {right,half,angle,scale,origin,rows,stride,center}=gardenFrame(w,h,n,top,bottom);
+    assert.ok(Math.abs(right/half-w/h)<1e-8);
+    const y=(z,up)=>h/2+(center-up*Math.cos(angle)+z*Math.sin(angle))*h/(2*half);
+    const span=(rows-1)*stride/2;
+    assert.ok(y(origin-span,scale*2.52)>=top-.01);
+    assert.ok(y(origin+span+.5,0)<=h-bottom+.01);
+  }
+});
+
 for (const result of results) {
   console.log(result.ok ? "PASS " + result.name : "FAIL " + result.name + ": " + result.error);
 }

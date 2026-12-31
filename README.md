@@ -10,7 +10,7 @@ Select Miso, click **Feed**, then hold the pet button until all three hearts fil
 
 - Tap the name in the bottom bar to manage a cat. Use the arrows to switch cats.
 - Open the top-left menu for the album, shop, room controls, music and settings. Tap the coin balance to jump straight to the shop.
-- In the 3D room, tap the floor to call a cat, hold any cat to select and pet it, or drag to pan on a narrow screen.
+- In the 3D room, tap the floor to call a cat, hold any cat to select and pet it, or drag to look closer on a narrow screen. Tap **Fit** to see the whole room again.
 - Open **Portrait** to rotate the camera and save a 1920 × 1140 PNG. The corner button hides the controls. Tap it again or press Escape to bring them back.
 
 Progress belongs to this browser and location. Use **Settings → Export Save** before moving the folder, changing browsers or clearing site data. Use **Import Save** to continue from a Kitties JSON export. The new save key is separate from the original game.
@@ -38,9 +38,9 @@ Tap a name in the garden to care for a guest. The nursery keeps garden kittens s
 
 ## Development
 
-The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
+The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js, framing.mjs or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests, npm run test:layout for viewport checks and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
 
-GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js or pose.mjs.
+GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js, framing.mjs or pose.mjs.
 
 Based on [Kitties](https://github.com/Razzertaz/kitties/tree/2e571ed). See LICENSE and the three license files under assets. Harbor.png shows a staged café with unlocked cosmetics. No progress from this demo is written to your game.
 

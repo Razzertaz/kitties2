@@ -14,7 +14,7 @@
 .engine .camera{display:flex}
 .camera button{border:1px solid #ffffff70;border-radius:26px;background:#194341d9;color:white;font-size:clamp(11px,1.55cqw,16px);min-height:0;min-width:0;padding:.48em .94em;backdrop-filter:blur(8px)}
 .camera button:hover:not(:disabled){background:#216158}
-#scene:not(.closeup) .camera button:not(#zoom),.closeup :is(#animals,#toy,#careKitButton){display:none}
+#scene:not(.closeup) .camera button:not(#zoom,#resetView),.camera #resetView[hidden],.closeup #resetView,.closeup :is(#animals,#toy,#careKitButton){display:none}
 /* The room is the play surface. Only care and camera controls stay on screen. */
 :root{--plum:#243f40;--green:#14685d;--light:#fffdf7;--line:#e4d7bf;--paper:#f7efdf;--deep:#133f40;--peach:#ffcb86;--glass:#163f3bf0;--edge:clamp(10px,1.5vw,24px);font-family:Nunito,sans-serif}
 body{background:#193e3e;margin:0;overflow:hidden}
@@ -24,7 +24,7 @@ button,select{box-shadow:0 2px 0 #533c2414;border-radius:14px;touch-action:manip
 button.primary{box-shadow:inset 0 1px #ffffff38,0 3px #0f4944}
 button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #e99245;outline-offset:3px}
 #scene{position:absolute;inset:0;margin:auto;max-height:100%;max-width:100%;border:0;outline:0;isolation:isolate;border-radius:0;box-shadow:none}
-.engine #scene{width:min(100%,205dvh);height:100%;aspect-ratio:auto;touch-action:none}
+.engine #scene{width:100%;height:100%;aspect-ratio:auto;touch-action:none}
 #view canvas{width:100%;height:100%;display:block}
 #scene .hit{user-select:none;-webkit-touch-callout:none}
 .hit.above:after{top:auto;bottom:104%}
@@ -188,4 +188,16 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 @media(max-width:370px){
   #top button span{max-width:21vw}
   #top .balance .price{max-width:20vw}
+}
+/* Keep clickable objects near their projected size in the wider camera. */
+.engine #scene #resetView{position:fixed;top:calc(var(--edge) + 52px);right:var(--edge);background:#fff5da;color:#154f4b;border-color:#fff8e6;font-weight:800}
+.engine #scene :is(#setSail,#serveCoffee){height:clamp(36px,12vh,11vw);width:clamp(36px,8vw,15vh)}
+.engine #scene #careKitButton{width:clamp(44px,14vw,24vh);height:clamp(32px,8vh,10vw)}
+.engine #scene #roll3{width:clamp(36px,6vw,10vh);height:clamp(36px,6vw,10vh)}
+@media(max-height:420px){
+  #profile{padding:3px;bottom:5px}
+  #profile .care button,#profile .match{min-height:39px}
+  #profile .care button span:not(.heartSteps){display:none}
+  .camera button,#top button,#hideUI{min-height:36px}
+  #top{min-height:38px}
 }

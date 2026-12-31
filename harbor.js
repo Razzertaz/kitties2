@@ -1,3 +1,4 @@
+import {cafeFrame,gardenFrame,floorDepth,floorRow} from './framing.mjs'
 import * as T from 'three'
 import {advancePose,headAngles,pawStep} from './pose.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -5,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const {sin,cos,PI}=Math, tau=2*PI
 const wood='#965132', oak='#d7894f', ivory='#fff0ce', teal='#277a76', rose='#e36152', dark='#352538', gold='#ffbc4c'
-const scene=new T.Scene(), camera=new T.OrthographicCamera(-8,8,4.75,-4.75,.1,80)
+const scene=new T.Scene(), camera=new T.OrthographicCamera(-8,8,4.75,-4.75,.1,150)
 const canvas=document.createElement('canvas')
 const gl=canvas.getContext('webgl2',{antialias:true,alpha:false})
 const renderer=gl && new T.WebGLRenderer({canvas,context:gl,antialias:true})
@@ -129,8 +130,11 @@ function rug(p,x,z,w,d,c){
     const a=i/48*tau
     box(g,ivory,(w-.69)*cos(a),.061,(w-.69)*d/w*sin(a),.12,.012,.12).rotation.y=.785
   }
-  pawPrint(g,0,.066,.23,.49,ivory)
+  const motif=group(g)
+  pawPrint(motif,0,.066,.23,.49,ivory)
+  bake(motif);g.userData.motif=motif
   bake(g)
+  return g
 }
 function regular(p,x,i){
   const skin=['#efb789','#a76851','#ffd2a0'][i],hair=['#63303b','#39243a','#be6938'][i]
@@ -144,26 +148,27 @@ function regular(p,x,i){
   }
   cup(p,x,1.36,-2.36,ivory)
 }
-let room,boat,yarn,spoon,key,particles,glints,steam,beacon,lanterns
+let mat,feeding,room,boat,yarn,spoon,key,particles,glints,steam,beacon,lanterns
 // Decoration is deterministic and never consumes the game's random draws.
 function timber(p,night,dusk){
-  const floor=painted(p,24,19.58,0,.001,5.245,ctx=>{
+  const floor=painted(p,60,48.95,0,.001,19.93,ctx=>{
+    ctx.scale(.4,.4);ctx.translate(576,0)
     const shade=ctx.createRadialGradient(350,168,40,384,215,412)
     shade.addColorStop(0,'#ffecb600')
     shade.addColorStop(.58,'#83312019')
     shade.addColorStop(1,night?'#180f33cf':'#62203190')
-    ctx.fillStyle=shade;ctx.fillRect(0,0,768,512)
+    ctx.fillStyle=shade;ctx.fillRect(-576,0,1920,1280)
     ctx.lineWidth=.65
-    for(let i=0;i<22;i++){
+    for(let i=0;i<55;i++){
       const y=i*512/22
-      for(let j=0;j<20;j++){
-        const x=(i*131+j*57)%800-45,v=y+2+((j*11+i*17)%19)
+      for(let j=0;j<43;j++){
+        const x=(i*131+j*57)%1920-576,v=y+2+((j*11+i*17)%19)
         ctx.strokeStyle=j%3?'#8f432520':'#fff3bd39'
         ctx.beginPath();ctx.moveTo(x,v)
         ctx.bezierCurveTo(x+21,v+2,x+35,v-2,x+49+j,v)
         ctx.stroke()
       }
-      for(let j=0;j<5;j++){
+      for(let j=-4;j<9;j++){
         const x=384+(j-2.5+.5*(i%2))*153.6+5
         ctx.fillStyle='#79382559'
         for(const v of [5,18]){
@@ -321,9 +326,30 @@ function harbor(s){
     }
   }
   // Maple planks, wainscot, window and striped valance.
+  // Continue the room past the original set on panoramic and tall screens.
+  box(p,wood,0,-.21,26,110,.25,62)
+  box(p,'#703e39',0,18,-4.88,110,24,.4)
+  for(const d of [-1,1]){
+    box(p,'#ecb678',d*23,3.58,-4.65,27,5.1,.38)
+    box(p,teal,d*23,.65,-4.54,27,1.35,.31)
+    box(p,oak,d*23,1.33,-4.26,27,.19,.61)
+    for(let i=0;i<5;i++){
+      const x=d*(10.15+3.46*i)
+      box(p,wood,x,3.03,-4.32,.32,6.12,.37)
+      for(const y of [2.4,3.96]){
+        box(p,oak,x+d*1.72,y,-4.01,3.08,.13,.61)
+        for(let j=0;j<7;j++){
+          const tall=.55+.19*cos(j*5+i+y)
+          box(p,[teal,rose,ivory,'#a24e3c'][j%4],x+d*(.57+j*.268),y+.06+tall*.5,-4.01,.25,tall,.34)
+        }
+      }
+    }
+    pot(p,d*9.91,0,-2.16,1.61)
+  }
+
   box(p,wood,0,-.18,3.8,24,.23,19)
-  for(let j=0;j<22;j++)for(let i=-2;i<=2;i++)
-    box(p,['#e8a569','#f3b677','#eeb074','#edab6c'][(i+2+3*j)%4],i*4.8+j%2*2.4,-.062,j*.89-4.1,4.78,.12,.88,.028)
+  for(let j=0;j<55;j++)for(let i=-6;i<=6;i++)
+    box(p,['#e8a569','#f3b677','#eeb074','#edab6c'][(i+6+3*j)%4],i*4.8+j%2*2.4,-.062,j*.89-4.1,4.78,.12,.88,Math.abs(i)<3&&j<14?.028:0)
   box(p,teal,0,.66,-4.54,24,1.34,.31)
   for(let i=-18;i<=18;i++)box(p,'#438e84',i*.5,.66,-4.36,.45,1.16,.06)
   for(const y of [.13,1.33])box(p,oak,0,y,-4.26,23,.19,.61,.045)
@@ -419,7 +445,7 @@ function harbor(s){
     box(p,ivory,bx,1.59,-3.79,.187,.055,.022)
   }
   pot(p,7.14,0,-2.39,1.67)
-  rug(p,0,1.75,4.94,3.41,s.active.includes('rug')?'#f39c38':s.currentRoom===1?'#459f96':theme.right[1])
+  mat=rug(p,0,1.75,4.94,3.41,s.active.includes('rug')?'#f39c38':s.currentRoom===1?'#459f96':theme.right[1])
   if(s.owned.includes('bench'))box(p,oak,0,.82,-3.76,3.67,.31,1.28,.11)
   if(s.active.includes('cozy')){
     oval(p,rose,0,.29,-2.22,1.42,.41,.81)
@@ -441,8 +467,10 @@ function harbor(s){
     box(p,['#89bfc6',rose,gold][i],x,4.04,-3.96,.6,.44,.03).rotation.z=.08
     box(p,oak,x,4.32,-3.9,.08,.23,.09)
   })
-  box(p,wood,-6.76,.083,5.01,2.18,.16,1.12,.07)
-  dish(p,-6.96,.16,5.01,rose);dish(p,-6.08,.16,5.01,teal)
+  feeding=group(p)
+  box(feeding,wood,-6.76,.083,5.01,2.18,.16,1.12,.07)
+  dish(feeding,-6.96,.16,5.01,rose);dish(feeding,-6.08,.16,5.01,teal)
+  bake(feeding)
   yarn=group(p)
   const color=['#f25c58','#427ddb','#ffa770','#e6ddfa'][s.ballColor]
   oval(yarn,color,0,0,0,.365)
@@ -659,10 +687,10 @@ function callCat(ev){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2((ev.clientX-rect.x)/rect.width*2-1,1-(ev.clientY-rect.y)/rect.height*2),camera)
   const hit=ray.ray.intersectPlane(floor,new T.Vector3())
-  if(!hit||hit.z<-.6||hit.z>6.2)return
+  if(!hit||hit.z<-.6||hit.z>worldZ(120)||Math.abs(hit.x)>8.57)return
   const inset=insetFor(roomCats(s),activity.compact)
   const cat=byId(s,selected)
-  if(activity.stroll(s,cat,Date.now(),roomX(hit.x,inset)/.136+50,(hit.z-1.48)/.109+76)){
+  if(activity.stroll(s,cat,Date.now(),roomX(hit.x,inset)/.136+50,floorRow(hit.z,framing.depth))){
     const [u,v]=activity.actions.get(cat.id).target
     ripple.position.set(mapX(worldX(u),inset),.085,worldZ(v))
     calledAt=activity.time
@@ -676,26 +704,41 @@ function project(el,x,y,z){
   point.set(x,y,z).project(camera)
   el.style.left=(point.x+1)*50+'%';el.style.top=(1-point.y)*50+'%'
 }
-const worldX=x=>(x-50)*.136,worldZ=y=>(y-76)*.109+1.48
+let framing,nearView=false,layoutChanged=false,barHeight=0,portraitScale=1
+const worldX=x=>(x-50)*.136
+const worldZ=y=>floorDepth(y,framing.depth)
+function setNear(on){
+  nearView=on;manualX=null;layoutChanged=true
+  $('resetView').hidden=!on
+}
+function layoutCafe(width,height){
+  const bar=$('profile')
+  barHeight=bar.offsetHeight
+  const bottom=barHeight+Math.max(10,parseFloat(getComputedStyle(bar).bottom)||0)+5
+  framing=cafeFrame(width,height,bottom,nearView)
+  camera.top=framing.half;camera.bottom=-camera.top
+  camera.right=framing.right;camera.left=-camera.right
+  range=framing.range
+  layoutChanged=false
+}
 function frame(s,cats,selected,activity,now){
   const stamp=[s.currentRoom,s.sky,s.active,s.owned,s.rail,s.ballColor,regularCount(s),s.bay?.chapter,s.bay?.lights,s.bay?.night].join('/')
   if(stamp!==key){harbor(s);key=stamp}
   if(!canvas.isConnected)$('view').replaceChildren(canvas)
   const width=canvas.parentElement.clientWidth,height=canvas.parentElement.clientHeight
   if(!width||!height)return
-  if(width!==w||height!==h){
+  const resized=width!==w||height!==h||!framing||camera.right!==framing.right
+  if(resized){
     w=width;h=height
     renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2350000/(w*h))))
     renderer.setSize(w,h,false)
-    manualX=null
-    const aspect=w/h
-    const span=Math.min(13.4,Math.max(10.3,10.3+(1.5-aspect)*3.1))
-    camera.top=span/2
-    camera.bottom=-camera.top
-    camera.right=camera.top*aspect
-    camera.left=-camera.right
-    range=Math.max(0,8.48-camera.right)
+    setNear(false)
   }
+  if(layoutChanged||barHeight!==$('profile').offsetHeight)layoutCafe(w,h)
+  mat.position.z=1.75+framing.depth*.46
+  mat.scale.z=1+framing.depth*.146
+  mat.userData.motif.scale.z=1/mat.scale.z
+  feeding.position.z=framing.depth*.88
   const t=s.reduced?0:activity.time/1000,dt=Math.min(.1,(now-previous)/1000)
   previous=now
   const wave=(activity.time-calledAt)/660
@@ -743,7 +786,8 @@ function frame(s,cats,selected,activity,now){
     const x=mapX(worldX(u),insetFor(cats,activity.compact)),z=worldZ(v)
     const lift=Math.max(0,Math.min(1,(49-v)/9))
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
-    const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)
+    const sizeBoost=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)*(1-lift)
+    const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)*sizeBoost
     const asleep=type==='sleep'
     const sleep=asleep && (a.seat===undefined || a.instant ||
       activity.time-a.start>=900 && a.until-activity.time>=900)
@@ -777,20 +821,23 @@ function frame(s,cats,selected,activity,now){
   const target=models.get(selected)?.root
   $("zoom").disabled=!target
   if(lastSelected!==selected){manualX=null;lastSelected=selected}
-  const smooth=s.reduced||drag?1:1-Math.exp(-dt*9)
+  const smooth=s.reduced||drag||resized?1:1-Math.exp(-dt*9)
   zoom+=((focus&&target?1:0)-zoom)*smooth
   const margin=Math.max(0,camera.right-1.27)
   const offset=target?.position.x||0
   const autoX=offset-limit(offset,margin)
   const following=activity.busy(selected,now)
   const aim=limit(following?autoX:manualX??autoX,range)
-  const floorY=1.05-Math.max(0,1-h/560)*1.24
+  const floorY=framing.center
   if(focus && target)point.copy(target.position).y+=(1.02-.27*models.get(selected).nap)*target.scale.x
+  else if(nearView&&target)point.set(aim,.92,target.position.z)
   else point.set(aim,floorY,0)
   center.lerp(point,smooth)
   const theta=zoom*spin
-  camera.zoom=1+zoom*(Math.min(camera.top/1.94,camera.right/1.84)-1)
-  camera.position.set(24*sin(theta),11-zoom*5,24*cos(theta)).add(center)
+  portraitScale=Math.max(1,(target?.scale.x||1)/1.12)
+  camera.zoom=1+zoom*(Math.min(camera.top/1.94,camera.right/1.84)/portraitScale-1)
+  const pitch=framing.pitch*(1-zoom)+zoom*.245
+  camera.position.set(sin(theta)*cos(pitch),sin(pitch),cos(theta)*cos(pitch)).multiplyScalar(70).add(center)
   camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   for(const [id,m] of models){
     const el=$('pet'+id),p=m.root.position
@@ -817,7 +864,7 @@ function frame(s,cats,selected,activity,now){
   spoon.rotation.set(0,move?move.angle*PI/180:.33,fall*2*PI)
   project($('spoonButton'),...spoon.position.toArray())
   $('spoonButton').disabled=!!activity.run
-  project($('careKitButton'),-6.76,.39,5.01)
+  project($('careKitButton'),-6.76,.39,5.01+feeding.position.z)
   project($('serveCoffee'),-7.18,2.63,-2.36)
   project($('setSail'),boat.position.x,boat.position.y+.7,boat.position.z)
   renderer.render(scene,camera)
@@ -833,7 +880,7 @@ function snapshot(){
   renderer.setSize(1920,1140,false)
   const right=camera.right
   const originalZoom=camera.zoom
-  camera.zoom=camera.top/1.94
+  camera.zoom=camera.top/1.94/portraitScale
   camera.right=camera.top*1920/1140;camera.left=-camera.right
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
@@ -848,6 +895,7 @@ function snapshot(){
 let cursor=0
 if(renderer){
   const area=document.getElementById('scene')
+  document.getElementById('resetView').addEventListener('click',()=>setNear(false))
   area.addEventListener('pointerdown',ev=>{
     if(ev.button!==0||ev.target!==canvas)return
     drag={id:ev.pointerId,start:ev.clientX,y:ev.clientY,from:center.x,angle:spin}
@@ -867,7 +915,13 @@ if(renderer){
         if(focus){
           cancelPet()
           spin=limit(drag.angle+dx*.004,.68)
-        }else if(range)manualX=limit(drag.from-dx*camera.right*2/w,range)
+        }else{
+          if(!nearView&&w/h<1.23){
+            setNear(true);layoutCafe(w,h)
+            drag.from=models.get(lastSelected)?.root.position.x||0
+          }
+          if(range)manualX=limit(drag.from-dx*camera.right*2/w,range)
+        }
       }
     }
     const rect=area.getBoundingClientRect()
@@ -968,7 +1022,7 @@ function makeCoast(zone,cat){
       }`
   })
   waterMat.userData.local=true
-  shape(world,new T.PlaneGeometry(64,27),waterMat,0,-.03,6.42).rotation.x=-PI/2
+  shape(world,new T.PlaneGeometry(125,27),waterMat,0,-.03,6.42).rotation.x=-PI/2
   const pier=group(world)
   for(let j=0;j<18;j++){
     box(pier,[oak,'#e1a162','#c9824e'][j%3],0,.21,j*.56,4.24,.24,.545,.045)
@@ -1074,15 +1128,17 @@ function makeCoast(zone,cat){
   const tip=new T.Vector3()
   function draw(view,width,height){
     const t=view.reduced?0:view.time,r=view.round,aspect=width/height
-    const vertical=Math.max(5.8,Math.min(7.5,4.5/aspect)),horizontal=vertical*aspect
+    const vertical=Math.max(5.8,Math.min(8.6,4.5/aspect)),horizontal=vertical*aspect
     cam.left=-horizontal;cam.right=horizontal;cam.top=vertical;cam.bottom=-vertical
     cam.position.set(0,14,22);cam.lookAt(0,0,0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    pier.position.set(-horizontal*.18,0,vertical*.67)
+    const reach=Math.min(horizontal,11.8)
+    const inset=height<560?.48:width<680?.19:.32
+    pier.position.set(-reach*inset,0,vertical*(width<680&&height>=560?.57:.71))
     pier.scale.setScalar(Math.min(1.15,horizontal*.27))
-    tower.position.set(-horizontal*.49,0,-5.27)
+    tower.position.set(-reach*.49,0,-5.27)
     tower.scale.setScalar(Math.min(.67,vertical*.104))
-    sunDisc.position.set(horizontal*.42,(vertical*.72-5.22)/.84,-12)
-    skiff.position.set(horizontal*(.72+.095*sin(t*.18)),.02+.03*sin(t*2),-4.69)
+    sunDisc.position.set(reach*.42,(vertical*.72-5.22)/.84,-12)
+    skiff.position.set(reach*(.72+.095*sin(t*.18)),.02+.03*sin(t*2),-4.69)
     skiff.rotation.z=.06*sin(t*2)
     waterMat.uniforms.sunX.value=sunDisc.position.x;waterMat.uniforms.uTime.value=t
     rotor.rotation.z=t*.49
@@ -1091,7 +1147,7 @@ function makeCoast(zone,cat){
     const progress=cast&&!view.reduced?Math.min(1,r.elapsed/.6):1
     const index=r?.spot??1
     spots.forEach(({g,school,rings},i)=>{
-      g.position.set(horizontal*[-.61,.045,.62][i],0,vertical*[-.15,-.46,.065][i])
+      g.position.set(reach*[-.65,.015,.66][i],0,vertical*[-.40,-.56,.065][i])
       g.visible=!r||i===index
       school.rotation.y=t*(.6+i*.13)
       rings.forEach((ring,j)=>{
@@ -1300,12 +1356,10 @@ function makeGarden(s,nursery,narrow,stamp){
   const petals=group(world)
   for(let i=0;i<37;i++)oval(petals,i%2?'#ffc9a2':'#ff8294',0,0,0,.068,.025,.048)
   const residents=new Map(),point=new T.Vector3()
-  function draw(cats,pairs,s,t,w,h){
-    const aspect=w/h
-    const vertical=narrow?Math.max(6.6,Math.min(8.8,3.49/aspect)):Math.max(5.5,8.06/aspect)
-    const horizontal=vertical*aspect
+  function draw(cats,pairs,s,t,w,h,layout){
+    const {half:vertical,right:horizontal,cols,rows,scale,spacing,stride,origin,angle,center}=layout
     cam.left=-horizontal;cam.right=horizontal;cam.top=vertical;cam.bottom=-vertical
-    cam.position.set(0,narrow?19.9:16.3,21);cam.lookAt(0,1.3,0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+    cam.position.set(0,center/cos(angle)+30*sin(angle),30*cos(angle));cam.lookAt(0,center/cos(angle),0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
     wings.forEach((g,i)=>{
       const a=i*13.4+t*.61
       g.position.set((side-1)*sin(a),1.96+.48*sin(a*3.1),wall+2.6+1.7*cos(a*1.8))
@@ -1324,9 +1378,6 @@ function makeGarden(s,nursery,narrow,stamp){
       discard(m.root);discard(m.bed);residents.delete(id)
     }
     const ordered=nursery?cats:[...pairs.flatMap(p=>[p.a,p.b]),...cats.filter(c=>!pairs.some(p=>p.a===c||p.b===c))]
-    const cols=narrow?2:cats.length<=6?Math.min(3,Math.ceil(cats.length/2))*2:cats.length<=8?4:6
-    const rows=Math.ceil(cats.length/cols)
-    const scale=narrow?(rows>4?.67:.86):cols===6?.87:1.04
     ordered.forEach((c,i)=>{
       let m=residents.get(c.id)
       if(!m){
@@ -1342,12 +1393,13 @@ function makeGarden(s,nursery,narrow,stamp){
       const paired=!nursery&&i<pairs.length*2
       const phase=t*.85+Math.floor(i/2)*1.73
       const cuddle=paired&&!s.garden.paused?Math.max(0,Math.min(1,2.5*sin(phase))):0
-      const spacing=narrow?2.16:cols===6?2.34:3.26
-      const x=(col-(Math.min(cols,cats.length-row*cols)-1)*.5)*spacing+
+      const slotX=(col-(Math.min(cols,cats.length-row*cols)-1)*.5)*spacing
+      const x=slotX+
         (paired?(i%2?-1:1)*cuddle*(spacing*.5-.72*scale):nursery||s.reduced?0:.28*sin(phase))
-      const z=(narrow?-.16:1.07)+(row-(rows-1)*.5)*(narrow?2.16:3.68)
+      const z=origin+(row-(rows-1)*.5)*stride
       const dt=Math.max(0,Math.min(.1,t-(m.t??t)));m.t=t
-      const step=s.reduced||m.x==null?1:Math.min(1,dt*3/Math.max(.001,Math.hypot(m.x-x,m.z-z)))
+      const step=s.reduced||m.x==null||m.cols!==cols?1:Math.min(1,dt*3/Math.max(.001,Math.hypot(m.x-x,m.z-z)))
+      m.cols=cols
       const px=m.x==null?x:m.x+(x-m.x)*step,pz=m.z==null?z:m.z+(z-m.z)*step
       const size=nursery?scale*.67:scale,q=s.reduced?0:t+c.id*2.61
       advancePose(m,px,pz,t*1000,size,nursery,s.reduced)
@@ -1365,7 +1417,8 @@ function makeGarden(s,nursery,narrow,stamp){
       })
       const el=$('roseCat'+c.id)
       if(el){
-        point.set(px,.06,pz+.44*size).project(cam)
+        point.set(slotX*.75+px*.25,.06,pz+.44*size).project(cam)
+        el.style.maxWidth=Math.max(28,spacing*w/(2*horizontal)*.77)+'px'
         el.style.left=(point.x+1)*50+'%';el.style.top=(1-point.y)*50+'%'
       }
     })
@@ -1376,7 +1429,11 @@ function makeGarden(s,nursery,narrow,stamp){
 function drawGarden(view,cats,pairs,nursery,s,time){
   const width=view.clientWidth,height=view.clientHeight
   if(!width||!height)return
-  const narrow=width/height<1.02,stamp=[nursery,narrow,s.owned].join('/')
+  const header=document.querySelector('.gardenTop'),dock=document.querySelector('.gardenDock')
+  const top=header.offsetTop+header.offsetHeight+6
+  const bottom=height-dock.offsetTop+20
+  const layout=gardenFrame(width,height,cats.length,top,bottom)
+  const narrow=layout.compact,stamp=[nursery,narrow,s.owned].join('/')
   if(!glasshouse||stamp!==glasshouse.stamp){
     if(glasshouse)discard(glasshouse.world)
     glasshouse=makeGarden(s,nursery,narrow,stamp)
@@ -1387,7 +1444,7 @@ function drawGarden(view,cats,pairs,nursery,s,time){
     renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2350000/(w*h))))
     renderer.setSize(w,h,false)
   }
-  glasshouse.draw(cats,pairs,s,time,w,h)
+  glasshouse.draw(cats,pairs,s,time,w,h,layout)
 }
 function leaveGarden(){
   if(glasshouse)discard(glasshouse.world)

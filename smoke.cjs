@@ -91,6 +91,11 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
    await p.waitForFunction(()=>parseFloat(document.querySelector('#pet1').style.left)<0)
    await click('step -1')
    await p.waitForFunction(()=>parseFloat(document.querySelector('.hit.active').style.left)>0)
+   await p.click('#resetView')
+   await p.waitForFunction(()=>[...document.querySelectorAll('.hit')].every(el=>{
+     const r=el.getBoundingClientRect()
+     return r.left>=0&&r.right<=innerWidth
+   }))
    await click('shop')
    await p.waitForSelector('dialog[open]')
    await p.keyboard.press('Escape')

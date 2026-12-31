@@ -163,10 +163,19 @@
 }
 
 .engine.atSea #scene{width:100%}
-.engine .cast{translate:0 min(8vh,55px)}
+.engine .cast{translate:0 min(7vh,46px)}
 .engine .cast:before{content:"";position:absolute;inset:-8vh 0 0}
 @media(max-height:500px){
   .engine .cast{translate:0 6vh}
 }
 #scene :is(#setSail,#serveCoffee):hover{background:transparent;transform:translate(-50%,-50%)}
 #scene #setSail.letterReady:after{bottom:76%;pointer-events:none}
+@media(max-height:559px) and (min-width:560px){
+  .reelBox{left:auto;right:12px;translate:none;width:min(440px,54vw)}
+  .cast{padding:5px 13px;font-size:13px}
+}
+@media(max-width:390px){
+  .cast{min-width:0;padding:5px 7px;font-size:12px}
+  .seaTop{gap:5px}
+  .seaTop strong{font-size:14px}
+}

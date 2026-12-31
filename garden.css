@@ -58,3 +58,9 @@ body:not(.engine) #gardenTags .roseTag{display:block;min-width:0}
 .tourDock span{white-space:nowrap}
 #greenhouse .tourDock .price svg{height:18px}
 .roseGuest .genes{flex-wrap:wrap}
+@media(max-height:420px){
+  .gardenDock .tabs button{padding:4px 7px}
+  .gardenDock .tabs{flex-wrap:nowrap}
+  .gardenDock{max-width:99vw}
+  #greenhouse .roseTag{padding:2px 4px}
+}
