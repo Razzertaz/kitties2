@@ -129,7 +129,7 @@ window.GardenUI=(()=>{
   }
   function card(c){
     const g=s.garden,inGarden=g.members.includes(c.id),baby=g.nursery.includes(c.id);
-    const parents=c.parents.map(p=>byId(s,p.id)).map(c=>c?label(c):"Moved out").join(" × ");
+    const parents=c.parents.map(p=>byId(s,p.id)).map(c=>c?catLabel(c):"Moved out").join(" × ");
     let action="";
     if(baby)action=button("release "+c.id,"Take home","primary")+btn("adopt "+c.id,"Find a home","",!!c.locked);
     else if(inGarden){
@@ -137,7 +137,7 @@ window.GardenUI=(()=>{
       if(!c.love)action+=button("love "+c.id,"Pet");
       action+=button("leave "+c.id,"Remove");
     }else action=button("join "+c.id,"Invite","primary",g.members.length>=Garden.capacity(s));
-    return `<article class="roseGuest">${portrait(c,true)}<div><b>${label(c)}</b> · ${sex(c)}
+    return `<article class="roseGuest">${portrait(c,true)}<div><b>${catLabel(c)}</b> · ${sex(c)}
       <small>${description(field(c.g,c.sex))} · Room ${roomOf(c)}</small>
       ${geneRow(c,true)}${baby?"<small>"+parents+"</small>":status(c)}
       <small>${ageTag(c)}</small></div><div class="roseActions">${action}</div></article>`;
@@ -162,7 +162,7 @@ window.GardenUI=(()=>{
       header=`<p>Guests keep their café seats. Invite at least one adult of each sex. Both need food, affection and time to rest after a birth.</p>
         ${s.owned.includes("kit")?btn("kit","Care for all","",!activity.kitReady(s,Date.now())):""}
         ${members.length?'<div class="roseGrid">'+members.map(card).join("")+'</div>':""}
-        ${pairs.length?'<h3>Ready pairs</h3>'+pairs.map(({a,b})=>'<div>'+label(a)+' × '+label(b)+' · '+percent(Garden.missingOdds(s,a,b))+' chance of a new coat</div>').join(""):""}
+        ${pairs.length?'<h3>Ready pairs</h3>'+pairs.map(({a,b})=>'<div>'+catLabel(a)+' × '+catLabel(b)+' · '+percent(Garden.missingOdds(s,a,b))+' chance of a new coat</div>').join(""):""}
         <h3>Invite from the café</h3>${members.length===limit?"<p>Garden full. Remove a guest or expand the garden.</p>":""}
         <input id="roseQuery" placeholder="Search by name or coat" aria-label="Search by name or coat" value="${escapeText(query)}">`;
       choices=breedingCandidates(s,Date.now()).filter(c=>!g.members.includes(c.id)&&!g.nursery.includes(c.id)&&
@@ -217,7 +217,7 @@ window.GardenUI=(()=>{
     const text=nursery?"Nursery":"Rose Garden";
     overlay.innerHTML=`<div class="gardenTop">${button("home","‹ Café")}<strong>${text}</strong>
       ${button("toggle",nursery?"Garden":"Nursery · "+g.nursery.length)}</div>
-      <div id="gardenTags">${guests.map(c=>btn("rose inspect "+c.id,(window.harbor3D?"":portrait(c,true))+"<span>"+label(c)+"</span>","roseTag",false,'id="roseCat'+c.id+'"')).join("")}</div>
+      <div id="gardenTags">${guests.map(c=>btn("rose inspect "+c.id,(window.harbor3D?"":portrait(c,true))+"<span>"+catLabel(c)+"</span>","roseTag",false,'id="roseCat'+c.id+'"')).join("")}</div>
       ${guests.length?"":'<div class="roseEmpty">'+(nursery?"Your first garden kitten will rest here.":"Invite two adults to the garden.")+"</div>"}
       <div class="gardenDock"><div><div id="roseStatus"></div><progress id="roseMeter" max="30" aria-label="Garden round"></progress></div>
         <div class="tabs">${button("tab "+(nursery?"nursery":"members"),nursery?"Manage nursery":"Guests · "+g.members.length+"/"+Garden.capacity(s),"primary")}

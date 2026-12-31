@@ -1,5 +1,5 @@
 import {gardenBeat,gardenSeats,gardenPath} from './garden-pose.mjs'
-import {paintFur} from './coats.mjs'
+import {paintFur,specialFur} from './coats.mjs'
 import {cafeFrame,gardenFrame,floorDepth,floorRow} from './framing.mjs'
 import * as T from 'three'
 import {advancePose,headAngles,pawStep} from './pose.mjs'
@@ -498,6 +498,12 @@ function furMaterial(part,coat){
   const map=new T.CanvasTexture(card)
   map.colorSpace=T.SRGBColorSpace
   const mat=new T.MeshStandardMaterial({map})
+  if(coat.special){
+    mat.emissiveMap=map
+    mat.emissive.set(0xffffff)
+    mat.emissiveIntensity=.32
+    if(coat.special==='golden'){mat.metalness=.32;mat.roughness=.24}
+  }
   mat.userData.local=true
   return mat
 }
@@ -521,17 +527,19 @@ const pupilGeometry=(()=>{
   return g
 })()
 function kitten(c){
-  const id=field(c.g,c.sex),[col,,pattern,long,white,point]=parts(id)
-  const tip=fur[col%6],base=point?pointCoats[col%6]:tip,patch=col>=6?fur[col>=8?5:4]:null
-  const mark=stripes[col%6],eye=point?'#62cfff':col%2?'#8dddb1':'#ffce61'
+  const id=field(c.g,c.sex),[col,,inherited,long,marks,points]=parts(id)
+  const palette=specialFur[c.special]
+  const pattern=palette?-1:inherited,white=palette?0:marks,point=palette?0:points
+  const tip=palette?.[1]??fur[col%6],base=palette?.[0]??(point?pointCoats[col%6]:tip),patch=!palette&&col>=6?fur[col>=8?5:4]:null
+  const mark=stripes[col%6],eye=palette?palette[2]:point?'#62cfff':col%2?'#8dddb1':'#ffce61'
   const root=group(scene),body=group(root),head=group(body,0,1.42,.09)
   const trunk=group(body),collar=group(body),shade=group(body)
   shadow(shade,0,.03,.87,.61,.025)
   const tail=group(body,.36,.33,-.28),feet=[],eyes=[],ears=[],lids=[]
   const side=c.id%2?1:-1
   tail.position.x*=side
-  const coat={base,tip,patch,pattern,mark,white,ivory}
-  const tailFur=pattern>=0||patch?furMaterial('tail',coat):tip
+  const coat={special:c.special,base,tip,patch,pattern,mark,white,ivory}
+  const tailFur=palette||pattern>=0||patch?furMaterial('tail',coat):tip
   tube(tail,tailFur,long?.205:.136,[0,0,0],[side*.61,.02,-.1],[side*.87,.3,.04],[side*.8,.79,.07])
   oval(tail,patch||tip,side*.8,.79,.07,long?.207:.137)
   bake(tail)
@@ -539,7 +547,7 @@ function kitten(c){
   tube(curl,tailFur,long?.205:.145,[.24,.39,-.54],[.84,.32,-.37],[1,.21,.08],[.85,.17,.56],[.45,.17,.81],[.14,.18,.89])
   oval(curl,patch||tip,.14,.18,.89,long?.207:.148)
   bake(curl)
-  const patterned=!point&&(pattern>=0||patch)
+  const patterned=palette||!point&&(pattern>=0||patch)
   const hip=patterned?furMaterial('haunch',coat):base
   furBall(trunk,patterned||white===2?furMaterial('body',coat):base,'body',.61,.74,.57)
   if(white===2||long)oval(trunk,white===2?ivory:base,0,.09,.39,.43,.48,.23)
@@ -583,6 +591,33 @@ function kitten(c){
     }else box(collar,cloth,.22,.64,.572,.21,.56,.11,.053).rotation.z=.34
   }
   bake(head);bake(collar)
+  if(palette){
+    const light=palette[2]
+    halo(head,0,.1,-.28,3.2,light)
+    halo(trunk,0,0,-.32,2.7,palette[0])
+    // Anchor ornaments to articulated parts so they follow naps and head turns.
+    if(c.special==='cosmic'){
+      const orbit=group(head,0,.74,0)
+      orbit.rotation.set(.16,.05,-.21)
+      for(const r of [1.01,1.12]){
+        shape(orbit,new T.TorusGeometry(r,r>1.1?.014:.036,8,64),basic(r>1.1?light:'#ffcf76'),0,0,0).rotation.x=PI/2
+      }
+      oval(orbit,basic('#fff3bc'),.88,0,.5,.099)
+    }else if(c.special==='golden'){
+      for(let i=-1;i<=1;i++){
+        const h=i===0?.34:.24
+        drum(head,'#ffb62e',i*.195,.72,0,.012,h,.16)
+        oval(head,basic(light),i*.195,.72+h/2,0,.05)
+      }
+    }else if(c.special==='sakura'){
+      for(let i=0;i<5;i++)oval(head,'#fff3fa',.55+.125*sin(i*tau/5),.51+.125*cos(i*tau/5),.33,.092)
+      oval(head,basic('#ffbf43'),.55,.51,.4,.072)
+    }else if(c.special==='moonlight'){
+      shape(head,new T.TorusGeometry(.165,.042,8,36,PI*1.48),basic(light),.04,.45,.56).rotation.z=PI*.26
+    }else{
+      for(let i=-1;i<=1;i++)shape(head,new T.OctahedronGeometry(.076),basic(light),i*.16,.44-.06*Math.abs(i),.57,1,i?1:1.75,1)
+    }
+  }
   const meal=group(root,0,0,.89);dish(meal,0,0,0,rose);bake(meal)
   const hearts=group(root)
   const heartShape=new T.Shape()
@@ -593,7 +628,7 @@ function kitten(c){
   const ring=shape(root,new T.TorusGeometry(.98,.023,7,72),basic('#fff2ae'),0,.036,0)
   ring.rotation.x=PI/2
   lightModel(root)
-  return {root,body,trunk,shade,collar,curl,side,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,wear:c.wear}
+  return {root,body,trunk,shade,collar,curl,side,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,special:c.special,wear:c.wear}
 }
 
 // Two segments join a shoulder or hip to a planted paw. Knees and
@@ -770,7 +805,7 @@ function frame(s,cats,selected,activity,now){
   for(const [id,m] of models)if(!cats.some(c=>c.id===id)){discard(m.root);models.delete(id)}
   for(const c of cats){
     let m=models.get(c.id)
-    if(!m||m.wear!==c.wear||m.id!==field(c.g,c.sex)){
+    if(!m||m.special!==c.special||m.wear!==c.wear||m.id!==field(c.g,c.sex)){
       if(m)discard(m.root)
       models.set(c.id,m=kitten(c))
     }
@@ -804,7 +839,7 @@ function frame(s,cats,selected,activity,now){
     if(tag){
       tag.classList.add('hit')
       tag.classList.toggle('active',selected===c.id)
-      const msg=sleep?'z z z':eat?'Yum!':c.name
+      const msg=sleep?'z z z':eat?'Yum!':c.special?'★ '+c.name:c.name
       if(tag.dataset.name!==msg)tag.dataset.name=msg
       const size=(scale*100/camera.right)+'%'
       if(tag.style.getPropertyValue('--size')!==size)tag.style.setProperty('--size',size)

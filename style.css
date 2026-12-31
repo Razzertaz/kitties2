@@ -97,7 +97,7 @@ dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
 .tile .genes span {font-size:14px;background:var(--light)}
 .tile .genes {gap:2px}
 .tile button {margin-top:auto}
-.coatTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.coatTabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .coatTabs button {display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 4px}
 .coatTabs svg {width:clamp(34px,10vw,58px);height:auto;flex-shrink:0}
 .coatTabs small {display:block;font-weight:500;color:inherit}
@@ -565,4 +565,38 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
   .orangeFilters strong {grid-column:1/-1}
   .orangeForecast {grid-template-columns:1fr;gap:6px}
   .orangeForecast div {padding:8px 12px}
+}
+
+.secret-blank {display:grid;place-items:center;width:100%;aspect-ratio:1;border:2px dashed #d7bfa2;border-radius:14px;background:#f9eddb;color:#a98d79;font:700 48px Georgia,serif}
+.secret-slot {opacity:.82}
+
+
+/* Make special discoveries unmistakable in breeding and around the café cats. */
+.special-discovery {
+  display:grid;gap:3px;margin:0 auto 14px;padding:12px 18px;max-width:100%;
+  border:2px solid #d5a248;border-radius:16px;background:#fff0c8;color:#65421e;
+  box-shadow:0 3px 0 #d5a24840;text-align:center;
+}
+.special-discovery strong {font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.special-discovery span {font:700 25px/1.2 Georgia,serif}
+.special-name {display:block;color:#8a581e;font-weight:800;font-size:12px;line-height:1.2;text-shadow:0 1px #fff3d3}
+.parent .special-name {padding:4px 9px;border-radius:12px;background:#ffedc2;border:1px solid #dfb55f}
+.pet.special-cat .nameTag {text-align:center}
+.pet.special-cat .nameTag>span {display:block;overflow:hidden;text-overflow:ellipsis}
+.pet.special-cat .nameTag .special-name {margin:2px auto 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.pet.special-cat .special-name {padding:1px 6px;border-radius:10px;background:#fff0c8;border:1px solid #d5a248;color:#70451b;font-size:clamp(8px,1.15cqw,12px);white-space:nowrap}
+
+
+/* Special-cat identity is repeated anywhere a selected or listed cat appears. */
+.special-name {width:max-content;max-width:100%;padding:2px 8px;border:1px solid #b98be8;border-radius:12px;background:#f0e2ff;color:#63359a;font-weight:800;font-size:12px;line-height:1.35;text-shadow:none}
+.profileTop .special-name {margin-top:3px}
+.parent .special-name {padding:4px 9px;background:#f0e2ff;border-color:#b98be8}
+.pet.special-cat .special-name {background:#f0e2ff;border-color:#b98be8;color:#63359a}
+
+
+/* Keep the special-cat glow visible on every portrait in menus and the sidebar. */
+/* One restrained purple halo, applied to the cat artwork itself in every view. */
+.special-cat-art,.pet.special-cat.chosen .actor>.cat {filter:drop-shadow(0 0 5px rgba(150,91,197,.72)) drop-shadow(0 0 11px rgba(150,91,197,.32))}
+@media(max-width:550px){
+  .coatTabs button {flex-direction:column;min-width:0;font-size:12px}
 }

@@ -45,11 +45,11 @@ const Garden=(()=>{
       used.add(a.id);used.add(b.id);return true;
     });
   }
-  function attempt(s,now,busy,turn,random=Math.random,sexRandom=drawSex){
+  function attempt(s,now,busy,turn,random=Math.random,sexRandom=drawSex,specialRandom=Math.random){
     if(!s.garden||s.garden.paused)return null;
     for(const {a,b} of pairs(s,now,busy,turn)){
       if(random()>=chance(s))continue;
-      const result=breed(s,a,b,1,now,random,sexRandom);
+      const result=breed(s,a,b,1,now,random,sexRandom,specialRandom);
       if(!result)return null;
       s.garden.nursery.unshift(result.babies[0].cat.id);
       s.garden.born++;

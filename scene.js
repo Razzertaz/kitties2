@@ -483,7 +483,7 @@ function renderScene() {
       pet.style.setProperty("--delay",-(c.id%12)+"s");
       $("animals").append(pet);
     }
-    pet.setAttribute("aria-label",c.name+" · "+sex(c)+" · "+age(c));
+    pet.setAttribute("aria-label",c.name+" · "+sex(c)+" · "+age(c)+(c.special?" · "+specialName(c):""));
   }
   if(!window.harbor3D && change && cats.length && !activity.busy(cats[0].id,Date.now())) activity.sit(cats[0],s.currentRoom,0,false,true);
   const toy=$("ball");
@@ -539,11 +539,11 @@ function paintScene() {
       const [x,y]=a.phase.target;
       $("meals").insertAdjacentHTML("beforeend",`<div id="dish${c.id}" style="left:${x+4}%;top:${y+9}%">${svg("0 0 48 48",bowl(true))}</div>`);
     } else if(dish && !meal) dish.remove();
-    const art=[field(c.g),c.wear,c.name,sleep,type==="food",localMeal].join("/");
+    const art=[field(c.g),c.wear,c.name,c.special||"",sleep,type==="food",localMeal].join("/");
     if(pet.dataset.art!==art) {
       pet.dataset.art=art;
-      pet.innerHTML=`<span class="actor">${sleep?sleepingCat(field(c.g),c.wear):portrait(c,true)}<span class="prop">${localMeal?svg("0 0 48 48",bowl(true)):""}</span>
-        <span class="reaction">${icon(type==="food"?"mad":"love")}</span></span><span class="nameTag">${label(c)}</span>`;
+      pet.innerHTML=`<span class="actor">${sleep?sleepingCat(field(c.g),c.wear,c.special||""):portrait(c,true)}<span class="prop">${localMeal?svg("0 0 48 48",bowl(true)):""}</span>
+        <span class="reaction">${icon(type==="food"?"mad":"love")}</span></span><span class="nameTag"><span>${label(c)}</span>${c.special?`<strong class="special-name">★ ${escapeText(specialVariants.find(v=>v.id===c.special)?.name||"Special cat")}</strong>`:""}</span>`;
     }
     const watching=run?.spoon && run.id===c.id;
     const player=run?.spoon?.positions.find(p=>p.id===c.id);
@@ -559,7 +559,7 @@ function paintScene() {
       if(ms>=spoonTap && ms<run.duration-500) pose=ms<spoonTap+500?"running":"crouch";
       else if(ms>=run.duration-500) pose="running";
     }
-    const cls="pet habit"+c.id%3+" "+pose+(watching?" spoon-kitten":"")+(localMeal?" local-meal":"")+(walking?" walking":"")+(selected===c.id?" chosen":"");
+    const cls="pet habit"+c.id%3+" "+pose+(watching?" spoon-kitten":"")+(localMeal?" local-meal":"")+(walking?" walking":"")+(selected===c.id?" chosen":"")+(c.special?" special-cat":"");
     if(pet.className!==cls) pet.className=cls;
     if(pet.style.left!==x+"%") pet.style.left=x+"%";
     if(pet.style.top!==y+"%") pet.style.top=y+"%";
