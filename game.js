@@ -12,6 +12,11 @@ const roomSize=15, restMs=20000, growthMs=60000, feedBoostMs=30000;
 const standardPay=10;
 const cafeVisitMs=s=>s.owned.includes("coffee2")?10000:s.owned.includes("coffee1")?30000:60000;
 const items={
+  garden:["Rose Garden",5000,"Invite four adults to a glasshouse with a separate nursery.",120],
+  extension:["Garden Expansion",3000,"Room for eight garden guests.",120,"garden"],
+  fountain:["Fountain of Love",4500,"Raise each pair’s chance from 15% to 25% every 30 seconds.",120,"garden"],
+  pavilion:["Butterfly Pavilion",6000,"Room for twelve garden guests and a colony of butterflies.",120,"extension"],
+  matchmaker:["Matchmaker",10000,"Give first choice to pairs with the best odds of a missing coat.",120,"garden"],
   brush:["Grooming Brush",44,"Fill all of a cat's hearts with one tap."],
   ball:["Yarn Ball",48,"Tap to start a passing game. Kittens love to pounce!"],
   regulars:["Café Regulars",150,"Seat one guest. Every 60s or faster with coffee, they pet and feed one cat, starting in this room.",8],
@@ -498,6 +503,10 @@ function adopt(s,c,now,guest,step) {
     s.coins+=guestPay(c,step);
     if(step===2) s.guests[guest+3]=makeGuest(s,guest+3);
   }
+  if(s.garden){
+    Garden.change(s,"leave",c,now);
+    Garden.change(s,"release",c,now);
+  }
   s.cats=s.cats.filter(p=>p!==c);
   s.adopted++;
   return true;
@@ -534,6 +543,7 @@ function buy(s,key,now,sex,room) {
   else if(key==="room") s.roomCount++;
   else {
     s.owned.push(key);
+    if(key==="garden")s.garden={members:[],nursery:[],born:0,paused:false};
     if(key==="ball") s.ballOut=true;
     if(decorations.includes(key)) s.active.push(key);
     if(key==="golden" || key==="night"){s.sky=key;if(s.bay)s.bay.night=false;}
@@ -621,6 +631,9 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex) {
     case "kit":
       if(!s.owned.includes("kit") || !s.cats.some(missingCare)) return null;
       for(const cat of s.cats) for(const k of ["food","love"]) careFor(s,cat,k);
+      break;
+    case "garden":
+      if(!Garden.change(s,key,c,now))return null;
       break;
     case "breed": return breed(s,a,b,action.n,now,random,sexRandom);
     case "buyAlbum": {
@@ -768,6 +781,7 @@ function validGame(s,now=Date.now()) {
     !s.owned.every(k=>total(s)>=(items[k][3]||0) && (!items[k][4] || s.owned.includes(items[k][4]))) ||
     typeof s.ballOut!=="boolean" || (s.ballOut || s.ballColor) && !s.owned.includes("ball") || s.ballColor>=availableColors(s) ||
     !["day","golden","night"].includes(s.sky) || s.sky!=="day" && !s.owned.includes(s.sky)) return false;
+  if(!Garden.valid(s,now))return false;
   return validList(s.rail,s.cards.map(c=>c.id)) && s.rail.length<=3 && (!s.rail.length || s.owned.includes("rail")) &&
     Array.isArray(s.journal) && s.journal.length<=3 && (!s.journal.length || s.owned.includes("journal")) &&
     s.journal.every(pair=>Array.isArray(pair) && pair.length===2 && pair[0]!==pair[1] && pair.every(id=>natural(id) && id>0 && id<s.nextId) &&

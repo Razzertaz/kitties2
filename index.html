@@ -8,15 +8,18 @@
   <link rel="stylesheet" href="style.css?v=5-shop-rotation">
   <script defer src="genetics.js?v=5-shop-hair"></script>
   <script defer src="cats.js?v=5-orange"></script>
-  <script defer src="game.js?v=lantern"></script>
-  <script defer src="bay.js?v=lantern"></script>
-  <script defer src="scene.js?v=lantern"></script>
+  <script defer src="game.js?v=rose1"></script>
+  <script defer src="garden.js?v=rose1"></script>
+  <script defer src="bay.js?v=rose1"></script>
+  <script defer src="scene.js?v=rose1"></script>
   <link rel="stylesheet" href="studio.css?v=harbor2">
-  <link rel="stylesheet" href="bay.css?v=lantern">
-  <script defer src="assets/harbor.js?v=lantern"></script>
-  <script defer src="sound.js?v=lantern"></script>
-  <script defer src="ui.js?v=lantern"></script>
-  <script defer src="voyage.js?v=lantern"></script>
+  <link rel="stylesheet" href="bay.css?v=rose1">
+  <script defer src="assets/harbor.js?v=rose1"></script>
+  <script defer src="sound.js?v=rose1"></script>
+  <script defer src="ui.js?v=rose1"></script>
+  <script defer src="voyage.js?v=rose1"></script>
+  <link rel="stylesheet" href="garden.css?v=rose1">
+  <script defer src="greenhouse.js?v=rose1"></script>
 </head>
 <body>
   <main>
@@ -53,11 +56,16 @@
       <div class="drawerTitle"><h1>Kitties <b>2</b></h1><button popovertarget="drawer" popovertargetaction="hide" aria-label="Close menu">×</button></div>
       <nav id="roomNav" aria-label="Café controls"></nav>
       <button id="bayDoor" data-action="bay"></button>
+      <button id="gardenDoor" data-action="roses" hidden></button>
       <nav id="menu" aria-label="Café menu"></nav>
       <aside id="advice"></aside>
     </aside>
   </main>
   <section id="expedition" hidden aria-label="Fishing trip"></section>
+  <dialog id="greenhouse" aria-label="Rose Garden">
+    <div id="gardenView"></div>
+    <div id="gardenHUD"></div>
+  </dialog>
   <dialog id="panel" aria-labelledby="heading"></dialog>
   <dialog id="detail" aria-labelledby="detailTitle"></dialog>
   <dialog id="confirm" aria-labelledby="confirmTitle"></dialog>

@@ -1,0 +1,60 @@
+#gardenDoor:not([hidden]){display:block;width:100%;margin-bottom:10px;background:#753956;color:#fff4d7;border:0}
+.roseBanner{padding:21px 24px;margin:12px 0;border-radius:20px;background:radial-gradient(circle at 95% 0,#e68d79,transparent 30%),linear-gradient(115deg,#493044,#873754);color:#fff7e2}
+.roseBanner h3{margin:4px 0;color:#ffdea2;font:700 29px Fraunces,Georgia,serif}
+.roseBanner p{max-width:62ch;margin:9px 0}
+.roseBanner :is(.overline,small){color:#ffe0cc}
+#greenhouse{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;padding:0;border:0;border-radius:0;background:#f6cb95;color:#49293d}
+#greenhouse::backdrop{background:#173e35;backdrop-filter:none}
+#gardenView,#gardenHUD{position:absolute;inset:0}
+#gardenView canvas{width:100%;height:100%;display:block}
+.gardenTop,.gardenDock,.roseEmpty{position:absolute;left:50%;translate:-50%;width:max-content;max-width:97vw;border-radius:24px;padding:7px;box-shadow:0 6px 26px #391c3630;background:#fff7e8f5;display:flex;align-items:center;gap:12px;z-index:3}
+.gardenTop{top:max(12px,env(safe-area-inset-top));justify-content:space-between}
+.gardenTop strong{font:700 clamp(16px,3vw,25px) Fraunces,Georgia,serif;text-align:center}
+.gardenDock{bottom:max(14px,env(safe-area-inset-bottom));padding-left:19px}
+.gardenDock .tabs{margin:0;justify-content:center;gap:5px}
+#roseStatus{font-size:14px;font-weight:800;text-align:center}
+#roseMeter[hidden]{display:none}
+#roseMeter{height:6px;display:block;margin:4px 0;width:100%;accent-color:#b64365}
+#greenhouse :is(.gardenTop,.gardenDock) button{padding:8px 14px;min-height:39px;border-radius:18px}
+#greenhouse .primary,#panel[data-screen=roses] .primary{background:#853753;color:#fff8e4;border-color:#723047}
+.roseEmpty{top:56%;text-align:center;padding:11px 22px}
+.engine .roseTag{position:absolute;translate:-50% -23%;max-width:18vw}
+#greenhouse .roseTag{font-size:13px;min-height:28px;padding:4px 11px;background:#49263eda;color:#fff5da;border:0;border-radius:17px;box-shadow:none}
+.roseTag span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#greenhouse .roseTag:hover{background:#943954}
+#greenhouse #notice:not(:empty){bottom:115px}
+#panel[data-screen=roses]{width:min(980px,96vw)}
+#roseQuery{width:100%;max-width:440px;margin-bottom:12px}
+.roseGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:10px;margin:14px 0}
+.roseGuest{display:grid;grid-template-columns:75px 1fr;gap:9px;align-items:center;background:#fff6e3;border:1px solid #e8cda8;border-radius:19px;padding:13px}
+.roseGuest>svg{width:100%;max-height:92px}
+.roseGuest small{display:block;margin:3px 0}
+.roseGuest .status{font-size:13px;justify-content:start}
+.roseActions{display:flex;justify-content:center;gap:7px;grid-column:1/-1}
+.roseActions button{font-size:14px;padding:6px 14px}
+body:not(.engine) #gardenView{background:radial-gradient(ellipse at 50% 90%,#88b872 0 42%,transparent 42%),repeating-linear-gradient(90deg,transparent 0 14%,#4260505c 14% 14.5%),linear-gradient(#fda68b,#ffe4aa 50%,#65976e 51%)}
+body:not(.engine) #gardenTags{display:grid;position:absolute;inset:14% 6% 20%;grid-template-columns:repeat(4,1fr);align-content:center;gap:8px;overflow:auto}
+body:not(.engine) #gardenTags .roseTag{display:block;min-width:0}
+.roseTag svg{height:min(14dvh,100px);width:100%}
+@media(max-width:740px){
+  .gardenDock{flex-direction:column;gap:5px;padding:8px 10px}
+  .gardenTop{gap:6px}
+  #greenhouse :is(.gardenTop,.gardenDock) button{font-size:13px;padding:7px 10px}
+  #greenhouse .roseTag{font-size:11px;padding:4px 7px;max-width:24vw}
+  .roseGuest{grid-template-columns:54px minmax(0,1fr);padding:10px}
+  .roseGuest .status{flex-wrap:wrap}
+  .roseActions{flex-wrap:wrap}
+  body:not(.engine) #gardenTags{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-height:500px){
+  .gardenTop{top:4px;padding:3px 6px}
+  .gardenDock{bottom:4px;padding:4px 10px;flex-direction:row}
+  #greenhouse :is(.gardenTop,.gardenDock) button{font-size:12px;min-height:30px;padding:4px 10px}
+  #greenhouse .roseTag{font-size:11px;min-height:18px;padding:2px 6px}
+  #roseStatus{font-size:11px}
+}
+.roseBanner .tour{display:flex;margin-top:14px;background:#ffe4ad;color:#622241;border:0}
+.tourDock{padding:10px 18px;font-size:15px}
+.tourDock span{white-space:nowrap}
+#greenhouse .tourDock .price svg{height:18px}
+.roseGuest .genes{flex-wrap:wrap}

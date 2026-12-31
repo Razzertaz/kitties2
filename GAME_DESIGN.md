@@ -108,3 +108,11 @@ Each port has five species. The shallows and channel alternate between two speci
 The counter offers three tickets at a time, prioritizing the least served recipes. After two drinks the secret menu offers a four-layer logic puzzle. The café seed and number solved determine the next order. Clues eliminate permutations until one remains. Undo and retries are free. Specials reward coins separately from the nine recipes.
 
 Version 5 saves optionally contain a bay record. The original game's album, achievements and win conditions stay independent. A cast or half-filled glass is temporary. Completed catches, orders, special puzzles, settings and sealed letters save immediately.
+
+## Rose Garden
+
+The optional Rose Garden unlocks at 120 coat photos for 5,000 coins. Garden Expansion costs 3,000 and raises the limit from four to eight adults. The 6,000-coin Butterfly Pavilion requires the expansion and allows twelve. The Fountain of Love costs 4,500 and raises the per-pair probability from 15% to 25%. Matchmaker costs 10,000 and ranks eligible pairs by the summed probability of all uncollected coat outcomes.
+
+An active round lasts 30 seconds. Time advances in the visible café or garden, including the nursery, while the roster has at least two cats and the café has space. The timer stops during menus, fishing trips, petting gestures, manual pause and background time. Reloading starts a new round. Each ready adult can participate once per round. Eligible pairs rotate and roll in order until the first success. A success uses the same inheritance, care costs, rest, album and achievement rules as a single manual birth. A large basket cannot increase an automatic litter.
+
+Garden assignments and nursery entries refer to existing cat IDs and reserve their normal café seats. No extra capacity is created. Garden newborns never join the roster without explicit release and invitation as adults. Adoption removes references and preserves the total number born in the garden. Neither the nursery nor the garden adopts cats out automatically. The guest list, nursery, birth count and pause switch persist in an optional version 5 save extension. The free tour uses temporary display state.

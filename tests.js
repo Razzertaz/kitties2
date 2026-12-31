@@ -1839,6 +1839,123 @@ test("A fishing companion keeps their history after adoption",()=>{
 });
 
 
+function roseCafe(n=2){
+  const s=fresh();
+  s.coins=50000;
+  photos(s,120);
+  action(s,"buy",{key:"garden"});
+  for(let i=2;i<n;i++)purchaseCat(s,i%2?"Saffron":"Mist",i%2?"female":"male");
+  for(const c of s.cats)action(s,"garden",{key:"join",id:c.id});
+  return s;
+}
+test("The garden costs 5000 at 120 photos and upgrades require ownership",()=>{
+  const s=fresh();
+  s.coins=5000;
+  photos(s,119);
+  unchanged(s,()=>action(s,"buy",{key:"garden"}));
+  photos(s,120);
+  unchanged(s,()=>action(s,"buy",{key:"extension"}));
+  s.coins--;
+  unchanged(s,()=>action(s,"buy",{key:"garden"}));
+  s.coins++;
+  expect(action(s,"buy",{key:"garden"}));
+  equal(s.coins,0);
+  equal(Garden.capacity(s),4);
+  s.coins=23500;
+  unchanged(s,()=>action(s,"buy",{key:"pavilion"}));
+  for(const key of Garden.upgrades.slice(1)){
+    expect(action(s,"buy",{key}));
+    if(key==="extension")equal(Garden.capacity(s),8);
+    unchanged(s,()=>action(s,"buy",{key}));
+  }
+  equal([Garden.capacity(s),s.coins,Garden.chance(s)],[12,0,.25]);
+  equal(decode(JSON.stringify(s),clock),s);
+});
+test("Only invited, cared-for and available adults breed, with one baby per round",()=>{
+  const s=roseCafe(6);
+  equal(s.garden.members,[1,2,3,4]);
+  const attempt=(roll,busy)=>Garden.attempt(s,clock,busy,0,()=>roll,()=>.75);
+  unchanged(s,()=>attempt(0));
+  feedPair(s);
+  unchanged(s,()=>attempt(0,id=>id===2));
+  unchanged(s,()=>attempt(.15));
+  action(s,"garden",{key:"pause"});
+  unchanged(s,()=>attempt(0));
+  action(s,"garden",{key:"pause"});
+  feedPair(s,3,4);
+  const born=attempt(.149).babies;
+  equal(born.length,1);
+  equal(born[0].cat.parents.map(p=>p.id),[1,2]);
+  equal(s.garden.nursery,[7]);
+  expect(s.cats[0].food===false&&s.cats[1].love===false&&s.cats[1].restUntil===clock+restMs);
+  expect(s.cats[2].food&&s.cats[3].love);
+  equal(decode(JSON.stringify(s),clock),s);
+  action(s,"buy",{key:"fountain"});
+  unchanged(s,()=>attempt(.25));
+  expect(attempt(.249));equal(s.garden.born,2);
+  feedPair(s);
+  unchanged(s,()=>attempt(0,id=>id!==1&&id!==2));
+});
+test("Nursery residents stay out of automatic breeding until explicitly released and invited",()=>{
+  const s=roseCafe();
+  feedPair(s);Garden.attempt(s,clock,undefined,0,()=>0,()=>.75);
+  const now=clock+growthMs;
+  unchanged(s,()=>action(s,"garden",{key:"join",id:3},now));
+  expect(action(s,"garden",{key:"release",id:3},clock));
+  unchanged(s,()=>action(s,"garden",{key:"join",id:3},clock));
+  expect(action(s,"garden",{key:"join",id:3},now));
+  expect(moveHome(s,3,null,now));equal(s.garden.members,[1,2]);
+  feedPair(s,1,2,now);
+  Garden.attempt(s,now,undefined,0,()=>0,()=>.75);
+  expect(moveHome(s,4,null,now));equal(s.garden.nursery,[]);
+  equal(decode(JSON.stringify(s),now),s);
+});
+test("Garden never auto-adopts or overflows a full café",()=>{
+  const s=roseCafe(15);
+  feedPair(s);
+  unchanged(s,()=>Garden.attempt(s,clock,undefined,0,()=>0));
+  equal([free(s),s.adopted],[0,0]);
+});
+test("Matchmaker uses missing coat probabilities, rotates ties and never shares a parent",()=>{
+  const s=roseCafe(4);
+  feedPair(s);feedPair(s,3,4);
+  action(s,"buy",{key:"matchmaker"});
+  const scores=[];
+  for(const a of [1,3])for(const b of [2,4])scores.push(Garden.missingOdds(s,byId(s,a),byId(s,b)));
+  expect(new Set(scores).size>1);
+  const pairs=Garden.pairs(s,clock);
+  equal(pairs[0].score,Math.max(...scores));
+  equal(new Set(pairs.flatMap(p=>[p.a.id,p.b.id])).size,4);
+  photos(s,fields.length);
+  equal(Garden.pairs(s,clock,undefined,1)[0].a.id,3);
+});
+test("A single garden guest rotates between two equally eligible partners",()=>{
+  const s=roseCafe(4);
+  feedPair(s);feedPair(s,3,4);
+  action(s,"garden",{key:"leave",id:3});
+  equal([0,1,2].map(n=>Garden.pairs(s,clock,undefined,n)[0].b.id),[2,4,2]);
+});
+test("Garden clock ignores hidden time and never catches up after sleep",()=>{
+  const t=Garden.timer();
+  for(let i=0;i<30;i++)expect(!t.update(i*1000,true));
+  equal(t.seconds,1);
+  expect(!t.update(30000,false));
+  expect(!t.update(999000,true));
+  expect(!t.update(9990000,true));
+  expect(t.update(9991000,true));
+  equal([t.seconds,t.turn],[30,1]);
+});
+test("Invalid rosters, missing upgrades and forged nursery records fail import",()=>{
+  const s=roseCafe(5);
+  for(const mutate of [s=>delete s.garden,s=>s.garden.paused=1,s=>s.garden.members.push(5),
+    s=>s.garden.members=[1,1],s=>s.garden.members=[100],s=>s.garden.nursery=[1],
+    s=>s.owned=[],s=>s.garden.born=-1]){
+    const c=structuredClone(s);mutate(c);
+    equal(decode(JSON.stringify(c),clock),null);
+  }
+});
+
+
 function runTests() {
   return testCases.map(({name,run})=>{
     try { run(); return {name,ok:true}; }

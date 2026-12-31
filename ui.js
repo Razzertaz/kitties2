@@ -48,7 +48,7 @@ function ensurePair() {
 ensurePair();
 function placeNotice() {
   const box=$("notice");
-  const host=[confirmBox,detail,panel].find(d=>d.open)||document.body;
+  const host=[confirmBox,detail,panel,$("greenhouse")].find(d=>d.open)||document.body;
   if(box.parentElement!==host) host.append(box);
 }
 let achievementAudio;
@@ -105,6 +105,8 @@ function renderHeader() {
   $("bayDoor").innerHTML=`<span><b>Lantern Bay</b><small>${waiting?"Letter ready to seal":chapter===7?"Keeper of the bay":"Fishing · Coffee bar · Letter "+(chapter+1)+"/7"}</small></span><i>›</i>`;
   $("setSail").classList.toggle("letterReady",waiting||!s.bay);
   $("openMenu").classList.toggle("letterReady",waiting||!s.bay);
+  $("gardenDoor").hidden=!s.garden;
+  if(s.garden)$("gardenDoor").textContent="Rose Garden · "+s.garden.members.length+"/"+Garden.capacity(s)+(s.garden.nursery.length?" · Nursery "+s.garden.nursery.length:"");
   const menu=[["cats","My Cats","cats",s.cats.length+" / "+capacity(s)],["breed","Breeding","love"],
     ["album","Album","album",count+" / "+fields.length],["guests","Guests","guests"],
     ["shop","Shop","shop"],["cosmetics","Cosmetics","cosmetics"],
@@ -239,7 +241,7 @@ function syncCareControls(now) {
   const careKit=$("careKitButton"),ready=activity.kitReady(s,now);
   careKit.hidden=!s.owned.includes("kit");
   careKit.disabled=!ready;
-  if(panel.open && screen==="shop") {
+  if(panel.open && (screen==="shop"||screen==="roses")) {
     const kit=panel.querySelector('[data-action="kit"]');
     if(kit) kit.disabled=!ready;
   }
@@ -295,6 +297,7 @@ function render() {
   if(!holding) profile();
   advice();
   if(panel.open) renderPanel();
+  if($("greenhouse").open)GardenUI.hud();
   const now=Date.now();
   nextDeadline=Math.min(...s.cats.flatMap(c=>[c.adultAt,c.restUntil]).filter(t=>t>now));
 }
@@ -335,7 +338,7 @@ function openPanel(key) {
   panel.scrollTop=0;
 }
 function renderPanel() {
-  const pages={bay:()=>BayUI.page(),passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
+  const pages={roses:()=>GardenUI.page(),bay:()=>BayUI.page(),passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
   panel.dataset.screen=screen;
   showDialog(panel,pages[screen]());
   syncCareControls(Date.now());
@@ -574,6 +577,7 @@ function product(key) {
   if(owned) {
     action="<strong>Owned ✓</strong>";
     if(decorations.includes(key)) action=btn("decorate "+key,s.active.includes(key)?"Hide":"Show");
+    if(key==="garden") action=btn("roses","Visit garden","primary");
     if(key==="cozy") action+=btn("decorate blanket",s.active.includes("blanket")?"Remove Blanket":"Add Blanket");
     if(key==="ball") action=btn("ball",s.ballOut?"Put away":"Bring out");
     if(key==="kit") action=btn("kit","Care for All","primary",!activity.kitReady(s,Date.now()));
@@ -609,7 +613,9 @@ function cosmetics() {
 }
 function shop() {
   const tabs=`<div class="tabs">${btn("shopTab shop","Shop",shopTab==="shop"?"primary":"")}${btn("shopTab projects","Harbor Projects",shopTab==="projects"?"primary":"")}
+    ${btn("shopTab garden","Rose Garden",shopTab==="garden"?"primary":"")}
     ${price(s.coins)} coins · ${total(s)} photos</div>`;
+  if(shopTab==="garden")return heading("Rose Garden",tabs+GardenUI.shop());
   if(shopTab==="projects") {
     const next=projects.find(k=>!s.owned.includes(k));
     return heading("Harbor Projects",tabs+(next?"<p>Next project · "+items[next][0]+"</p>":"")+
@@ -817,6 +823,11 @@ function dispatch(action,petHold=false) {
   save();
   render();
   if(result.visits) showVisits(result.visits);
+  if(type==="gardenBirth"){
+    const {cat,fresh}=result.babies[0];
+    notify("Rose Garden · "+cat.name+" joined the nursery"+(fresh?" · New coat!":""));
+    jukebox.cue("breed");
+  }
   if(result.matched) notify(s.targetSticky?"A kitten matches your breeding goal!":"You reached your breeding goal!");
   if(result.awards.length) achievementChime();
   for(const i of result.awards) notify(achievements[i][0],true);
@@ -836,6 +847,7 @@ function replaceGame(data) {
   stopScene();
   activity.care.clear();
   s=data;
+  GardenUI.reset();
   backfillAchievements(s,Date.now());
   nextVisit=Date.now()+cafeVisitMs(data);
   $("visitor").replaceChildren();
@@ -988,7 +1000,7 @@ document.addEventListener("pointercancel",()=>{swipe=null;cancelPet()});
 document.addEventListener("focusout",e=>{if(e.target.id==="petButton") cancelPet()});
 window.addEventListener("blur",cancelPet);
 document.addEventListener("keydown",e=>{
-  if(window.BayUI?.active()||$("drawer").matches(":popover-open"))return;
+  if($("greenhouse").open||window.BayUI?.active()||$("drawer").matches(":popover-open"))return;
   if(document.body.classList.contains("quiet")){
     if(e.key==="Escape")$("hideUI").click();
     return;
@@ -1060,6 +1072,8 @@ document.addEventListener("click",event=>{
       $("hideUI").setAttribute("aria-label",$("hideUI").title);
       break;
     }
+    case "roses": GardenUI.open();break;
+    case "rose": GardenUI.handle(key,extra);break;
     case "bay": BayUI.open();break;
     case "bayCoffee": BayUI.open("coffee");break;
     case "bayAction": BayUI.handle(key,extra);break;
@@ -1206,7 +1220,8 @@ for(const dialog of [panel,detail,confirmBox]) {
   });
 }
 function tick() {
-  if(window.BayUI?.active())return;
+  window.GardenUI?.tick();
+  if(window.BayUI?.active()||window.GardenUI?.preview())return;
   const now=Date.now();
   if(!document.hidden && !detail.open && !confirmBox.open && (!panel.open || screen==="breed") &&
     s.owned.includes("regulars") && now>=nextVisit && s.cats.some(missingCare)) {
@@ -1227,6 +1242,7 @@ document.addEventListener("visibilitychange",()=>{
   cancelPet();
   stopScene();
   if(!document.hidden) tick();
+  else window.GardenUI?.tick();
 });
 render();
 startScene();

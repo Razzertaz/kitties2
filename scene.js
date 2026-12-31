@@ -122,7 +122,7 @@ class RoomActivity {
     if(["breed","pairCare"].includes(type) && [action.a,action.b].some(busy)) return null;
     if(type==="visit") action={...action,skip:state.cats.filter(c=>busy(c.id)).map(c=>c.id)};
     const plans=targets.map(c=>[c.id,["food","love"].filter(k=>!c[k])]);
-    const result=act(state,action,now);
+    const result=type==="gardenBirth"?Garden.attempt(state,now,busy,action.turn):act(state,action,now);
     if(!result) return null;
     if(type==="care" && !petHold) this.beginCare(id,[key],now,false,false,null,roomOf(byId(state,id)));
     if(result.visits) {
@@ -509,7 +509,7 @@ function renderScene() {
   paintScene();
 }
 function paintScene() {
-  if(window.BayUI?.active())return;
+  if(window.BayUI?.active()||$("greenhouse").open)return;
   const now=Date.now();
   activity.syncCare(s,now);
   syncCareControls(now);
@@ -600,7 +600,10 @@ function paintScene() {
 }
 function animateScene(time) {
   frameId=null;
-  if(window.BayUI?.active()){
+  if($("greenhouse").open){
+    if(!document.hidden&&!panel.open&&!confirmBox.open)GardenUI.frame(time);
+    lastFrame=null;
+  }else if(window.BayUI?.active()){
     if(!document.hidden)BayUI.frame(time);
     lastFrame=null;
   } else if(!document.hidden && !panel.open && !detail.open && !confirmBox.open) {

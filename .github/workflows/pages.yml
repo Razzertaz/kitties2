@@ -23,7 +23,7 @@ jobs:
       - name: Assemble offline runtime
         run: |
           mkdir public
-          cp index.html style.css studio.css bay.css bay.js voyage.js genetics.js game.js cats.js scene.js sound.js ui.js LICENSE public/
+          cp index.html style.css studio.css garden.css garden.js greenhouse.js bay.css bay.js voyage.js genetics.js game.js cats.js scene.js sound.js ui.js LICENSE public/
           cp -r assets public/
           test -s public/assets/harbor.js
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
