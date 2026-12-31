@@ -28,13 +28,18 @@ Tap the espresso machine or choose **Coffee bar** to fill a guest’s cup from t
 
 ## Rose Garden
 
-Open **Shop → Rose Garden** for a free tour with your own cats. The garden costs 5,000 coins and requires 120 coat photos. Once purchased it appears in the café menu. Choose **Guests**, invite at least one adult of each sex and fill their bowls and hearts. Close the guest list to start the clock.
+Open **Shop → Rose Garden** to visit the locked gate. The garden costs 5,000 coins and requires 120 coat photos. Once purchased it appears in the café menu. Choose **Guests**, invite at least one adult of each sex and fill their bowls and hearts. Close the guest list to start the clock.
 
 Every 30 seconds in the garden or café, each ready pair gets a 15% chance until one succeeds. The fountain boosts that chance to 25%. Upgrades expand the garden from four to eight to twelve adults. Matchmaker prioritises pairs with good odds of discovering a new coat.
 
 Tap a name in the garden to care for a guest. The nursery keeps garden kittens separate from the breeding roster, even after they grow up. Everyone keeps a café seat. **Take home** removes a nursery listing and **Find a home** starts the usual adoption confirmation. No one is adopted automatically.
 
+<details>
+<summary>Spoiler · See the fully upgraded garden</summary>
+
 ![Three pairs greeting each other at sunset](RoseGarden.png)
+
+</details>
 
 ## Development
 

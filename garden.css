@@ -54,13 +54,60 @@ body:not(.engine) #gardenTags .roseTag{display:block;min-width:0}
   #roseStatus{font-size:11px}
 }
 .roseBanner .tour{display:flex;margin-top:14px;background:#ffe4ad;color:#622241;border:0}
-.tourDock{padding:10px 18px;font-size:15px}
-.tourDock span{white-space:nowrap}
-#greenhouse .tourDock .price svg{height:18px}
 .roseGuest .genes{flex-wrap:wrap}
 @media(max-height:420px){
   .gardenDock .tabs button{padding:4px 7px}
   .gardenDock .tabs{flex-wrap:nowrap}
   .gardenDock{max-width:99vw}
   #greenhouse .roseTag{padding:2px 4px}
+}
+
+#roseGate,.gateSky{position:absolute;inset:0;overflow:hidden}
+#roseGate{z-index:5;isolation:isolate}
+.gateSky{
+  background:radial-gradient(circle at 54% 37%,#fff7bd 0 6%,transparent 14%),
+    radial-gradient(ellipse at 50% 103%,#f4b280 0 8%,transparent 23%),
+    radial-gradient(ellipse at 50% 95%,#899950 0 20%,transparent 38%),
+    radial-gradient(ellipse at 4% 85%,#122f38 0 23%,#29614c 36%,transparent 47%),
+    radial-gradient(ellipse at 98% 73%,#173a38 0 24%,#50784a 35%,transparent 46%),
+    linear-gradient(#90597c,#ffad85 28%,#ffe4a1 53%,#bc675f 59%,#384d45 70%);
+}
+.gateSky::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse,#fab85166,transparent 58%,#160f29aa)}
+#roseGate .gateArt{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(136vw,130dvh);height:auto;overflow:visible}
+#roseGate>button{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));background:#fff5da;color:#422237}
+.gateSign{
+  position:absolute;left:50%;top:55%;translate:-50% -50%;display:grid;justify-items:center;
+  border-radius:40% 40% 22px 22px/30% 30% 22px 22px;padding:20px clamp(14px,3vw,34px) 14px;
+  background:linear-gradient(140deg,#ce873b,#ffdf95 46%,#dda153);color:#472332;
+  border:3px solid #ffe6a2;outline:4px solid #6f432f;box-shadow:inset 0 0 0 2px #ad6437,0 12px 20px #211d28aa;
+  font-size:clamp(13px,2.4vmin,18px);font-weight:800;white-space:nowrap
+}
+.gateSign strong{font:700 clamp(26px,5vmin,45px) Fraunces,Georgia,serif}
+.gateSign>span:last-child{display:flex;align-items:center;gap:4px}
+.gateLock{position:absolute;top:-16px;width:32px;height:26px;border-radius:6px;background:#472332;box-shadow:0 2px #ffda84}
+.gateLock::before{content:"";position:absolute;left:5px;bottom:95%;width:14px;height:14px;border:4px solid #472332;border-bottom:0;border-radius:15px 15px 0 0}
+.gateLock::after{content:"";position:absolute;inset:6px 13px;background:#ffda84;border-radius:50%}
+#roseGate i{position:absolute;background:linear-gradient(45deg,#cf3257,#ffaea0);width:15px;height:10px;border-radius:80% 8%;animation:petalDrift 9s linear infinite;pointer-events:none}
+@keyframes petalDrift{from{transform:translate(0,-100vh) rotate(0)}50%{transform:translate(-9vw,0) rotate(350deg)}to{transform:translate(3vw,100vh) rotate(680deg)}}
+#roseGate.still i{animation:none}
+.opening .gateSign{animation:unlockSign 1s both}
+.opening .leftDoor,.opening .rightDoor{transform-origin:20% 50%;animation:swingGate 2s .55s both}
+.opening .rightDoor{transform-origin:80% 50%;--angle:94deg}
+.opening .gateArt{animation:passGate 2s .95s both}
+.opening .gateSky,.opening i{transition:none;animation:clearGate 1.4s 1.35s both}
+#gardenView.enterGarden{animation:enterGarden 3s both}
+@keyframes unlockSign{45%{filter:brightness(1.5);scale:1.04}100%{opacity:0;translate:-50% 10%}}
+@keyframes swingGate{to{transform:perspective(900px) rotateY(var(--angle,-94deg))}}
+@keyframes passGate{to{scale:2;opacity:0}}
+@keyframes clearGate{to{opacity:0}}
+@keyframes enterGarden{from{scale:1.24}to{scale:1}}
+@media(prefers-reduced-motion:reduce){#roseGate i{animation:none}}
+.gateWings{transform:translate(640px,95px) rotate(25deg) scale(.7)}
+@media(prefers-reduced-motion:no-preference){
+  #roseGate:not(.still) .gateWings{animation:gateFlutter 8s ease-in-out infinite alternate}
+}
+@keyframes gateFlutter{
+  25%{transform:translate(567px,75px) rotate(-17deg) scale(.4,.7)}
+  60%{transform:translate(428px,98px) rotate(12deg) scale(.75)}
+  100%{transform:translate(337px,50px) rotate(-20deg) scale(.32,.68)}
 }

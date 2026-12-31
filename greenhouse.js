@@ -2,7 +2,7 @@
 
 window.GardenUI=(()=>{
   const room=$("greenhouse"),view=$("gardenView"),overlay=$("gardenHUD");
-  let demo=null;
+  let preview=false,openTimer;
   let timer=Garden.timer(),nursery=false,section="members",pageIndex=0,query="",focus=0;
   let time=0,last=0,guests=[],partners=[],nurseryPage=0;
   const button=(key,title,style="",disabled=false)=>btn("rose "+key,title,style,disabled);
@@ -12,37 +12,115 @@ window.GardenUI=(()=>{
     return Garden.pairs(s,now,id=>activity.busy(id,now),timer.turn);
   }
   function shop(){
-    const preview=!s.garden?button("tour","Tour the finished garden","tour"):"";
+    const preview=!s.garden?button("tour","Visit the garden gate","tour"):"";
     return `<section class="roseBanner"><div class="overline">120 coat photos · Endgame</div>
       <h3>A glasshouse for two</h3><p>Invite adults, fill their bowls and hearts, then let them choose a partner.
       Each ready pair has a 15% chance every 30 seconds. At most one kitten arrives per round.</p>
       <small>Active while you play in the café or garden. No offline births or automatic adoptions.</small>${preview}</section>`+
       Garden.upgrades.filter(k=>k!=="garden"||!room.open).map(product).join("");
   }
+  // No garden models or guest data are needed on the locked side of the gate.
+  function gateArt(){
+    const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join("");
+    const bars=repeat(8,i=>{
+      const x=220+38*i,y=130+Math.round(115*((500-x)/280)**2);
+      return `<path d="M${x} 752V${y}" stroke="#263b40" stroke-width="9"/>
+        <path d="M${x} ${y-32}l-9 24 9 13 9-13Z" fill="url(#brass)"/>
+        <circle cx="${x}" cy="662" r="7" fill="#edb962"/>`;
+    });
+    const vine=repeat(26,i=>{
+      const y=748-i*23,x=150+48*Math.cos(i*.52);
+      return `<g transform="translate(${x} ${y}) rotate(${i%2?25:150})">
+        <path d="M0 0Q20-46 77 0Q32 37 0 0" fill="${['#2a594b','#487452','#25483f'][i%3]}"/>
+        <path d="M0 0L63 -2" stroke="#92ae67" stroke-width="2"/>
+        ${i%3===0?'<use href="#gateBloom"/>':''}</g>`;
+    });
+    return `<svg class="gateArt" aria-hidden="true" viewBox="0 0 1000 800">
+      <defs>
+        <linearGradient id="brass" x2="0" y2="1"><stop stop-color="#fff5a6"/><stop offset="1" stop-color="#b46532"/></linearGradient>
+        <radialGradient id="lampGlow"><stop stop-color="#fff7a4"/><stop offset="1" stop-color="#ffd689" stop-opacity="0"/></radialGradient>
+        <g id="gateBloom">
+          <circle r="30" fill="#a73154"/>
+          ${repeat(5,i=>`<ellipse cy="-15" rx="19" ry="15" transform="rotate(${i*72})" fill="#e9566a" stroke="#ff9a89" stroke-width="3"/>`)}
+          <path d="M-16-5Q3-29 17-5T-13 12Q-21-9 5-6L-2 3" fill="#b03050" stroke="#ffac94" stroke-width="5"/>
+        </g>
+        <g id="gateLeaf">
+          ${bars}
+          <path d="M200 741H492V129Q356 129 200 262ZM200 299Q354 168 492 168M200 662H492" fill="none" stroke="#20343b" stroke-width="14"/>
+          <path d="M200 255Q356 122 492 122M200 734H492" fill="none" stroke="url(#brass)" stroke-width="4"/>
+          <path d="M489 402C350 370 303 190 424 215C495 230 441 308 406 270C392 250 420 237 426 253M322 293Q365 387 482 414M220 650C255 490 440 547 370 621C321 674 274 590 328 591M490 648Q423 526 331 537" stroke="#254047" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <circle cx="418" cy="256" r="11" fill="url(#brass)"/>
+        </g>
+        <g id="gatePost">
+          <rect x="95" y="215" width="115" height="550" fill="#90585a"/>
+          <rect x="95" y="215" width="79" height="550" fill="#da8e70"/>
+          <path d="M72 235H230L206 202H96Z" fill="#ffca88"/>
+          <rect x="70" y="232" width="162" height="18" rx="7" fill="#81494d"/>
+          <circle cx="151" cy="150" r="107" fill="url(#lampGlow)"/>
+          <path d="M151 64L100 117H202ZM115 120H187L175 194H127Z" stroke="#354242" stroke-width="9" fill="#ffe999"/>
+          <path d="M151 121V195M111 197H191" stroke="#354242" stroke-width="9"/>
+          ${vine}
+        </g>
+      </defs>
+      <ellipse cx="500" cy="758" rx="475" ry="33" fill="#172333" opacity=".38"/>
+      <g class="gateWings" fill="#ffdd8a" stroke="#632d4d" stroke-width="3">
+        <path d="M0 0Q-39-55-29-12Q-28-4-17-2Q-22 22 0 0M0 0Q39-55 29-12Q28-4 17-2Q22 22 0 0"/>
+      </g>
+      <g class="leftDoor"><use href="#gateLeaf"/></g>
+      <g class="rightDoor"><use href="#gateLeaf" transform="translate(1000) scale(-1 1)"/></g>
+      <use href="#gatePost"/><use href="#gatePost" transform="translate(1000) scale(-1 1)"/>
+    </svg>`;
+  }
+  function showGate(opening){
+    const {photos,cost}=purchase(s,"garden");
+    const petals=Array.from({length:14},(_,i)=>`<i style="left:${(i*37)%99}%;top:${i*23%100}%;animation-delay:-${i*1.7}s"></i>`).join("");
+    room.insertAdjacentHTML("beforeend",`<div id="roseGate" class="${opening?"opening":s.reduced?"still":""}">
+      <div class="gateSky"></div>${gateArt()}${petals}
+      <div class="gateSign">
+        <span aria-hidden="true" class="gateLock"></span>
+        <strong>Rose Garden</strong>
+        ${opening?"Welcome in":`<span>${Math.min(photos,total(s))}/${photos} coat photos · ${price(cost)}</span>`}
+      </div>
+      ${opening?button("skip","Skip"):button("home","‹ Shop")}
+    </div>`);
+    $("roseGate").querySelector("button").focus();
+  }
   function tour(){
     if(s.garden||room.open)return;
-    const grown=adults(s,Date.now());
-    const a=grown.find(c=>c.sex==="male"),b=grown.find(c=>c.sex==="female");
-    guests=[a,b,...grown.filter(c=>c!==a&&c!==b).slice(0,2)];
-    partners=[{a,b}];
-    demo={owned:Garden.upgrades,reduced:s.reduced,garden:{paused:false}};
-    time=last=0;nursery=false;
-    panel.close();cancelPet();stopScene();room.showModal();hud();
+    preview=true;
+    panel.close();cancelPet();stopScene();room.showModal();showGate(false);
   }
-  function open(){
+  function finishOpening(){
+    clearTimeout(openTimer);
+    $("roseGate")?.remove();
+    overlay.inert=false;
+    view.classList.remove("enterGarden");
+    if(room.open)overlay.querySelector(".primary")?.focus();
+  }
+  function unlock(){
+    open(true);
+    jukebox.cue("garden");
+    if(s.reduced||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    overlay.inert=true;
+    showGate(true);
+    view.classList.add("enterGarden");
+    openTimer=setTimeout(finishOpening,3000);
+  }
+  function open(firstVisit=false){
     if(!s.garden)return;
     if(panel.open)panel.close();
     cancelPet();stopScene();
     nursery=false;nurseryPage=0;focus=0;last=0;time=0;
     room.showModal();placeNotice();hud();
-    if(!s.garden.members.length)manage("members");
+    if(!firstVisit&&!s.garden.members.length)manage("members");
   }
   room.addEventListener("close",()=>{
     if(room.open)return;
     window.harbor3D?.leaveGarden();
     view.replaceChildren();overlay.replaceChildren();
-    const touring=!!demo;
-    demo=null;placeNotice();render();
+    const touring=preview;
+    finishOpening();
+    preview=false;placeNotice();render();
     if(touring){openPanel("shop");shopTab="garden";renderPanel();}
   });
   function manage(tab,id=0){
@@ -105,6 +183,7 @@ window.GardenUI=(()=>{
   function handle(key,value){
     const id=Number(value);
     switch(key){
+      case "skip":finishOpening();return;
       case "tour":tour();return;
       case "home":room.close();return;
       case "toggle":nursery=!nursery;nurseryPage=0;hud();return;
@@ -130,12 +209,7 @@ window.GardenUI=(()=>{
     $("roseMeter").value=30-timer.seconds;
   }
   function hud(){
-    if(demo){
-      overlay.innerHTML=`<div class="gardenTop">${button("home","‹ Shop")}<strong>Rose Garden</strong></div>
-        <div id="gardenTags">${window.harbor3D?"":guests.map(c=>'<div class="roseTag">'+portrait(c,true)+'</div>').join("")}</div>
-        <div class="gardenDock tourDock"><b>Preview · All upgrades</b><span>${Math.min(120,total(s))}/120 photos · ${price(5000)}</span></div>`;
-      return;
-    }
+    if(preview)return;
     const g=s.garden;
     const pages=Math.max(1,Math.ceil(g.nursery.length/12));
     nurseryPage%=pages;
@@ -159,12 +233,13 @@ window.GardenUI=(()=>{
     if(timer.update(performance.now(),playing)){
       if(!dispatch({type:"gardenBirth",turn})&&room.open&&partners.length)notify("No kitten this round · another chance in 30s");
     }
-    if(room.open&&!demo&&!panel.open)refreshPairs();
+    if(room.open&&!preview&&!panel.open)refreshPairs();
   }
   function frame(now){
+    if(preview)return;
     if(last&&!s.reduced)time+=Math.min(.1,(now-last)/1000);
     last=now;
-    window.harbor3D?.drawGarden(view,guests,partners,nursery,demo||s,time);
+    window.harbor3D?.drawGarden(view,guests,partners,nursery,s,time);
   }
-  return {open,shop,hud,page,handle,tick,frame,preview:()=>!!demo,reset:()=>{timer=Garden.timer();}};
+  return {open,unlock,shop,hud,page,handle,tick,frame,preview:()=>!!preview,reset:()=>{timer=Garden.timer();}};
 })();

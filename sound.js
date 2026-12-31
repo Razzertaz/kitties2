@@ -3,6 +3,7 @@ const jukebox=(()=>{
   let ctx,bus,timer,next,beat=0,on=false;
   let waves=null;
   const seaChords=[[50,57,65,69,76],[46,53,62,69,72],[48,55,64,67,74],[45,52,60,67,71]];
+  const roseChords=[[53,60,64,69,72],[52,60,67,71,76],[50,57,65,69,74],[43,55,62,69,71]];
   const chords=[[48,55,64,71,74],[45,52,60,67,71],[41,48,57,64,67],[43,50,59,62,69]];
   const melody=[4,3,null,2,null,3,4,null,3,2,1,null,3,null,4,3,2,null,2,3,4,null,3,null];
   function pluck(note,t,level,length){
@@ -19,7 +20,7 @@ const jukebox=(()=>{
     if(!on||document.hidden)return;
     next=Math.max(next,ctx.currentTime+.02);
     while(next<ctx.currentTime+.6){
-      const chord=(waves?seaChords:chords)[Math.floor(beat/6)%4],i=beat%6;
+      const chord=(waves?seaChords:$("greenhouse").open&&s.garden?roseChords:chords)[Math.floor(beat/6)%4],i=beat%6;
       if(i===0)pluck(chord[0],next,.048,3.8);
       else if(i%2===0)for(const j of [1,2])pluck(chord[j],next+.04*j,.024,2.1);
       const n=melody[beat%24];
@@ -67,7 +68,7 @@ const jukebox=(()=>{
     },
     cue(type){
       if(!on)return;
-      const notes={pour:[62,69],serve:[64,69,76],cast:[76,69,62],bite:[81,81],catch:[69,73,76,81],miss:[55,50],reel:[72,76],food:[72,76],love:[67,71,74],breed:[60,64,67,72,76]}[type];
+      const notes={garden:[53,60,64,69,72,76,81],pour:[62,69],serve:[64,69,76],cast:[76,69,62],bite:[81,81],catch:[69,73,76,81],miss:[55,50],reel:[72,76],food:[72,76],love:[67,71,74],breed:[60,64,67,72,76]}[type];
       notes?.forEach((note,i)=>pluck(note,ctx.currentTime+i*.085,.054,1.35));
     }
   };
