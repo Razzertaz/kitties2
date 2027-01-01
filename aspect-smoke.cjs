@@ -32,7 +32,7 @@ const sizes=[[320,800],[390,844],[560,770],[780,780],[1050,760],[844,390],[640,3
         if(area==="café")paintScene()
         if(area==="garden")GardenUI.frame(performance.now())
         if(area==="pier")BayUI.frame(performance.now())
-        const selector={"café":".hit,#setSail,#serveCoffee,#roll3","garden":".roseTag","pier":".cast"}[area]
+        const selector={"café":".hit,#setSail,#serveCoffee,#trophies","garden":".roseTag","pier":".cast"}[area]
         const buttons=[...document.querySelectorAll(selector)]
         const bad=[]
         if(buttons.length!==({"café":18,"garden":12,"pier":3})[area])bad.push("count "+buttons.length)

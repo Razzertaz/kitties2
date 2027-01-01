@@ -43,7 +43,7 @@ Care flags are binary. Petting is a hold gesture until the brush upgrade allows 
 
 Café Regulars adds up to three seated guests. Every 60 seconds during café or Breeding view, while the tab is visible, each guest cares for a different eligible cat, prioritizing the current room and skipping busy cats. Coffee Upgrade I (150 coins) reduces the shared interval to 30 seconds; Coffee Upgrade II (300 coins, after the first upgrade) reduces it to 10 seconds. Automatic care does not consume the kitten feeding boost.
 
-Tapping either toy opens a play table for one awake cat. Yarn Rally has ten returns and Teaspoon Tunes has four sequences of two to five notes. Both allow three mistakes. Optional playBest records pay only improvements, capped at 20 coins per game. Ambient yarn rallies still involve up to five awake cats. A kitten can knock the teaspoon off the guests' table, prompting two other available awake cats to play; this can also occur spontaneously after a litter. Reduced motion is supported. Cats also rest and move around room furniture. Room changes shift the harbor view.
+Ambient yarn rallies still involve up to five awake cats. A kitten can knock the teaspoon off the guests' table, prompting two other available awake cats to play; this can also occur spontaneously after a litter. Reduced motion is supported. Cats also rest and move around room furniture. Room changes shift the harbor view.
 
 ## Collection, adoption and guests
 
@@ -59,7 +59,7 @@ One room holds 15 cats; ten rooms hold 150. Window Bench unlocks additional room
 | --- | ---: | ---: | --- |
 | Base cat | 12 | 0 | Free seat |
 | Grooming Brush | 44 | 0 | One-tap petting |
-| Yarn Ball | 48 | 0 | Play rallies |
+| Yarn Ball | 48 | 0 | Ambient cat play |
 | Café Regulars | 150 | 8 | One guest |
 | Second Guest | 250 | 8 | Café Regulars |
 | Third Guest | 400 | 8 | Second Guest |
@@ -124,6 +124,6 @@ Garden assignments and nursery entries refer to existing cat IDs and reserve the
 
 ## Living Cats
 
-A seeded draw from the café seed and cat ID selects a stable personality for every cat. It is independent of family, coat, name and breeding odds. Shiny cats also have a coat-specific gesture. Friendships are optional V6 records linking two living cat IDs with a level from one to three. A shared moment advances the relationship once, two thirds of the way through the encounter. Adoption removes only the departing cat’s links. Relationships never affect breeding eligibility or the wallet.
+A seeded draw from the café seed and cat ID selects a stable personality for every cat. It is independent of family, coat, name and breeding odds. Shiny cats also have a coat-specific gesture.
 
 The room animation clock drives greetings, grooming, napping, tag and solo gestures. Care and calls can interrupt the choreography. Reduced Motion supports stationary introductions. Cat voices and purring are synthesized locally and can be enabled separately from the music for the current session.

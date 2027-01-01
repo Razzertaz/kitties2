@@ -362,12 +362,8 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
   text-shadow:1px 2px 3px #442739,-1px -1px 2px #442739;pointer-events:none;animation:rally .74s both}
 @keyframes rally {0% {transform:scale(.4)} 30% {transform:translateY(-25%) scale(1.2)} 100% {transform:translateY(-65%);opacity:0}}
 .yarn::before {content:"";position:absolute;inset:79% 15% 6%;background:#36283a38;border-radius:50%}
-.yarn {width:6.5%;z-index:180}
+.yarn {pointer-events:none;width:6.5%;z-index:180}
 .yarn svg {width:6.5cqw;position:absolute;left:50%;top:50%;translate:-50% -50%}
-#spoonButton {
-  position:absolute;transform:translate(-50%,-50%);width:7%;height:5%;padding:0;
-  background:transparent;border:0;box-shadow:none;pointer-events:auto;touch-action:manipulation;
-}
 /* The shared tray spans x=-80..84, y=591..668 in the café SVG viewBox. */
 #careKitButton {
   position:absolute;left:10.17%;top:88.35%;width:13.67%;height:10.81%;
@@ -378,8 +374,6 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 #careKitButton:disabled {pointer-events:none}
 #scene:has(#careKitButton:not([hidden]):not(:disabled)) #careTray {filter:drop-shadow(0 0 3px #fff4bd)}
 #scene:has(#careKitButton:not(:disabled):is(:hover,:focus-visible)) #careTray {filter:drop-shadow(0 0 6px white) brightness(1.15)}
-#spoonButton:disabled {pointer-events:none}
-#scene:has(#spoonButton:is(:hover,:focus-visible)) #teaspoon {filter:drop-shadow(0 0 4px white) brightness(1.15)}
 .reduced * {transition:none!important;animation:none!important}
 .reduced .pet.love .tail {transform:none}
 #scene.arrive .pan {animation:panView .45s ease-out}

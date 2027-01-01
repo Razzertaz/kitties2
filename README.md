@@ -12,7 +12,7 @@ Select Pip, click **Feed**, then hold the pet button until all three hearts fill
 - Open the top-left menu for the album, shop, room controls, music and settings. Tap the coin balance to jump straight to the shop.
 - Use **My Cats** to sort by name, arrival, care needs or special coat. Open a cat’s profile to edit its name tag.
 - In **Breeding**, expand **Compare parent genes** to see how each trait passes to a kitten. Enable hints to see the odds.
-- Tap a 3D preview in **Breeding** or the **Shop** to turn it around. Browse the **Album** by color and tap a missing photo to set a breeding goal.
+- Browse the **Album** by color and tap a missing photo to set a breeding goal.
 - In the 3D room, tap the floor to call a cat, hold any cat to select and pet it, or drag to look closer on a narrow screen. Tap **Fit** to see the whole room again.
 - Open **Portrait** to rotate the camera and save a 1920 × 1140 PNG. The corner button hides the controls. Tap it again or press Escape to bring them back.
 
@@ -20,20 +20,15 @@ Progress belongs to this browser and location. Use **Settings → Export Save** 
 
 ## Living Cats
 
-Tap a cat’s name to see its personality, friendships and special tricks. Each cat gets one of seven random personalities. This works for existing saves too. Personalities stay the same after renaming, moving and reloading. Kittens never inherit them. Each special coat adds its own signature gesture.
+Tap a cat’s name to see its personality and special tricks. Each cat gets one of seven random personalities. This works for existing saves too. Personalities stay the same after renaming, moving and reloading. Kittens never inherit them. Each special coat adds its own signature gesture.
 
-Choose **Say hello** on a profile to introduce two nearby cats, or let them meet by themselves. After three successful meetings they become best friends. You can still pet or call a cat during a greeting. Reduced Motion keeps manual greetings in place.
+Choose **Say hello** on a profile to introduce two nearby cats, or let them meet by themselves. You can still pet or call a cat during a greeting. Reduced Motion keeps manual greetings in place.
 
 Turn on **Settings → Cat sounds** to hear meows and purrs without music. The music button also enables cat sounds unless you have set them separately for this session.
 
-## Café games
+## Trophy cabinet
 
-Choose an awake cat. Tap the toy in the café or open its game in the top-left menu.
-
-- **Yarn Rally** unlocks when you bring out the Yarn Ball. Slide the paw with a finger, mouse or arrow keys. Catch ten returns before you miss three. Hitting the yarn off-centre changes the return angle.
-- **Teaspoon Tunes** unlocks with Café Regulars. Repeat the cat’s growing pattern by tapping the cups or pressing 1, 2 and 3. Turn on ♫ to hear the notes. The cups also light up for silent play.
-
-New personal bests pay two coins per return or five per tune, up to 20 coins per game in total. Records travel with your save. Reduced Motion slows the games.
+Tap the wooden cabinet on the right wall to open **Awards**. Each achievement adds a trophy, including those earned in previous saves. The cats still play with yarn and the teaspoon on their own.
 
 ## Lantern Bay
 
