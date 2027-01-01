@@ -1,7 +1,13 @@
 "use strict";
 
-const previewPath=typeof location!=="undefined" && location.pathname.match(/\/previews\/(pr-\d+)(?:\/|$)/);
-const saveSuffix=".harbor3d"+(previewPath?":"+previewPath[1]:"");
+function previewIdFor(url) {
+  const pr=url.pathname.match(/\/previews\/(pr-\d+)(?:\/|$)/);
+  if(pr)return pr[1];
+  const local=url.protocol==="file:" || ["localhost","127.0.0.1","[::1]"].includes(url.hostname);
+  return local && new URLSearchParams(url.search).get("dev")==="1" ? "local" : null;
+}
+const previewId=typeof location!=="undefined" && previewIdFor(location);
+const saveSuffix=".harbor3d"+(previewId?":"+previewId:"");
 // Keep the schema version isolated in previews; V3–V5 saves migrate to V6.
 const cafeSaveKey="kitties.v6"+saveSuffix;
 const legacyKey="kitties.v3"+saveSuffix;
@@ -998,6 +1004,7 @@ function validStories(s) {
     });
 }
 function validGame(s,now=Date.now()) {
+  if(s?.previewOnly && !previewId) return false;
   if(!s || s.version!==6 || s.roomSize!==roomSize || !time(s.start) || typeof s.reduced!=="boolean" || typeof s.hints!=="boolean" ||
     ![s.nextId,s.seed,s.coins,s.food,s.love,s.born,s.adopted,s.nameIndex,s.roomCount,s.currentRoom,s.ballColor].every(natural) ||
     s.seed>4294967295 || s.coins>Number.MAX_SAFE_INTEGER-(Math.max(...rewards)+4*loci.length*2) || s.roomCount<1 || s.roomCount>10 ||

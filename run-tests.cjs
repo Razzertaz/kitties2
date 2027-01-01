@@ -18,6 +18,78 @@ function poseTest(name,check) {
   try { check(); results.push({name,ok:true}); }
   catch(error) { results.push({name,ok:false,error:error.message}); }
 }
+function previewRuntime(url) {
+  const location=new URL(url,"https://razzertaz.github.io");
+  const runtime=vm.createContext({structuredClone,location,URLSearchParams});
+  for(const file of ["genetics.js","game.js","garden.js","bay.js","preview-tools.js"])
+    vm.runInContext(fs.readFileSync(path.join(__dirname,file),"utf8"),runtime,{filename:file});
+  return vm.runInContext("({previewTools,cafeSaveKey,newGame,decode,items,fields,total,roomOffer,Bay})",runtime);
+}
+poseTest("Local tools require an explicit file or loopback preview and keep a separate save",()=>{
+  const normal=previewRuntime("file:///game/index.html");
+  const local=previewRuntime("file:///game/index.html?dev=1");
+  const boosted=local.previewTools.apply(local.newGame(),"garden");
+  assert.ok(!normal.previewTools);
+  assert.notEqual(normal.cafeSaveKey,local.cafeSaveKey);
+  assert.equal(normal.decode(JSON.stringify(boosted)),null);
+  assert.ok(local.decode(JSON.stringify(boosted)).garden);
+  for(const host of ["localhost","127.0.0.1","[::1]"]){
+    assert.ok(!previewRuntime("http://"+host+":8080/").previewTools);
+    assert.ok(previewRuntime("http://"+host+":8080/?dev=1").previewTools);
+  }
+  assert.ok(!previewRuntime("/kitties2/?dev=1").previewTools);
+  assert.ok(!previewRuntime("https://localhost.example.org/?dev=1").previewTools);
+  assert.notEqual(previewRuntime("/previews/pr-42/?dev=1").cafeSaveKey,local.cafeSaveKey);
+});
+poseTest("Preview shortcuts and test saves are isolated from the regular café",()=>{
+  const live=previewRuntime("/kitties2/");
+  const pr=previewRuntime("/kitties2/previews/pr-42/");
+  const other=previewRuntime("/kitties2/previews/pr-43/index.html");
+  assert.ok(!live.previewTools);
+  assert.notEqual(pr.cafeSaveKey,live.cafeSaveKey);
+  assert.notEqual(pr.cafeSaveKey,other.cafeSaveKey);
+  const clean=pr.newGame();
+  const boosted=pr.previewTools.apply(clean,"coins");
+  assert.equal(boosted.coins,clean.coins+50000);
+  assert.ok(live.decode(JSON.stringify(clean)));
+  assert.equal(live.decode(JSON.stringify(boosted)),null);
+  assert.equal(pr.decode(JSON.stringify(boosted)).previewOnly,true);
+});
+poseTest("Each preview upgrade buys its prerequisites and preserves existing progress",()=>{
+  const {previewTools,items,newGame,decode,total,roomOffer,Bay}=previewRuntime("/previews/pr-1/");
+  const s=newGame();
+  for(const key of Object.keys(items)){
+    const saved=decode(JSON.stringify(previewTools.apply(s,key)));
+    assert.ok(saved?.owned.includes(key),key);
+    assert.equal(saved.coins,s.coins);
+  }
+  const kit=previewTools.apply(s,"kit");
+  assert.deepEqual([...kit.owned],["brush","tray","kit"]);
+  assert.equal(total(kit),40);
+  const secret=previewTools.apply(s,"secret");
+  assert.ok(secret.owned.includes("coffee1"));
+  assert.equal(Bay.served(secret.bay),2);
+  const garden=previewTools.apply(s,"pavilion");
+  garden.garden.members.push(s.cats[0].id);
+  const all=decode(JSON.stringify(previewTools.apply(garden,"all")));
+  assert.equal(all.owned.length,Object.keys(items).length);
+  assert.equal(roomOffer(all),null);
+  assert.equal(all.garden.members[0],s.cats[0].id);
+  assert.equal(total(all),120);
+});
+poseTest("Preview photos preserve breeding goals until the full album wins",()=>{
+  const {previewTools,newGame,decode,fields,total}=previewRuntime("/previews/pr-1/");
+  const s=newGame();
+  s.target=fields.find(id=>!s.album[id]);
+  const partial=previewTools.apply(s,"photos");
+  assert.equal(total(partial),120);
+  assert.equal(partial.target,s.target);
+  const full=decode(JSON.stringify(previewTools.apply(partial,"album")));
+  assert.equal(total(full),fields.length);
+  assert.ok(full.wonAt);
+  assert.equal(full.target,null);
+  for(const id of s.starterFields)assert.deepEqual(full.album[id],s.album[id]);
+});
 poseTest("Scene pacing follows graphics and idle settings without drift",()=>{
   const rate=vm.runInContext("sceneRate",context);
   const next=vm.runInContext("nextSceneDeadline",context);

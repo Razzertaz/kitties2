@@ -42,17 +42,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Never execute branch code in the Pages job. Read only runtime blobs.
-          files=(index.html style.css studio.css garden.css garden.js greenhouse.js bay.css bay.js voyage.js genetics.js game.js cats.js scene.js sound.js ui.js LICENSE assets/harbor.js assets/{fraunces,nunito,three}-LICENSE.txt assets/{fraunces,nunito}-latin-700-normal.woff2)
-          assemble() {
-            local sha=$1 dest=$2 file
-            mkdir -p "$dest/assets" || return 1
-            for file in "${files[@]}"; do
-              [[ $(git ls-tree "$sha" -- "$file") == "100644 blob "* ]] || return 1
-              git cat-file blob "$sha:$file" > "$dest/$file" || return 1
-              test -s "$dest/$file" || return 1
-            done
-          }
           api="repos/$GITHUB_REPOSITORY"
           passed() {
             local status
@@ -65,7 +54,7 @@ jobs:
             echo "Waiting for a passing main build. Its completion will trigger publication."
             exit 0
           fi
-          assemble HEAD public
+          bash .github/assemble.sh HEAD public
           gh api --paginate "$api/pulls?state=open&base=main&per_page=100" --jq '
             .[] | select(.head.repo.full_name == .base.repo.full_name and .base.ref == "main")
             | [.number,.head.sha] | @tsv' > "$RUNNER_TEMP/previews.tsv"
@@ -73,7 +62,7 @@ jobs:
             [[ "$pr" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
             passed "$sha" || continue
             path="previews/pr-$pr/"
-            if git fetch --no-tags --depth=1 origin "$sha" && assemble "$sha" "$RUNNER_TEMP/pr-$pr"; then
+            if git fetch --no-tags --depth=1 origin "$sha" && bash .github/assemble.sh "$sha" "$RUNNER_TEMP/pr-$pr" preview; then
               mkdir -p public/previews
               mv "$RUNNER_TEMP/pr-$pr" "public/previews/pr-$pr"
               echo "$pr $sha $path" >> "$RUNNER_TEMP/published.txt"

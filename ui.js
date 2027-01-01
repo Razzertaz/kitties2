@@ -1323,7 +1323,8 @@ $("importFile").addEventListener("change",async event=>{
   if(!file) return;
   try {
     const raw=await file.text();
-    const version=JSON.parse(raw)?.version;
+    const {version,previewOnly}=JSON.parse(raw)??{};
+    if(previewOnly && !previewId) return notify("This test save requires a local or PR preview.");
     if(version!==undefined && ![3,4,5,6].includes(version)) return notify(versionMessage);
     const data=decode(raw);
     if(data) return confirmReplace(data);
@@ -1704,7 +1705,7 @@ document.addEventListener("click",event=>{
     case "adopt": confirmMove(byId(s,id),extra===undefined?null:Number(extra));break;
     case "keep": nextBirth();break;
     case "confirm": confirmBox.close();confirmAction();break;
-    case "export": download(JSON.stringify(s,null,2),"kitties-v6.json");break;
+    case "export": download(JSON.stringify(s,null,2),s.previewOnly?"kitties-preview.json":"kitties-v6.json");break;
     case "backup": download(damaged,"kitties-original.json");break;
     case "reset": confirmReplace(null);break;
     case "import": $("importFile").click();break;
@@ -1807,3 +1808,10 @@ for(const dialog of [panel,detail]){
 
 render();
 startScene();
+if(previewId==="local"){
+  document.title+=" · Local preview";
+  const tools=document.createElement("script");
+  tools.src="preview-tools.js";
+  tools.onerror=()=>notify("Developer tools unavailable. Open dev.html in the project folder.");
+  document.head.append(tools);
+}
