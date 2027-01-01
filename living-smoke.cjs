@@ -11,7 +11,8 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
   await p.waitForSelector("#view canvas")
   await p.evaluate(()=>{stopScene();openPanel("passport")})
   const nature=await p.locator(".character strong").innerText()
-  await p.click('[data-action="hello"]')
+  assert.equal(await p.locator('[data-action="hello"]').count(),0)
+  await p.evaluate(()=>{panel.close();activity.nextSocial=activity.time})
   await p.waitForFunction(()=>activity.actions.get(1)?.type==="together")
   for(const kind of ["rub","nap","tag","groom","wash","stretch","yawn"]){
    await p.evaluate(kind=>{

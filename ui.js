@@ -193,7 +193,6 @@ function characterCard(c){
   return `<section class="character"><strong>${name}</strong>
     ${c.special?`<span>✦ ${signatures[c.special][0]}</span>`:""}
     <p>${about}</p>
-    ${roomOf(c)===s.currentRoom&&roomCats(s).length>1?btn("hello","Say hello"):""}
     ${!s.reduced&&c.special?btn("signature","Show "+signatures[c.special][0]):""}
   </section>`;
 }
@@ -1206,20 +1205,14 @@ document.addEventListener("click",event=>{
     case "cast":case "pull":case "again":case "ashore":BayUI.seaAction(type,id);break;
     case "voices":
       jukebox.toggleCats();jukebox.voice(byId(s,selected));renderPanel();break;
-    case "hello":case "signature":{
+    case "signature":{
       const c=byId(s,selected),now=Date.now();
-      if(!c||s.reduced&&type==="signature")break;
-      if(type==="hello"){
-        if(!activity.meet(s,now,c)){
-          notify("Two nearby cats need to be awake, free and on the floor.");break;
-        }
-      }else{
-        if(!c.special||activity.busy(c.id,now)||activity.actions.has(c.id)&&activity.actions.get(c.id).type!=="moment"){
-          notify("Try again when your cat is free.");break;
-        }
-        activity.actions.set(c.id,{type:"moment",kind:signatures[c.special][1],start:activity.time,until:activity.time+4400});
+      if(!c||s.reduced)break;
+      if(!c.special||activity.busy(c.id,now)||activity.actions.has(c.id)&&activity.actions.get(c.id).type!=="moment"){
+        notify("Try again when your cat is free.");break;
       }
-      panel.close();window.harbor3D?.closeup(false);if(type==="hello")jukebox.voice(c);break;
+      activity.actions.set(c.id,{type:"moment",kind:signatures[c.special][1],start:activity.time,until:activity.time+4400});
+      panel.close();window.harbor3D?.closeup(false);break;
     }
     case "passport": openPanel("passport");break;
     case "music": jukebox.toggle();renderRoomNav();break;

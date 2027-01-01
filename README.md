@@ -22,7 +22,7 @@ Progress belongs to this browser and location. Use **Settings → Export Save** 
 
 Tap a cat’s name to see its personality and special tricks. Each cat gets one of seven random personalities. This works for existing saves too. Personalities stay the same after renaming, moving and reloading. Kittens never inherit them. Each special coat adds its own signature gesture.
 
-Choose **Say hello** on a profile to introduce two nearby cats, or let them meet by themselves. You can still pet or call a cat during a greeting. Reduced Motion keeps manual greetings in place.
+Nearby cats greet each other on their own. You can still pet or call a cat during a greeting.
 
 Turn on **Settings → Cat sounds** to hear meows and purrs without music. The music button also enables cat sounds unless you have set them separately for this session.
 
