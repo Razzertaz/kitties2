@@ -590,8 +590,7 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 
 
 /* Keep the special-cat glow visible on every portrait in menus and the sidebar. */
-/* One restrained purple halo, applied to the cat artwork itself in every view. */
-.special-cat-art,.pet.special-cat.chosen .actor>.cat {filter:drop-shadow(0 0 5px rgba(150,91,197,.72)) drop-shadow(0 0 11px rgba(150,91,197,.32))}
+.special-cat-art:not(.pet *) {filter:drop-shadow(0 0 5px rgba(150,91,197,.72)) drop-shadow(0 0 11px rgba(150,91,197,.32))}
 @media(max-width:550px){
   .coatTabs button {flex-direction:column;min-width:0;font-size:12px}
 }

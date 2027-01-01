@@ -942,6 +942,45 @@ test("Cosmetics shortcut exposes only owned controls and preserves saved choices
   equal([reloaded.active.includes("rug"),reloaded.active.includes("blanket"),reloaded.sky,reloaded.ballOut],[false,true,"golden",false]);
   equal(cosmeticOptions(reloaded),cosmeticOptions(s));
 });
+test("Tapping a café toy starts local play, ignores double taps and leaves the save alone",()=>{
+  const s=fresh(),room=new RoomActivity(()=>.33);
+  for(const toy of ["yarn","spoon"])room.tapToy(s,clock,toy);
+  expect(!room.run);
+  s.owned.push("ball","regulars");s.ballOut=true;
+  const before=JSON.stringify(s);
+  for(const toy of ["yarn","spoon","yarn"]){
+    room.tapToy(s,clock,toy);
+    const run=room.run;
+    expect(run&&run.passes.length);
+    equal(!!run.spoon,toy==="spoon");
+    room.tapToy(s,clock,"spoon");expect(room.run===run);
+    room.frame(s,clock,run.duration);
+    expect(!room.run);
+  }
+  equal(JSON.stringify(s),before);
+});
+test("A lone awake adult can knock down a spoon without waking another cat",()=>{
+  const s=fresh(),room=new RoomActivity(()=>.33);
+  s.owned.push("regulars");
+  room.actions.set(1,{type:"sleep",until:30000});
+  room.tapToy(s,clock,"spoon");
+  equal(room.run.id,2);equal(room.run.passes,[]);
+  room.frame(s,clock,spoonLand);
+  expect(room.run.spoon.y>300);
+  room.frame(s,clock,2000);
+  expect(!room.run);equal(room.actions.get(1).type,"sleep");
+  room.beginCare(2,["food"],clock);
+  expect(room.tapToy(s,clock,"spoon"));expect(!room.run);
+});
+test("Reduced motion uses a stationary paw gesture for both café toys",()=>{
+  const s=fresh(),room=new RoomActivity(()=>.33);
+  s.owned.push("regulars","ball");s.ballOut=s.reduced=true;
+  for(const toy of ["spoon","yarn"]){
+    room.tapToy(s,clock,toy);expect(room.run.reduced);
+    room.frame(s,clock,700);expect(!room.run);
+    equal(room.ball,ballHome);
+  }
+});
 test("Yarn ball, braking, repeat taps and color rewards",()=>{
   const s=fresh(),room=new RoomActivity(()=>.5);
   expect(!s.ballOut);
