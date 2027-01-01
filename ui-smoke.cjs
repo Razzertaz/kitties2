@@ -8,7 +8,7 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
   p.setDefaultTimeout(18000)
   const errors=[]
   p.on("pageerror",e=>{errors.push(e);console.log(e.stack)})
-  p.on("console",m=>{if(m.text().includes("illustrated preview")){errors.push(m.text());console.log(m.text())}})
+  p.on("console",m=>{if(m.text().includes("illustrated preview")||m.text().includes("Trophy animation unavailable")){errors.push(m.text());console.log(m.text())}})
   const click=a=>p.locator('[data-action="'+a+'"]:visible').last().click()
   const check=async name=>{
    const layout=await p.evaluate(()=>{
@@ -30,13 +30,57 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
   await p.goto(url)
   await p.waitForSelector("#view canvas")
   assert.equal(await p.locator("#playTable,#playDoors,#spoonButton,#roll3").count(),0)
+  await p.evaluate(()=>{
+   s.awards={"01":Date.now(),"48":Date.now()}
+   announceAwards([0,47]);save();render()
+   notify("Café update")
+  })
+  await p.reload()
+  await p.waitForSelector("#awardBanner button")
+  assert.equal(await p.locator("#trophies").getAttribute("title"),"Awards · 0 / 66")
+  await p.waitForTimeout(4600)
+  assert.match(await p.innerText("#awardBanner"),/Four Little Paws/)
+  const placeAndTrack=async remaining=>{
+   await p.evaluate(()=>{
+    const points=window.prizePositions=[]
+    document.querySelector("#awardBanner button").addEventListener("click",()=>{
+     requestAnimationFrame(function sample(){
+      const cup=document.querySelector("#prizeFlight .flyingCup .prizeCup")
+      if(!cup)return
+      const r=cup.getBoundingClientRect()
+      if(r.width&&r.height&&getComputedStyle(cup).visibility==="visible"){
+       points.push([r.x+r.width/2,r.y+r.height/2])
+      }
+      requestAnimationFrame(sample)
+     })
+    },{once:true})
+   })
+   await p.click("#awardBanner button")
+   await p.waitForFunction(n=>s.pendingTrophies.length===n,remaining)
+   const points=await p.evaluate(()=>window.prizePositions)
+   assert(points.length>10,"The trophy must stay visible during the flight")
+   const [x,y]=points[0],distance=([px,py])=>Math.hypot(px-x,py-y)
+   const length=distance(points.at(-1))
+   assert(length>40)
+   for(const t of [.25,.5,.75])assert(points.some(pt=>Math.abs(distance(pt)/length-t)<.1),"Skipped part of trophy flight")
+  }
+  await placeAndTrack(1)
+  assert.equal(await p.locator("#trophies").getAttribute("title"),"Awards · 1 / 66")
+  await p.evaluate(()=>openPanel("awards"))
+  await check("Achievement banner")
+  assert.match(await p.innerText("#awardBanner"),/All Recessive/)
+  await placeAndTrack(0)
+  assert.equal(await p.locator("#trophies").getAttribute("title"),"Awards · 2 / 66")
+  assert.equal(await p.locator("#awardBanner button").count(),0)
+  assert(await p.locator(".cabinet .locked").first().evaluate(el=>getComputedStyle(el).filter==="grayscale(1)"))
+  await p.keyboard.press("Escape")
   await p.evaluate(()=>{achievements.forEach((_,i)=>s.awards[awardId(i)]=Date.now());render()})
-  await p.waitForSelector('#trophies[title="Awards · 60 / 60"]')
+  await p.waitForSelector('#trophies[title="Awards · 66 / 66"]')
   await p.click("#trophies")
   await p.waitForSelector(".cabinet")
-  assert.equal(await p.locator(".cabinet .tile").count(),60)
+  assert.equal(await p.locator(".cabinet .tile").count(),66)
   assert.equal(await p.locator(".cabinet .special-cat-art").count(),10)
-  assert.equal(await p.locator(".cabinet .badge>svg").count(),60)
+  assert.equal(await p.locator(".cabinet .badge>svg").count(),66)
   for(const width of [320,980]){
     await p.setViewportSize({width,height:790})
     await check("Full trophy cabinet "+width)
@@ -179,6 +223,20 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
   await p.click("#careKitButton")
   assert(await p.evaluate(()=>s.cats.every(c=>c.food&&c.love)))
   assert(await p.isDisabled("#careKitButton"))
+  await p.evaluate(()=>{
+   s=newGame(Date.now(),77)
+   s.cats[0].g=genes("Bb Dd Aa Ll Ss o- Pp Cc")
+   s.target=4*pageSize
+   render()
+  })
+  await p.click("#openMenu")
+  assert.match(await p.innerText(".geneOffer"),/Saffron/)
+  assert(await p.locator("#drawer").evaluate(d=>d.scrollWidth<=d.clientWidth+1))
+  await click("shopGene")
+  await check("Recommended shop cat")
+  assert.equal(await p.locator(".genePick select").inputValue(),"female")
+  assert.equal(await p.locator(".genePick select").getAttribute("data-sex"),"Saffron")
+  assert.equal(await p.evaluate(()=>s.cats.length),2)
   assert.deepEqual(errors,[])
   console.log("UI previews, album, cabinet, cat sorting, genes, rename and responsive layouts passed")
  }finally{await b.close()}

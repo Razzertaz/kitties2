@@ -32,7 +32,7 @@ Turn on **Settings → Cat sounds** to hear meows and purrs without music. The m
 
 ## Trophy cabinet
 
-Tap the wooden cabinet on the right wall to see your earned trophies, newest first. Each collection has its own shape and color on the shelves and tabs. Choose a tab to check progress and see how to earn missing trophies. Special cats stay hidden until discovered.
+Tap the cup in an achievement banner to place it in the wooden cabinet on the right wall. Pending trophies stay in your save. Tap the cabinet to see trophies in shelf order. Each collection has its own shape and color on the shelves and tabs. Choose a tab to check progress and see how to earn missing trophies. Special cats stay hidden until discovered. Six crowned cups stand on top for completing the album, claiming all missions, welcoming 500 kittens, housing 150 cats at once and breeding the two fully dominant or recessive genotypes.
 
 ## Café toys
 
@@ -40,11 +40,15 @@ Café Regulars take turns. Each cat walks to the guest caring for it, eats and r
 
 Tap the **Yarn Ball** on the floor or the **teaspoon** on the Café Regulars’ table. Awake cats play right in the room. One cat can knock the spoon down, a second can bat it away and a third can return it. Reduced Motion uses a stationary paw gesture.
 
-## Guest hints and coffee
+With **Breeding Hints** on, the café menu checks current shop cats for alleles missing from your entire café after the first litter or when you set a goal. A goal narrows suggestions to required alleles. Tap the shop shortcut to see the highlighted cat before buying.
 
-Unlock **Café Regulars** in **Shop → Café Helpers** to meet your first guide. Tap the speech bubble above a seated guest or open **☰ → Guest hints**. A check mark means you can collect coins. A new guest taking the same seat continues the trail.
+## Guest missions and coffee
 
-Each of the three seats offers eight hints. The first covers breeding and the Rose Garden, the second covers the café and adoptions, and the third helps you complete the album. Progress counts even before you open a hint.
+Unlock **Café Regulars** in **Shop → Café Helpers** to meet your first guide. Tap the speech bubble above a seated guest or open **☰ → Guest missions**. A check mark means you can collect coins. A new guest taking the same seat continues the trail.
+
+Each mission shows the guest’s current adoption wish. The tabs count eligible matches. Compare up to three top offers, or choose **View adoption wishes** to see the full list. **Sell** opens a confirmation with that guest selected and the rarity bonus included.
+
+Each of the three seats offers eight missions. The first covers breeding and the Rose Garden, the second covers the café and adoptions, and the third helps you complete the album. Progress counts even before you open a mission.
 
 Tap the espresso machine or choose **Coffee bar** to fill a guest’s cup from the bottom up. Two completed orders unlock the **Secret menu**, a series of four-layer logic puzzles.
 

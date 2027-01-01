@@ -13,7 +13,22 @@ body:not(.engine) #guestTips{inset:0 10% 20%}
 #guestTips .ready{background:#ffcf65;padding-bottom:0}
 #guestTips .tipBubble:hover{background:#ffe5a0}
 .tipTabs svg{width:34px}
-.tipTabs button{flex:auto}
+.tipTabs button{flex:auto;min-width:0;overflow-wrap:anywhere}
+.tipTabs small{display:block;color:inherit;font-weight:600}
+.missionWish{margin-top:12px;padding:16px 20px;background:#edf5eb;border:1px solid #b7d5c6;border-radius:20px;color:#24534c}
+.missionWish h3{margin:4px 0}
+.missionWish>small{display:block}
+.missionWish>p{font-size:14px;margin:12px 0 0}
+.wishCat{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #c8ded1;margin-top:10px;padding-top:8px;overflow-wrap:anywhere}
+.wishCat>svg{width:100%;height:auto}
+.wishCat small{display:block;margin-top:3px;line-height:1.35}
+.wishCat button{gap:6px;white-space:nowrap}
+.wishLink{margin-top:10px;color:#22594e;background:#fffdf5;border-color:#bdd7c7}
+@media(max-width:480px){
+ .missionWish{padding:12px}
+ .wishCat{grid-template-columns:48px minmax(0,1fr);gap:6px}
+ .wishCat button,.missionWish .wishLink{grid-column:1/-1;width:100%}
+}
 .tipNote{background:#fff5da;border:1px solid #e1c89d;border-radius:20px;padding:20px}
 .tipNote p{font:18px/1.5 Georgia,serif;color:#64412d}
 .tipNote h3{margin:8px 0}

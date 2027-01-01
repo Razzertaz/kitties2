@@ -407,11 +407,6 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 .adoption-reason > span {grid-area:1 / 1}
 .adoption-reason > span[aria-hidden="true"] {visibility:hidden}
 
-#notice.achievement-notice:not(:empty) {top:18px;bottom:auto;display:grid;gap:5px;background:#fff2cf;color:#65421e;border:2px solid #d9a033;padding:15px 26px;box-shadow:0 6px 24px #633f2c40;animation:achievement-in .28s ease-out}
-#notice.achievement-notice strong {font-size:14px;letter-spacing:.04em;text-transform:uppercase}
-#notice.achievement-notice span {font-size:20px;font-weight:700}
-@keyframes achievement-in {from {opacity:0;transform:translate(-50%,-12px)} to {opacity:1;transform:translate(-50%,0)}}
-@media (prefers-reduced-motion:reduce) {#notice.achievement-notice:not(:empty) {animation:none}}
 
 #visitor:not(:empty),.carePop {
   position:absolute;display:flex;align-items:center;gap:7px;pointer-events:none;

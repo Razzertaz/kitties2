@@ -347,10 +347,42 @@ const basic=color=>{
   return m
 }
 // Six velvet-lined shelves. Keep the cabinet in the room's static mesh.
-const cabinet={x:7,y:2.79,z:-4.13,width:2.68,height:3.12}
+const cabinet={x:7,y:2.37,z:-4.13,width:2.68,height:3.12}
+function trophyPosition({row,col}){
+  const {x,y,z}=cabinet
+  return row<0?[x+(col-2.5)*.454,y+1.94,z+.35]:
+    [x+(col-(trophyColumns-1)/2)*2.4/trophyColumns,y+1.287-row*.418,z+.25]
+}
+function trophyPoint(index){
+  const r=canvas.getBoundingClientRect()
+  const v=new T.Vector3(...trophyPosition(trophySlots[index])).project(camera)
+  return [r.left+(1+v.x)*r.width/2,r.top+(1-v.y)*r.height/2]
+}
+function grandCup(p,x,y,z,color,kind){
+  const base=y-.35
+  drum(p,wood,x,base+.04,z,.156,.08,.173,12)
+  drum(p,gold,x,base+.089,z,.14,.026,.153,12)
+  box(p,ivory,x,base+.044,z+.164,.14,.043,.012)
+  drum(p,gold,x,base+.153,z,.044,.11,.09)
+  oval(p,color,x,base+.16,z,.056)
+  drum(p,gold,x,base+.282,z,.143,.18,.057,16)
+  drum(p,'#9b571c',x,base+.375,z,.126,.012)
+  for(const d of [-1,1]){
+    shape(p,new T.TorusGeometry(.065,.015,6,16),gold,x+d*.132,base+.298,z,.93,1.08,1)
+    oval(p,ivory,x+d*.12,base+.378,z,.021)
+  }
+  drum(p,gold,x,base+.372,z,.152,.025,.146)
+  const crest=new T.Shape(trophyShapes[kind].map(([u,v])=>new T.Vector2(u*.006,-v*.006)))
+  shape(p,new T.ExtrudeGeometry(crest,{depth:.012,bevelSize:.003,bevelThickness:.003,bevelSegments:1}),color,x,base+.303,z+.125)
+  for(let n=-1;n<=1;n++){
+    const h=n===0?.113:.067
+    drum(p,gold,x+n*.076,base+.39+h/2,z,.01,h,.053,6)
+    oval(p,color,x+n*.076,base+.39+h,z,.021)
+  }
+}
 function trophyCabinet(p,s){
   const {x,y,z,width,height}=cabinet
-  const trophies=trophyList(s)
+  const trophies=placedTrophies(s)
   box(p,wood,x,y,z,width,height,.24,.08)
   box(p,'#183b43',x,y,z+.13,width-.18,height-.19,.06)
   for(const d of [-1,1]){
@@ -361,10 +393,9 @@ function trophyCabinet(p,s){
   for(let row=0;row<6;row++){
     const shelf=y+1.06-row*.418
     box(p,oak,x,shelf,z+.25,2.47,.05,.27)
-    for(let col=0;col<10;col++){
-      const left=x+(col-4.5)*.24
-      const trophy=trophies[row*10+col]
-      if(!trophy)continue
+    for(const trophy of trophies){
+      if(trophy.row!==row)continue
+      const [left]=trophyPosition(trophy)
       const {color,shape:kind}=trophy
       box(p,gold,left,shelf+.061,z+.25,.165,.076,.16)
       drum(p,gold,left,shelf+.14,z+.25,.027,.1,.047,8)
@@ -374,6 +405,7 @@ function trophyCabinet(p,s){
       if(kind==='cup')for(const d of [-1,1])shape(p,new T.TorusGeometry(.038,.011,4,8),gold,left+d*.071,shelf+.257,z+.25)
     }
   }
+  for(const trophy of trophies)if(trophy.row<0)grandCup(p,...trophyPosition(trophy),trophy.color,trophy.shape)
   // Mount the counter on the plinth, clear of the cups and top trim.
   box(p,wood,x,y-1.255,z+.38,1.34,.34,.15,.06)
   painted(p,1.18,.27,x,y-1.255,z+.47,ctx=>{
@@ -993,7 +1025,7 @@ function layoutCafe(width,height){
   layoutChanged=false
 }
 function frame(s,cats,selected,activity,now){
-  const stamp=[s.currentRoom,JSON.stringify(s.awards),s.sky,s.active,s.owned,s.rail,s.ballColor,regularCount(s)].join('/')
+  const stamp=[s.currentRoom,JSON.stringify(s.awards),s.pendingTrophies?.length||0,s.sky,s.active,s.owned,s.rail,s.ballColor,regularCount(s)].join('/')
   if(stamp!==key){harbor(s);key=stamp}
   if(!canvas.isConnected)$('view').replaceChildren(canvas)
   const width=canvas.parentElement.clientWidth,height=canvas.parentElement.clientHeight
@@ -1305,7 +1337,7 @@ if(renderer){
   })
   area.addEventListener('pointerleave',()=>cursor=0)
   document.body.classList.add('engine')
-  window.harbor3D={preview,frame,drawGarden,leaveGarden,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
+  window.harbor3D={trophyPoint,preview,frame,drawGarden,leaveGarden,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
 }
 
 // Rose Garden. Reuse the café renderer, rigs and lighting materials.

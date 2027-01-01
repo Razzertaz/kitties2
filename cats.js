@@ -193,8 +193,8 @@ const achievementGroups=[
   ["Getting Started",[0,1,8,9],"cup","#ef9761"],
   ["Breeding & Genetics",[3,4,5,6,38,39,40,41,42,43,44,45,46,47,48,49],"cat","#bc9bde"],
   ["Coat Collection",[2,7,12,13,14,15,16],"book","#73bade"],
-  ["Care & Growth",[17,18,19,20,21,36,37],"heart","#ef8888"],
-  ["Café & Community",[22,23,24,25,30],"house","#75c6af"],
+  ["Care & Growth",[17,18,19,20,21,36,37,64,65],"heart","#ef8888"],
+  ["Café & Community",[22,23,24,25,30,60,61,62,63],"house","#75c6af"],
   ["Expansion & Style",[10,11,26,27,28,29,31,32,33,34,35],"gem","#eeabd0"],
   ["Special Discoveries",Array.from({length:10},(_,i)=>50+i),"star","#ffd258"]
 ];
@@ -228,7 +228,7 @@ function awardArt(i,earned,legacy=false){
     path("M19 11H45M19 39H45M24 17H40M24 33H40","none",mint,4)+tag(value);
   const portraits=()=>kitten(4,0,6,35,0,"bow")+kitten(2,27,16,38,0,"scarf");
   const award=(body)=>svg("0 0 64 64",body,"awardArt");
-  if(id>50){
+  if(specialAward(i)){
     if(!earned)return award(place(icons.cats,1,2,1.29)+oval(32,34,17,17,ink)+text("?",32,43,26,cream));
     return cat(0,"",false,specialVariants[id-51].id);
   }
@@ -269,6 +269,13 @@ function awardArt(i,earned,legacy=false){
     case 47:return award(kitten(6,0,0,64,baseFieldCount));
     case 48:case 49:return award(gene(id===48?"bb":"BB"));
     case 50:return award(family(4,2,5));
+    case 61:return award(path("M45 24Q67 21 55 38L45 40M19 17Q12 11 19 5M32 17Q25 11 32 5","none",ink,4)+
+      path("M9 21H48Q48 52 29 52Q9 52 9 21Z",mint,ink,3)+oval(28,22,18,4,"#804934")+rect(6,51,48,5,ink,2));
+    case 62:case 63:return award(path("M14 11H50L45 51H19Z",cream,ink,3)+
+      repeat(id===62?3:4,j=>rect(18+j,14+j*8,28-2*j,8,[red,gold,mint,"#9464be"][j]))+tag(id===62?"9/9":"?"));
+    case 64:return award(rect(4,5,55,40,cream,12,border)+path("M14 44L9 56L30 44",cream,ink,2)+
+      path("M19 24L28 32L44 15","none","#267964",6)+tag("24"));
+    case 65:case 66:return award(kitten(4,0,0,52)+repeat(6,j=>oval(48+9*Math.cos(j*Math.PI/3),18+9*Math.sin(j*Math.PI/3),6,6,red,border))+oval(48,18,6,6,gold)+tag(id===65?1:50));
   }
 }
 

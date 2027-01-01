@@ -54,6 +54,8 @@ function placeNotice() {
   const box=$("notice");
   const host=[confirmBox,detail,panel,$("greenhouse")].find(d=>d.open)||document.body;
   if(box.parentElement!==host) host.append(box);
+  const banner=$("awardBanner");
+  if(banner.parentElement!==host)host.append(banner);
 }
 let achievementAudio;
 function achievementChime() {
@@ -78,26 +80,20 @@ function achievementChime() {
     else if(ctx.state==="running") play();
   } catch {}
 }
-function notify(message,achievement=false) {
-  queue.push({message,achievement});
+function notify(message) {
+  queue.push({message});
   if(!noticeTimer) nextNotice();
 }
 function nextNotice() {
   placeNotice();
   const box=$("notice"),entry=queue.shift();
-  box.classList.toggle("achievement-notice",!!entry?.achievement);
   box.replaceChildren();
-  if(entry?.achievement) {
-    const title=document.createElement("strong"),name=document.createElement("span");
-    title.textContent="★ Achievement Unlocked";
-    name.textContent=entry.message;
-    box.append(title,name);
-  } else if(entry){
+  if(entry){
     const symbol=document.createElement("span"),text=document.createElement("span");
     symbol.innerHTML=entry.message.includes("coins")?icon("coin"):entry.message.includes("coat")?icon("album"):paw("#ffdda1");
     symbol.setAttribute("aria-hidden","true");text.textContent=entry.message;box.append(symbol,text);
   }
-  noticeTimer=entry?setTimeout(nextNotice,entry.achievement?4500:2200):null;
+  noticeTimer=entry?setTimeout(nextNotice,2200):null;
 }
 function save() {
   if(damaged===undefined) blocked=!saveGame(storage,s);
@@ -327,10 +323,19 @@ function advice() {
     }
   }
   display.innerHTML=paw("#b46738")+`<div class="task"><b>${title}</b><span>${copy}</span>${progress}</div>`+action;
+  const offer=missingGeneOffer(s);
+  if(offer){
+    const {key,i,allele,cost}=offer;
+    const why=s.target===null?"Missing in your café":"Needed for goal #"+(s.target+1);
+    display.insertAdjacentHTML("beforeend",`<div class="geneOffer">
+      <div class="task"><b>${why}</b><span>${key} can pass on ${geneToken(allele)} for ${geneNames[i]}. ${s.coins<cost?"Save "+(cost-s.coins)+" more coins.":""}</span></div>
+      ${btn("shopGene","Shop · "+price(cost))}</div>`);
+  }
 }
 function render() {
   $("serveCoffee").hidden=$("bayDoor").hidden=!coffeeLevel(s);
   document.body.classList.toggle("reduced",s.reduced);
+  renderPrize();
   renderHeader();
   renderRoomNav();
   renderScene();
@@ -347,7 +352,7 @@ $("drawer").addEventListener("toggle",()=>{
 function showDialog(dialog,html) {
   const scroll=dialog.scrollTop;
   const focus=dialog.contains(document.activeElement)?document.activeElement:null;
-  if(dialog.contains($("notice"))) document.body.append($("notice"));
+  for(const id of ["notice","awardBanner"])if(dialog.contains($(id)))document.body.append($(id));
   const ownedOpen=dialog.open && dialog.dataset.screen==="shop" && dialog.querySelector(".ownedStock[open]") && dialog.querySelector('[aria-pressed="true"][data-action="shopTab '+shopTab+'"]');
   const compareOpen=dialog.open&&dialog.querySelector(".compareGenes[open]");
   dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el));
@@ -814,11 +819,13 @@ function shop() {
     }
     return heading(title,tabs+`<p class="shopIntro">${intro}</p>`+extra+stock(keys));
   }
+  const offer=missingGeneOffer(s);
   const cats=Object.keys(bases).map(key=>{
     const {cost,reason}=purchase(s,key);
     const pick=selectedSex[key]||suggestedSex(s);
     const g=genesForSex(shopGenes(s,key),pick);
-    return `<div class="tile">${study(key,.27)}<strong>${key}</strong><span>${coatDescription(field(g),true)}</span>
+    return `<div class="tile${key===offer?.key?" genePick":""}">${study(key,.27)}<strong>${key}</strong>
+      ${key===offer?.key?`<small>Missing allele · ${geneNames[offer.i]} ${geneToken(offer.allele)}</small>`:""}<span>${coatDescription(field(g),true)}</span>
       ${btn("explainGenes "+key,geneRow({g}),"shopGenePairs geneButton",false,'aria-label="Explain '+key+' genes"')}
       <select data-sex="${key}" aria-label="${key} sex">${Object.keys(sexNames).map(v=>`<option value="${v}" ${pick===v?"selected":""}>${sex({sex:v})}</option>`).join("")}</select>
       ${btn("buy "+key,"Buy "+price(cost),"primary",!!reason)}</div>`;
@@ -833,33 +840,63 @@ function renderGuestTips(){
   $("guestTips").innerHTML=tips.map((tip,slot)=>{
     if(!tip)return "";
     const name=label(s.guests[guests[slot]]);
-    const title=name+" · "+(tip.ready?"Claim "+tip.pay+" coins":tip.title);
+    const title=name+" · Mission · "+(tip.ready?"Claim "+tip.pay+" coins":tip.title);
     return btn("tip "+slot,tip.ready?"✓":"…","tipBubble"+(tip.ready?" ready":""),false,
       `id="tip${slot}" style="left:${seats[slot]/9.6}%" title="${title}" aria-label="${title}"`);
   }).join("");
   const ready=tips.filter(t=>t?.ready).length;
   $("openMenu").classList.toggle("tipsReady",!!ready);
-  return guests.length?btn("tip",icon("guests")+"<span>Guest hints<small>"+(ready?ready+" ready to claim":tips.filter(Boolean).length+" active")+"</small></span>"):"";
+  return guests.length?btn("tip",icon("guests")+"<span>Guest missions<small>"+(ready?ready+" ready to claim":tips.filter(Boolean).length+" active")+"</small></span>"):"";
+}
+// Both views use the same current wish, eligibility rules and prices.
+function guestRequest(guest,now) {
+  const g=s.guests[guest],step=steps(s,guest),wish=g.requests[step];
+  const cats=s.cats.filter(c=>matches(c,wish)).map(c=>({
+    c,pay:guestPay(c,step),error:adoptionError(s,c,now)
+  })).sort((a,b)=>Number(!!a.error)-Number(!!b.error)||b.pay-a.pay);
+  return {guest,g,step,wish,cats,available:cats.filter(o=>!o.error)};
+}
+function guestSaleButton({c,pay},guest) {
+  return btn("sell "+c.id+" "+guest,"Sell "+price(pay),"ready",false,
+    'aria-label="Sell '+label(c)+' to '+label(s.guests[guest])+' for '+pay+' coins"');
+}
+function missionWish({guest,g,step,wish,cats,available}) {
+  const offers=available.slice(0,3).map(({c,pay})=>
+    `<div class="wishCat">${portrait(c,true)}
+      <div><strong>${catLabel(c)}</strong><small>Room ${roomOf(c)} · ${description(field(c.g,c.sex))}</small></div>
+      ${guestSaleButton({c,pay},guest)}</div>`).join("");
+  const empty=cats.length
+    ?cats.length===1?catLabel(cats[0].c)+" · "+cats[0].error:"Matching cats are protected or needed as parents."
+    :"No café-born cats match yet.";
+  return `<section class="missionWish" aria-label="Adoption wish">
+    <small>${label(g)}’s adoption wish · ${step+1} of 3</small>
+    <h3>${wish}</h3>
+    <small>Café-born cats · ${rewards[step]} coins + rarity bonus</small>
+    ${offers||`<p>${empty}</p>`}
+    ${btn("guestWishes "+tipSlot,available.length>3?"View all "+available.length+" matches ›":"View adoption wishes ›","wishLink")}
+  </section>`;
 }
 let tipSlot=0;
 function tipPage(){
-  const guests=regulars(s);
-  const tabs=guests.map((id,i)=>{
-    const tip=guestTip(s,i);
-    return btn("tip "+i,visitorPortrait(id)+label(s.guests[id])+(tip?.ready?" ✓":""),i===tipSlot?"primary":"",false,'aria-pressed="'+(i===tipSlot)+'"');
+  const now=Date.now(),requests=regulars(s).map(id=>guestRequest(id,now));
+  const tabs=requests.map(({guest,g,available},i)=>{
+    const tip=guestTip(s,i),n=available.length;
+    return btn("tip "+i,visitorPortrait(guest)+`<span>${label(g)}${tip?.ready?" ✓":""}
+      ${n?`<small>${n} ${n===1?"match":"matches"}</small>`:""}</span>`,i===tipSlot?"primary":"",false,'aria-pressed="'+(i===tipSlot)+'"');
   }).join("");
   const tip=guestTip(s,tipSlot);
   const header='<div class="tabs tipTabs">'+tabs+'</div>';
-  if(!tip)return heading("Guest hints",header+"<p>All my hints are complete. Thanks for making the café a home!</p>");
+  const request=requests[tipSlot],wish=missionWish(request);
+  if(!tip)return heading("Guest missions",header+"<p>All my missions are complete. Thanks for making the café a home!</p>"+wish);
   const {step,slot,title,text,goal,value,link,pay,ready}=tip;
   const shop=shopCategories.find(([key])=>key===link);
-  const go=shop?btn("hintShop "+link,"Shop · "+shop[1]):btn(link,({breed:"Breeding",album:"Album",cats:"My Cats",guests:"Guests",bayCoffee:"Coffee bar",roses:"Rose Garden"})[link]);
-  return heading("Guest hints",header+`<article class="tipNote">
-    <small>${label(s.guests[guests[slot]])} · Hint ${step+1} of ${tipTrails[slot].length}</small>
+  const go=shop?btn("hintShop "+link,"Shop · "+shop[1]):btn(link==="guests"?"guestWishes "+slot:link,({breed:"Breeding",album:"Album",cats:"My Cats",guests:"Guests",bayCoffee:"Coffee bar",roses:"Rose Garden"})[link]);
+  return heading("Guest missions",header+`<article class="tipNote">
+    <small>${label(request.g)} · Mission ${step+1} of ${tipTrails[slot].length}</small>
     <h3>${title}</h3><p>“${geneCopy(text)}”</p>
     <div class="taskline"><strong>${value} / ${goal}</strong>${price(pay)}
       <progress value="${value}" max="${goal}" aria-label="${title}"></progress></div>
-    ${ready?btn("claimTip "+slot+" "+step,"Claim "+pay+" coins","primary"):go}</article>`);
+    ${ready?btn("claimTip "+slot+" "+step,"Claim "+pay+" coins","primary"):go}</article>`+wish);
 }
 function postcard(card) {
   return `<article class="postcard">${portrait(card)}<div><strong>${label(card)}</strong><p>${escapeText(card.text)}</p>
@@ -875,28 +912,30 @@ function guestPage() {
       (groups.slice(archivePage*10,archivePage*10+10).map(g=>`<h3>${label(g)} · ${g.job}</h3>`+
       s.cards.filter(c=>c.guest===g.id).map(postcard).join("")).join("")||"No postcards yet."));
   }
-  const guest=active[guestTab],g=s.guests[guest],step=steps(s,guest),wish=g.requests[step];
-  const values=new Map(s.cats.map(c=>[c.id,matches(c,wish)?guestPay(c,step):0]));
-  const cats=[...s.cats].sort((a,b)=>values.get(b.id)-values.get(a.id));
+  const {guest,g,step,wish,cats:matched}=guestRequest(active[guestTab],Date.now());
+  const offersById=new Map(matched.map(o=>[o.c.id,o]));
+  const cats=[...matched.map(o=>o.c),...s.cats.filter(c=>!offersById.has(c.id))];
   guestPageIndex=Math.min(guestPageIndex,Math.ceil(cats.length/12)-1);
   return heading("Guests",tabs+`<h3>${label(g)} · ${g.job}</h3><p>${wish} · ${rewards[step]} coins + rarity bonus · Born in the café</p>
+    ${guestTab<regularCount(s)?btn("tip "+guestTab,"View mission ›","wishLink"):""}
     <p>The rarer the coat for that pair of parents, the higher the bonus. Offers include the bonus.</p>
     ${pages("guestPage",guestPageIndex,cats.length)}
     <div class="matches">${cats.slice(guestPageIndex*12,guestPageIndex*12+12).map(c=>{
-      const error=adoptionError(s,c,Date.now());
+      const offer=offersById.get(c.id);
       return `<div class="product">${portrait(c,true)}<strong>${label(c)} · Room ${roomOf(c)}</strong>${specialTag(c)}
-        ${!matches(c,wish)?c.origin!=="born"?"Must be born in the café":"Needs "+wish:error||btn("adopt "+c.id+" "+guest,"Adopt "+price(values.get(c.id)),"primary")}</div>`;
+        ${!offer?c.origin!=="born"?"Must be born in the café":"Needs "+wish:offer.error||guestSaleButton(offer,guest)}</div>`;
     }).join("")}</div>
     ${s.cards.filter(c=>c.guest===guest).map(postcard).join("")}`);
 }
 function awardPage() {
-  const values=progress(s),display=trophyList(s).reverse().map(t=>t.index);
+  const values=progress(s),earnedTotal=awardCount(s);
+  const display=placedTrophies(s).sort((a,b)=>a.row-b.row||a.col-b.col).map(t=>t.index);
   const tabs=[...achievementGroups,["On display",display]];
   const shelf=awardGroup===achievementGroups.length;
   const [title,indices]=tabs[awardGroup];
   const cards=indices.map(i=>{
     const [name,desc]=achievements[i],at=s.awards[awardId(i)],earned=earnedAward(s,i),amount=values[i];
-    const secret=i>=50 && !earned;
+    const secret=specialAward(i) && !earned;
     const legacy=i===16 && s.v3WonAt!==undefined && s.wonAt===null;
     const theme=awardTheme(i);
     const status=secret?"Secret":earned?"✓ "+new Date(at).toLocaleDateString("en-US"):amount?Math.min(...amount)+"/"+amount[1]:"Locked";
@@ -912,12 +951,12 @@ function awardPage() {
     const count=i===achievementGroups.length?ids.length:ids.filter(j=>earnedAward(s,j)).length+"/"+ids.length;
     return btn("awardsTab "+i,emblem+name+" <small>"+count+"</small>",i===awardGroup?"primary":"",false,'aria-pressed="'+(i===awardGroup)+'"');
   }).join("");
-  return heading("Achievements · "+display.length+"/"+achievements.length,`
+  return heading("Achievements · "+earnedTotal+"/"+achievements.length,`
     ${allAchievementsEarned(s)?'<div class="achievement-complete-summary">'+icon("medal")+'<strong>All achievements earned!</strong></div>':""}
-    <div class="trophyBar">${icon("medal")}<div><strong>Trophy cabinet</strong><progress value="${display.length}" max="${achievements.length}" aria-label="Achievements earned"></progress></div></div>
+    <div class="trophyBar">${icon("medal")}<div><strong>Trophy cabinet</strong><progress value="${earnedTotal}" max="${achievements.length}" aria-label="Achievements earned"></progress></div></div>
     <div class="tabs awardNav">${nav}</div>
-    <h3 class="shelfTitle">${title}${shelf&&indices.length?" · Newest first":""}</h3>
-    ${cards?`<div class="grid awards cabinet">${cards}</div>`:"<p>Your first trophy will appear here when you earn an achievement.</p>"}`);
+    <h3 class="shelfTitle">${title}${shelf&&indices.length?" · Shelf order":""}</h3>
+    ${cards?`<div class="grid awards cabinet">${cards}</div>`:earnedTotal?"<p>Tap the trophy in the banner to place it here.</p>":"<p>Your first trophy will appear here when you earn an achievement.</p>"}`);
 }
 function win() {
   return heading("You completed the album!",`<div class="center win">${paw("#d9a033")}
@@ -982,6 +1021,7 @@ function confirmMove(c,guest,selling=false) {
       o.guest===guest?"ready":"",false,'aria-pressed="'+(o.guest===guest)+'"')).join("");
     showDialog(confirmBox,heading("Sell "+catLabel(c)+"?",
       (choices.length>1?'<div class="actions">'+options+'</div>':"")+
+      (guest===null?"":"<p>"+rewards[step]+" coins + "+rarityBonus(c)+" rarity bonus</p>")+
       (unique?"<p>This is the only cat with these genes in your café.</p>":"")+
       btn("confirm","Sell for "+pay+" coins","primary")+btn("close","Cancel"),"confirmTitle"));
     return;
@@ -1024,6 +1064,115 @@ function careFeedback(key,text) {
   const pop=portrait.lastElementChild;
   setTimeout(()=>pop.remove(),1250);
 }
+function announceAwards(awards) {
+  if(!awards.length)return;
+  s.pendingTrophies??=[];
+  s.pendingTrophies.push(...awards.map(awardId));
+  achievementChime();
+  if(allAchievementsEarned(s))notify("All achievements earned!");
+}
+function renderPrize(){
+  const banner=$("awardBanner"),id=s.pendingTrophies?.[0];
+  const key=s.pendingTrophies?.join()||"";
+  if(banner.dataset.queue===key)return;
+  banner.dataset.queue=key;
+  banner.replaceChildren();
+  if(!id)return;
+  const index=Number(id)-1,grand=trophySlots[index].row<0;
+  const count=s.pendingTrophies.length;
+  banner.innerHTML=`<button type="button" data-action="placePrize" aria-label="Place ${achievements[index][0]} in the cabinet">${trophyArt(index)}</button>
+    <div><small>${grand?"Crown trophy":"Achievement unlocked"}${count>1?" · "+count+" waiting":""}</small>
+    <strong>${achievements[index][0]}</strong><span>Tap the trophy to place it ${grand?"on top":"in the cabinet"}</span></div>`;
+  placeNotice();
+}
+let prizeFlight=null;
+function landingPoint(index,layer){
+  const button=$("trophies"),r=button.getBoundingClientRect();
+  const [x,y]=shelfPoint(index);
+  const target=window.harbor3D?harbor3D.trophyPoint(index):[r.left+r.width*x/163,r.top+r.height*y/190];
+  // Mirror the same cabinet when a dialog, garden or camera angle hides the wall.
+  if(r.width && target[0]>8 && target[0]<innerWidth-8 && target[1]>8 && target[1]<innerHeight-8 &&
+    !document.querySelector("dialog[open],#drawer:popover-open") && document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest("#trophies"))return target;
+  const preview=document.createElement("div");
+  preview.className="prizeCabinet";
+  preview.innerHTML=cabinetArt(placedTrophies(s),true);
+  layer.append(preview);
+  const rect=preview.firstChild.getBoundingClientRect();
+  return [rect.left+rect.width*x/163,rect.top+rect.height*(y+26)/216];
+}
+// Advance only on painted frames. A slow WebGL frame must not consume the whole flight.
+async function flyPrize(flight,cup,x,y,tx,ty,grand){
+  let elapsed=0,previous;
+  const duration=1050;
+  const draw=t=>{
+    const u=t*t*(3-2*t);
+    const arc=Math.sin(Math.PI*u);
+    const cx=x+(tx-x)*u;
+    const cy=y+(ty-y)*u-Math.min(120,innerHeight*.19,Math.max(0,Math.min(y,ty)-44))*arc;
+    const shrink=Math.max(0,(u-.55)/.45);
+    const scale=1+.28*arc-(grand?.56:.78)*shrink;
+    cup.style.transform=`translate3d(${cx-32}px,${cy-32}px,0) rotate(${-14*Math.sin(2*Math.PI*u)}deg) scale(${scale})`;
+  };
+  draw(0);
+  while(elapsed<duration){
+    const now=await new Promise(requestAnimationFrame);
+    if(flight.cancelled)return;
+    if(previous!==undefined)elapsed+=Math.min(60,now-previous);
+    previous=now;
+    draw(Math.min(1,elapsed/duration));
+  }
+  await new Promise(requestAnimationFrame);
+}
+async function placePrize(button){
+  const id=s.pendingTrophies?.[0];
+  if(!id||prizeFlight)return;
+  const state=s,index=Number(id)-1;
+  const layer=$("prizeFlight"),banner=$("awardBanner");
+  const rect=button.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+  const reduced=s.reduced||matchMedia("(prefers-reduced-motion: reduce)").matches;
+  button.disabled=true;
+  const flight=prizeFlight={};
+  try{
+    if(!reduced && layer.showPopover && layer.animate){
+      layer.showPopover();
+      const [tx,ty]=landingPoint(index,layer);
+      const cup=document.createElement("div");
+      cup.className="flyingCup";
+      cup.append(button.firstElementChild.cloneNode(true));
+      layer.append(cup);
+      banner.classList.add("placing");
+      await flyPrize(flight,cup,x,y,tx,ty,trophySlots[index].row<0);
+      if(flight.cancelled)return;
+      const preview=layer.querySelector(".prizeCabinet");
+      if(preview){
+        cup.remove();
+        preview.innerHTML=cabinetArt([...placedTrophies(s),{index,...trophySlots[index],...awardTheme(index)}],true);
+      }
+      const flash=document.createElement("i");
+      flash.style.left=tx+"px";flash.style.top=ty+"px";
+      layer.append(flash);
+      flight.animation=flash.animate([{opacity:1,transform:"scale(.5)"},{opacity:0,transform:"scale(1.7)"}],preview?350:200);
+      await flight.animation.finished;
+    }
+  }catch(error){
+    if(error.name!=="AbortError")console.warn("Trophy animation unavailable",error);
+  }finally{
+    if(flight===prizeFlight){
+      prizeFlight=null;
+      if(layer.matches(":popover-open"))layer.hidePopover();
+      layer.replaceChildren();
+      banner.classList.remove("placing");
+      if(s===state && s.pendingTrophies?.[0]===id){
+        s.pendingTrophies.shift();
+        save();
+        renderCabinet();
+        if(!$("greenhouse").open)paintScene();
+        renderPrize();
+        if(panel.open && screen==="awards")renderPanel();
+      }
+    }
+  }
+}
 function dispatch(action,petHold=false) {
   const result=activity.perform(s,action,Date.now(),petHold);
   if(!result) return false;
@@ -1063,6 +1212,7 @@ function dispatch(action,petHold=false) {
   if(type==="kit" || type==="pairCare") for(const c of s.cats) if(c.love) petSteps.delete(c.id);
   if(type==="kit") notify("All cats have been fed and petted.");
   if(type==="buy" && key==="room") notify(roomName(s.roomCount)+" is open!");
+  announceAwards(result.awards);
   save();
   render();
   if(type==="buy"&&key==="garden") GardenUI.unlock();
@@ -1077,9 +1227,6 @@ function dispatch(action,petHold=false) {
     jukebox.cue("breed");
   }
   if(result.matched) notify(s.targetSticky?"A kitten matches your breeding goal!":"You reached your breeding goal!");
-  if(result.awards.length) achievementChime();
-  for(const i of result.awards) notify(achievements[i][0],true);
-  if(result.awards.length && allAchievementsEarned(s)) notify("All achievements earned!",true);
   if(type==="adopt" && birth.length) nextBirth();
   if(result.won) {
     detail.close();
@@ -1094,6 +1241,10 @@ function replaceGame(data) {
   cancelPet();
   stopScene();
   activity.care.clear();
+  if(prizeFlight){
+    prizeFlight.cancelled=true;
+    prizeFlight.animation?.cancel();
+  }
   s=data;
   GardenUI.reset();
   backfillAchievements(s,Date.now());
@@ -1336,8 +1487,18 @@ document.addEventListener("click",event=>{
       if(key===undefined){
         const tips=regulars(s).map((_,i)=>guestTip(s,i));
         tipSlot=tips.find(t=>t?.ready)?.slot??tips.find(Boolean)?.slot??0;
-      }else tipSlot=id;
+      }else{
+        if(!Number.isInteger(id)||id<0||id>=regularCount(s))break;
+        tipSlot=id;
+      }
       openPanel("tips");break;
+    case "shopGene": {
+      const offer=missingGeneOffer(s);
+      if(offer)selectedSex[offer.key]=offer.sex;
+      openPanel("shop");
+      panel.querySelector(".genePick")?.scrollIntoView({block:"center"});
+      break;
+    }
     case "hintShop":openPanel("shop",key);break;
     case "claimTip": {
       const tip=guestTip(s,id);
@@ -1437,6 +1598,7 @@ document.addEventListener("click",event=>{
     case "carriers": showCarriers=!showCarriers;renderPanel();break;
     case "explainGenes": showGenes(key);break;
     case "help": help();break;
+    case "guestWishes": guestTab=id;guestPageIndex=0;openPanel("guests");break;
     case "guest": guestTab=id;guestPageIndex=0;renderPanel();break;
     case "archive": guestTab=3;archivePage=0;openPanel("guests");break;
     case "guestPage": guestPageIndex=id;renderPanel();break;
@@ -1478,8 +1640,9 @@ document.addEventListener("click",event=>{
       catPage=0;renderPanel();break;
     }
     case "shopTab": shopTab=key;renderPanel();panel.scrollTop=0;break;
+    case "placePrize": if(event.detail<2)placePrize(button);break;
     case "awards":
-      awardGroup=button.id==="trophies"&&awardCount(s)?achievementGroups.length:0;
+      awardGroup=button.id==="trophies"&&placedTrophies(s).length?achievementGroups.length:0;
       openPanel("awards");break;
     case "awardsTab": awardGroup=id;renderPanel();panel.scrollTop=0;break;
     case "albumPage": albumPage=id;renderPanel();panel.scrollTop=0;break;

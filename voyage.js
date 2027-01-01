@@ -39,6 +39,11 @@ window.BayUI=(()=>{
     if(!coffeeLevel(s))return;
     tab="coffee";ticket=0;layers=servedNote="";openPanel("bay");
   }
+  function completeOrder(){
+    const earned=backfillAchievements(s,Date.now());
+    announceAwards(earned);
+    save();jukebox.cue("serve");render();
+  }
   function handle(key,value){
     if(!coffeeLevel(s))return;
     const id=Number(value);
@@ -52,12 +57,12 @@ window.BayUI=(()=>{
       case "solve":
         if(!Bay.solve(s,layers)){servedNote="Check the crossed clues and undo a layer.";break;}
         servedNote="Puzzle solved! +12 coins";
-        layers="";save();jukebox.cue("serve");render();return;
+        layers="";completeOrder();return;
       case "serve":{
         const pay=Bay.serve(s,ticket,layers);
         if(!pay){servedNote="Check the order of the layers. Undo the last pour and try again.";break;}
         servedNote=Bay.drinks[ticket][2]+" loved it! +"+pay+" coins";
-        layers="";ticket=Bay.tickets(s.bay)[0];save();jukebox.cue("serve");render();return;
+        layers="";ticket=Bay.tickets(s.bay)[0];completeOrder();return;
       }
     }
     renderPanel();
