@@ -8,15 +8,15 @@
   <link rel="stylesheet" href="style.css?v=5-shop-rotation">
   <script defer src="genetics.js?v=5-shop-hair"></script>
   <script defer src="cats.js?v=5-orange"></script>
-  <script defer src="game.js?v=rose1"></script>
+  <script defer src="game.js?v=play1"></script>
   <script defer src="garden.js?v=rose1"></script>
   <script defer src="bay.js?v=rose1"></script>
-  <script defer src="scene.js?v=rose1"></script>
-  <link rel="stylesheet" href="studio.css?v=fit1">
+  <script defer src="scene.js?v=play1"></script>
+  <link rel="stylesheet" href="studio.css?v=play1">
   <link rel="stylesheet" href="bay.css?v=fit1">
-  <script defer src="assets/harbor.js?v=gate1"></script>
-  <script defer src="sound.js?v=gate1"></script>
-  <script defer src="ui.js?v=gate1"></script>
+  <script defer src="assets/harbor.js?v=play1"></script>
+  <script defer src="sound.js?v=play1"></script>
+  <script defer src="ui.js?v=play1"></script>
   <script defer src="voyage.js?v=rose1"></script>
   <link rel="stylesheet" href="garden.css?v=gate1">
   <script defer src="greenhouse.js?v=gate1"></script>
@@ -32,7 +32,7 @@
         <div id="meals" aria-hidden="true"></div>
         <div id="toy">
           <div id="ball"></div>
-          <button id="spoonButton" data-action="spoon" aria-label="Let a kitten knock the teaspoon off the table" title="Play with the teaspoon" hidden></button>
+          <button id="spoonButton" data-action="spoon" aria-label="Play Teaspoon Tunes" title="Teaspoon Tunes" hidden></button>
         </div>
         <button id="careKitButton" type="button" data-action="kit" aria-label="Care for all cats" title="Café Care Kit · Care for all cats" hidden disabled></button>
         <div class="camera">
@@ -57,12 +57,27 @@
       <div class="drawerTitle"><h1>Kitties <b>2</b></h1><button popovertarget="drawer" popovertargetaction="hide" aria-label="Close menu">×</button></div>
       <nav id="roomNav" aria-label="Café controls"></nav>
       <button id="bayDoor" data-action="bay"></button>
+      <div id="playDoors"><button data-action="roll">Yarn Rally</button><button data-action="spoon">Teaspoon Tunes</button></div>
       <button id="gardenDoor" data-action="roses" hidden></button>
       <nav id="menu" aria-label="Café menu"></nav>
       <aside id="advice"></aside>
     </aside>
   </main>
   <section id="expedition" hidden aria-label="Fishing trip"></section>
+  <dialog id="playTable" aria-labelledby="playTitle">
+    <div class="playHead"><button id="leavePlay">‹ Café</button><strong id="playTitle"></strong><span id="playLives"></span></div>
+    <div id="playBoard">
+      <div id="playWorld"></div>
+      <div id="playCups"></div>
+      <div id="playSpark"></div>
+    </div>
+    <div id="playInfo">
+      <div id="playScore"></div>
+      <button id="playSound" aria-label="Game audio"></button>
+      <strong id="playHint" role="status"></strong>
+      <button id="playStart" class="primary">Start</button>
+    </div>
+  </dialog>
   <dialog id="greenhouse" aria-label="Rose Garden">
     <div id="gardenView"></div>
     <div id="gardenHUD"></div>
