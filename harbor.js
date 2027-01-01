@@ -2,7 +2,7 @@ import {gardenBeat,gardenSeats,gardenPath} from './garden-pose.mjs'
 import {paintFur,specialFur} from './coats.mjs'
 import {cafeFrame,gardenFrame,floorDepth,floorRow} from './framing.mjs'
 import * as T from 'three'
-import {advancePose,headAngles,pawStep,livingPose,pairGait} from './pose.mjs'
+import {advancePose,headAngles,pawStep,livingPose,pairGait,batPose,tablePounce} from './pose.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -152,7 +152,7 @@ function regular(p,x,i){
   }
   cup(p,x,1.36,-2.36,ivory)
 }
-let mat,feeding,room,boat,yarn,spoon,key,particles,glints,steam,beacon,lanterns
+let mat,feeding,room,boat,yarn,yarnShade,spoon,key,particles,glints,steam,beacon,lanterns
 // Decoration is deterministic and never consumes the game's random draws.
 function timber(p,night,dusk){
   const floor=painted(p,60,48.95,0,.001,19.93,ctx=>{
@@ -500,6 +500,8 @@ function harbor(s){
   box(feeding,wood,-6.76,.083,5.01,2.18,.16,1.12,.07)
   dish(feeding,-6.96,.16,5.01,rose);dish(feeding,-6.08,.16,5.01,teal)
   bake(feeding)
+  yarnShade=group(p)
+  shadow(yarnShade,0,0,.39,.39)
   yarn=group(p)
   const color=['#f25c58','#427ddb','#ffa770','#e6ddfa'][s.ballColor]
   oval(yarn,color,0,0,0,.365)
@@ -718,14 +720,19 @@ function poseLegs(m,strike,bob,lift=0,life){
   const {walk,nap,cycle}=m
   for(const {d,front,thigh,shin,paw} of m.feet){
     const step=pawStep(cycle,front,d>0)
+    const bat=front&&life?.bat?.side===d?life.bat:null
     const swat=front&&d<0?(strike ? .29*strike : .38*lift):0
     const guard=front&&life?Math.max(0,d*life.guard):0
     const tap=guard?life.tap:0
     const raise=front&&life?(d<0?life.left:life.right):0
     const stretch=life?.stretch||0
     const px=d*(front?.24+.035*walk:.495-.185*walk)
-    const pz=.1*guard+.49*tap+(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat+.24*raise+(front?.52:-.14)*stretch
-    const py=.145+guard*(.34-.095*(life?.height||0))+.05*(guard-tap)+walk*step.lift+swat+raise*(.24+.52*(life?.wash||0))
+    let pz=.1*guard+.49*tap+(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat+.24*raise+(front?.52:-.14)*stretch
+    let py=.145+guard*(.34-.095*(life?.height||0))+.05*(guard-tap)+walk*step.lift+swat+raise*(.24+.52*(life?.wash||0))
+    if(bat){
+      pz=lerp(pz,bat.forward,bat.weight)
+      py=lerp(py,bat.height,bat.weight)
+    }
     const az=front?.35+.105*walk+.12*tap:-.063-.442*walk
     const ay=(front?.68:.46)+(front?.26:.48)*walk+bob+(front?-.29:.41)*stretch-(front?.19:.09)*(life?.bow||0)
     const ky=(ay+py)*.5-.105*guard+.05*tap
@@ -899,6 +906,8 @@ function frame(s,cats,selected,activity,now){
   }
   const fitInset=insetFor(cats,activity.compact)
   const boardScale=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)
+  // Keep the drop close to the table even when the phone layout deepens the floor.
+  activity.spoonRow=floorRow(1.15+Math.min(1.3,framing.depth*.15),framing.depth)
   activity.fitPair=(mid,u)=>roomX(mapX(worldX(mid),fitInset)+(u-mid)*.136*boardScale,fitInset)/.136+50
   if(activity.time>=nextWalk && !focus && !s.reduced && !drag && !activity.run){
     nextWalk=activity.time+8500+Math.random()*8000
@@ -937,7 +946,18 @@ function frame(s,cats,selected,activity,now){
     const a=activity.actions.get(c.id),type=a?.type,play=activity.busy(c.id,now)==='play'
     const [u,v]=activity.position(c,now)
     let x=mapX(worldX(u),fitInset),z=worldZ(v)
-    const lift=Math.max(0,Math.min(1,(49-v)/9))
+    const run=activity.run,pass=play&&activity.swat(c.id)
+    const table=play&&run.spoon&&run.id===c.id
+    const elapsed=play?activity.time-run.at:0
+    const ms=elapsed-(table?spoonTap:pass?.at||0)
+    const beat=table||pass?toyBeat(ms):null
+    let origin=null
+    if(beat){
+      if(ms<0)origin=table?run.start:pass.start
+      else origin=pass&&run.spoon?pass.start:home(c,now,activity.compact)
+    }
+    const travel=table?smoothToy(Math.min(elapsed,run.duration-elapsed)/725):beat?.plant||0
+    const lift=Math.max(0,Math.min(1,(49-(origin?.[1]??v))/9))*(1-travel)
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
     const sizeBoost=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)*(1-lift)
     const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)*sizeBoost
@@ -956,19 +976,41 @@ function frame(s,cats,selected,activity,now){
       const heading=Math.atan2(endX-startX,worldZ(a.target[1])-worldZ(a.from[1]))
       gait=pairGait(activity.time,a,life.turn,heading)
     }
-    const run=activity.run,pass=play&&activity.swat(c.id)
-    if(pass){
-      // The room grows deeper on phones. Aim the left forepaw in world units,
-      // not a percentage of the floor, and face the toy through contact.
-      const ms=activity.time-run.at-pass.at
-      const t=Math.max(0,Math.min(1,1+ms/650,1-(ms-140)/600))
-      const weight=t*t*(3-2*t)
-      const yaw=pass.dir*.93
-      const reach=.77*scale+(run.spoon?.04:.24)
-      const tx=worldX(pass.from[0])-sin(yaw)*reach+cos(yaw)*.24*scale
-      const tz=worldZ(pass.from[1])-(run.spoon?0:.72)-cos(yaw)*reach-sin(yaw)*.24*scale
-      x+=(tx-x)*weight;z+=(tz-z)*weight
-      if(ms>=-310&&ms<=150)gait={yaw,step:Math.max(0,Math.min(1,-ms/310))}
+    let facing=0,aimYaw=0
+    if(table||pass){
+      const dir=table?(run.spoon.home[0]>480?-1:1):pass.dir
+      const bat=batPose(beat,dir,!!run.spoon,table,scale)
+      const sx=mapX(worldX(origin[0]),fitInset),sz=worldZ(origin[1])
+      const spotX=worldX(table?run.spoon.home[0]/9.6:pass.from[0])
+      const spotZ=table?-2.04:worldZ(pass.from[1])-(run.spoon?0:.72)
+      if(table){
+        // Approach the edge, spring to the teaspoon, then land beside the table.
+        const watching=travel
+        const jump=tablePounce(ms,scale)
+        x=lerp(lerp(sx,spotX-dir*1.35,watching),spotX-bat.dx,jump.reach)
+        z=lerp(lerp(sz,-1.05,watching),spotZ-bat.dz,jump.reach)
+        life.jump=jump.lift
+        life.bow+=.66*jump.brace
+        const follow=watching*smoothToy((ms-100)/480)
+        life.look+=follow*limit((worldX(run.spoon.x/9.6)-x)*.24,.59)
+        life.pitch+=follow*.35
+        life.face=watching
+      }else{
+        // Solve once from the starting point to the paw target. In particular
+        // never interpret the illustrated cat's hop as a change of floor depth.
+        x=lerp(sx,spotX-bat.dx,beat.plant)
+        z=lerp(sz,spotZ-bat.dz,beat.plant)
+        life.pitch+=.33*beat.focus
+        life.face=beat.focus
+      }
+      facing=beat.focus;aimYaw=bat.yaw
+      if(beat.raise||beat.reach||beat.follow)life.bat=bat
+      life.bow+=.42*beat.crouch+.22*beat.reach
+      life.wag+=dir*(.37*beat.crouch-.3*beat.follow)
+      life.tilt+=dir*(.09*beat.raise-.06*beat.follow)
+      life.shift+=.08*beat.reach-.06*beat.crouch
+      life.twitch+=.14*beat.follow
+      if(facing)gait={yaw:aimYaw,step:1-facing}
     }
     advancePose(m,x,z,activity.time,scale,sleep,s.reduced,gait)
     if(nature===0&&!a&&!play&&!s.reduced)life.look=limit((cursor-x)*.065,.19)
@@ -986,19 +1028,18 @@ function frame(s,cats,selected,activity,now){
     }
     if(!adult(c,now)&&!s.reduced){
       life.tilt+=.09*m.walk*sin(m.cycle*tau)
-      life.jump+=.085*m.walk*Math.abs(sin(m.cycle*tau))
+      if(!table)life.jump+=.085*m.walk*Math.abs(sin(m.cycle*tau))
     }
     const love=type==='love',eat=type==='food' && m.walk<.25
     const q=t+c.id*2.7
-    // Only the active striker lifts a paw.
-    const contact=pass?pass.at:run?.id===c.id?(run.spoon?spoonTap:run.contact):null
-    const strike=!play?0:run.reduced?.72:contact==null?0:
-      Math.max(0,1-Math.abs(activity.time-run.at-contact)/245)
-    const swat=strike*strike*(3-2*strike)*(pass&&run.spoon?.36:1)
-    const leap=swat*.14*m.walk
-    m.root.position.set(x,.072+leap+lift*(activity.run?.spoon && activity.run.id===c.id?1.32:perch),Math.max(-2.87,z))
+    const swat=!play||beat ? 0 : run.reduced ? .72 : smoothToy(1-Math.abs(elapsed-run.contact)/245)
+    m.root.position.set(x,.072+lift*perch,Math.max(-2.87,z))
     m.root.scale.setScalar(scale)
     poseBody(m,q,sleep,eat,love,swat,s.reduced,null,life)
+    if(facing){
+      const delta=aimYaw-m.yaw
+      m.body.rotation.y+=facing*Math.atan2(sin(delta),cos(delta))
+    }
     m.meal.visible=eat && (v<92||u>4||a.instant)
     m.ring.visible=selected===c.id&&!focus&&!document.body.classList.contains('quiet')
     m.hearts.visible=love||life.joy>.15
@@ -1051,9 +1092,11 @@ function frame(s,cats,selected,activity,now){
     const above=bottom*h>h-(w<=640||h<=520?105:128)
     if(el.classList.contains('above')!==above)el.classList.toggle('above',above)
   }
-  yarn.visible=s.ballOut
+  yarnShade.visible=yarn.visible=s.ballOut
   const [bx,by]=activity.ball
-  yarn.position.set(worldX(bx),.43,worldZ(by)-.72)
+  yarn.position.set(worldX(bx),.43+activity.ballLift,worldZ(by)-.72)
+  yarnShade.position.set(yarn.position.x,.066,yarn.position.z)
+  yarnShade.scale.setScalar(1-.48*activity.ballLift)
   yarn.rotation.z=-activity.angle*PI/180
   if(yarn.visible)project($('tapYarn'),...yarn.position.toArray())
   const remaining=activity.run?.spoon?activity.run.duration-(activity.time-activity.run.at):Infinity
@@ -1061,8 +1104,8 @@ function frame(s,cats,selected,activity,now){
   spoon.scale.setScalar(Math.min(1,Math.abs(remaining-250)/250))
   const fall=move?Math.min(1,Math.max(0,(activity.time-activity.run.at-spoonTap)/(spoonLand-spoonTap))):0
   spoon.position.set(worldX((move?.x??spoonHome(regularCount(s))[0])/9.6),
-    1.43-1.335*fall*fall,move?-2.04+(worldZ(move.y/5.7)+2.04)*fall:-2.04)
-  spoon.rotation.set(0,move?move.angle*PI/180:.33,fall*2*PI)
+    1.43-1.335*fall*fall+(move?move.lift:0),move?lerp(-2.04,worldZ(fall<1?move.row:move.y/5.7),fall):-2.04)
+  spoon.rotation.set(0,move ? .33-(move.angle+8)*PI/180 : .33,fall*2*PI+(move?move.lift*2:0))
   if(regularCount(s))project($('tapSpoon'),...spoon.position.toArray())
   const targetCabinet=$('trophies')
   project(targetCabinet,cabinet.x,cabinet.y,cabinet.z+.24)

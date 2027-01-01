@@ -1481,10 +1481,12 @@ test("Yarn passes reach distinct awake cats and land without changing care",()=>
     equal(room.ball,p.from);
     equal(room.swat(p.id),p);
     room.frame(s,clock,200);
-    expect(room.ball[1]<Math.max(p.from[1],p.to[1]));
+    expect(room.ballLift>0);
+    expect(room.ball[1]>=Math.min(p.from[1],p.to[1])&&room.ball[1]<=Math.max(p.from[1],p.to[1]));
   }
   room.frame(s,clock,2000);
   equal(room.ball,passes.at(-1).to);
+  equal(room.ballLift,0);
   expect(!room.run);
   equal(JSON.stringify(s),original);
   room.play(s.cats,clock,true,false,null,true);

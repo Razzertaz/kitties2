@@ -144,7 +144,30 @@ poseTest("Body markings differ from the face, keep points pale and reserve white
 });
 
 
-const {livingPose,pairGait}=require("./pose.mjs");
+const {livingPose,pairGait,batPose,tablePounce}=require("./pose.mjs");
+poseTest("Toy strikes lead with a raised paw and meet the spoon at table height for every size",()=>{
+  const beat=vm.runInContext("toyBeat",context);
+  for(const size of [.55,.75,1,1.12,1.62]){
+    for(const dir of [-1,1]){
+      const hit=batPose(beat(0),dir,true,true,size);
+      const raised=batPose(beat(-120),dir,true,true,size);
+      assert.ok(raised.height>hit.height&&raised.forward<hit.forward);
+      assert.ok(Math.abs(.072+size*(tablePounce(0,size).lift+hit.height)-1.43)<1e-6);
+      assert.equal(tablePounce(410,size).lift,0);
+      assert.equal(beat(-100).plant,1);
+      assert.equal(beat(150).plant,1);
+      assert.equal(beat(740).plant,0);
+    }
+    const a=batPose(beat(0),-1,false,false,size),b=batPose(beat(0),1,false,false,size);
+    assert.equal(a.dx,-b.dx);assert.equal(a.dz,b.dz);
+  }
+});
+poseTest("Yarn bounces decay vertically before a grounded roll",()=>{
+  const bounce=vm.runInContext("toyBounce",context);
+  assert.equal(bounce(0),0);
+  assert.ok(bounce(.185)>bounce(.475)&&bounce(.475)>0);
+  for(const t of [.6,.8,1])assert.equal(bounce(t),0);
+});
 poseTest("Playmates take turns and meet at each beat with mirrored paws and planted hips",()=>{
   const exchange=vm.runInContext("pawExchange",context);
   for(const height of [-1,0,1]){
