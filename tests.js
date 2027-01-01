@@ -123,6 +123,49 @@ test("Recessive pattern and colorpoint achievements require the specified parent
   ]);
   expect(earnedAward(s,42) && earnedAward(s,43) && earnedAward(s,44));
 });
+test("The menu recommends current shop genes missing across all rooms and kittens",()=>{
+  const s=fresh();
+  equal(missingGeneOffer(s),null);
+  s.born=1;
+  for(let seed=0;seed<72;seed++){
+    s.seed=seed;
+    const offer=missingGeneOffer(s);
+    expect(offer && !s.cats.some(c=>c.g[offer.i].includes(offer.allele)));
+    expect(genesForSex(shopGenes(s,offer.key),offer.sex)[offer.i].includes(offer.allele));
+    equal(offer.cost,purchase(s,offer.key).cost);
+  }
+  s.born=0;
+  s.cats[0].g=genes("Bb Dd Aa Ll Ss o- Pp Cc");
+  s.target=4*pageSize;
+  const pick=missingGeneOffer(s);
+  equal([pick.key,pick.sex,pick.allele],["Saffron","female","O"]);
+  s.hints=false;
+  equal(missingGeneOffer(s),null);
+  s.hints=true;
+  s.roomCount=2;
+  s.cats.push({...s.cats[1],id:3,room:2,adultAt:clock+5000,g:full});
+  equal(missingGeneOffer(s),null);
+  s.cats.pop();
+  s.target=0;
+  equal(missingGeneOffer(s),null);
+  s.target=4*pageSize;
+  s.roomCount=1;
+  while(free(s))s.cats.push({...s.cats[0],id:s.cats.length+1});
+  equal(missingGeneOffer(s),null);
+});
+test("Saved coffee, mission and garden milestones unlock once without revealing special cats",()=>{
+  const s=roseCafe();
+  s.owned.push(...regularUpgrades,"coffee1");
+  s.bay={orders:Bay.drinks.map(()=>1),specials:1};
+  s.tipSteps=[8,8,8];
+  s.garden.born=49;
+  const first=backfillAchievements(s,clock);
+  for(let i=60;i<=64;i++)expect(first.includes(i)&&!specialAward(i));
+  expect(!earnedAward(s,65));
+  s.garden.born++;
+  equal(backfillAchievements(s,clock+1),[65]);
+  equal(backfillAchievements(s,clock+2),[]);
+});
 test("Corner advice uses current cat names, care state and live progression",()=>{
   const s=fresh();
   const ids=s.cats.map(cat=>cat.id);
@@ -1739,7 +1782,7 @@ test("A Full House requires a litter of exactly three kittens",()=>{
 });
 test("Expanded achievement IDs and progress match the original save format",()=>{
   const s=bigCafe(150);
-  equal(achievements.length,60);
+  equal(achievements.length,66);
   equal(progress(s).length,achievements.length);
   equal(achievements[16][0],"Every Color in the Harbor");
   for(const id of ["27","28","29","30"]) expect(Object.hasOwn(s.awards,id));
@@ -1805,7 +1848,7 @@ test("The last achievement completes the medal and survives reload",()=>{
   const s=fresh();
   photos(s,480);
   // Previously earned goals remain earned even if their live criteria no longer hold.
-  for(let i=0;i<achievements.length-1;i++) s.awards[awardId(i)]=clock;
+  for(let i=0;i<achievements.length;i++) if(i!==59)s.awards[awardId(i)]=clock;
   equal(awardCount(s),achievements.length-1);
   expect(!allAchievementsEarned(s));
   const dad=genes("Bb Dd Aa Ll Ss O- Pp Cc");
@@ -1814,7 +1857,7 @@ test("The last achievement completes the medal and survives reload",()=>{
   const litter=Array.from({length:3},()=>({cat:{g:tortiePoint,sex:"female",parents:[{g:dad,sex:"male"},{g:mom,sex:"female"}]}}));
   s.specialCats.stardust={name:"Nova",g:[...tortiePoint],sex:"female",at:clock,special:"stardust"};
   const result=finish(s,clock+1,litter);
-  equal(result.awards,[achievements.length-1]);
+  equal(result.awards,[59]);
   expect(allAchievementsEarned(s));
   const loaded=decode(JSON.stringify(s),clock+2);
   expect(loaded && allAchievementsEarned(loaded));
@@ -1981,6 +2024,7 @@ test("Coffee upgrades reduce each café guest timer in order",()=>{
   expect(purchase(s,"coffee2").reason==="Requires Freshly Brewed Coffee");
   unchanged(s,()=>action(s,"buy",{key:"coffee2"}));
   action(s,"buy",{key:"coffee1"});
+  expect(earnedAward(s,60));
   expect(cafe(s).includes('class="coffee"'));
   equal(coffeeLevel(s),1);
   expect(cafeVisitMs(s)===30000);
@@ -2132,7 +2176,7 @@ test("Floor walks respect reduced motion and occupied seats",()=>{
   expect(!room.stroll(s,c,clock,42,96));
 });
 
-test("Guest hints require a seated guest and pay only once per seat and step",()=>{
+test("Guest missions require a seated guest and pay only once per seat and step",()=>{
   const s=bigCafe(3);
   equal(guestTip(s,0),null);
   unchanged(s,()=>action(s,"claimTip",{slot:0,step:0}));
@@ -2168,7 +2212,9 @@ test("All guest trails reach the endgame, including garden-only births",()=>{
         s.garden.born=tip.goal;
       }
       const coins=s.coins;
-      expect(claimTip(s,slot,step));
+      const result=action(s,"claimTip",{slot,step});
+      expect(result);
+      equal(result.awards.includes(63),slot===2 && step===7);
       equal(s.coins,coins+tip.pay);
     }
     equal(guestTip(s,slot),null);
@@ -2288,7 +2334,9 @@ test("Only invited, cared-for and available adults breed, with one baby per roun
   unchanged(s,()=>attempt(0));
   action(s,"garden",{key:"pause"});
   feedPair(s,3,4);
-  const born=attempt(.149).babies;
+  const delivery=attempt(.149);
+  expect(delivery.awards.includes(64));
+  const born=delivery.babies;
   equal(born.length,1);
   equal(born[0].cat.parents.map(p=>p.id),[1,2]);
   equal(s.garden.nursery,[7]);
@@ -2472,7 +2520,7 @@ test("Every award has one category, a distinct badge and a matching shelf silhou
     return art;
   });
   equal(new Set(images).size,achievements.length);
-  for(let i=50;i<achievements.length;i++){
+  for(let i=50;specialAward(i);i++){
     equal(awardArt(i,false),awardArt(50,false));
     expect(images[i].includes("special-cat-art"));
   }
@@ -2484,6 +2532,22 @@ test("Every award has one category, a distinct badge and a matching shelf silhou
   expect(awardArt(41,true).includes("#76ddff"));
   expect(awardArt(46,true).includes("#76ddff"));
 });
+test("Trophies keep unique shelf and crown positions across save order and reload",()=>{
+  const s=fresh();
+  equal(new Set(trophySlots.map(t=>t.row+"/"+t.col)).size,achievements.length);
+  equal(trophySlots.filter(t=>t.row<0).length,6);
+  for(const {row,col} of trophySlots)expect(row>=-1&&row<6&&col>=0&&col<(row<0?6:trophyColumns));
+  s.awards={"01":clock,"48":clock+1,"61":clock+2};
+  const fixed=placedTrophies(s).find(t=>t.index===60);
+  s.pendingTrophies=["01","48"];
+  const loaded=decode(JSON.stringify(s),clock+3);
+  equal(placedTrophies(loaded),[fixed]);
+  loaded.pendingTrophies.shift();
+  equal(placedTrophies(loaded).find(t=>t.index===60),fixed);
+  expect(!validGame({...s,pendingTrophies:["02"]}));
+  expect(!validGame({...s,pendingTrophies:["01","01"]}));
+  expect(cabinetArt(trophyList(s)).includes('class="prizeCup"'));
+});
 test("The trophy cabinet fills one place per earned award",()=>{
   const s=fresh();
   equal(trophyList(s),[]);
@@ -2491,7 +2555,8 @@ test("The trophy cabinet fills one place per earned award",()=>{
     s.awards[awardId(i)]=clock+i;
     equal(trophyList(s).length,i+1);
   });
-  equal(trophyList(s).length,60);
+  equal(trophyList(s).length,66);
+  equal(trophyColumns*6+crownAwards.length,achievements.length);
 });
 test("Play partners stay at their meeting points during all three taps",()=>{
   const s=fresh(),room=new RoomActivity();

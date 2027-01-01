@@ -76,7 +76,6 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 @keyframes hold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 #profile .carePop{top:-65%;left:0}
 body>#notice:not(:empty){bottom:calc(88px + var(--edge))}
-body>#notice.achievement-notice:not(:empty){top:calc(54px + var(--edge));bottom:auto}
 #drawer{position:fixed;inset:max(var(--edge),env(safe-area-inset-top)) auto auto max(var(--edge),env(safe-area-inset-left));margin:0;width:min(380px,100vw - 20px);padding:16px;max-height:calc(100dvh - 2 * var(--edge));background:var(--light);color:var(--plum);border:1px solid #fffaf0;border-radius:24px;box-shadow:0 16px 70px #1b272755;overscroll-behavior:contain}
 #drawer::backdrop{background:#143f4138}
 .drawerTitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -93,9 +92,13 @@ h1 b{display:grid;place-items:center;transform:rotate(9deg);color:#542d20;backgr
 #menu button:hover{background:#ffe5b9}
 #menu svg{width:27px}
 #menu small{display:block;margin-top:3px;font-size:12px}
-#advice{margin-top:14px;font-size:14px;justify-content:space-between;text-align:left;padding:10px;gap:8px;background:#ffedc9}
+#advice{flex-wrap:wrap;margin-top:14px;font-size:14px;justify-content:space-between;text-align:left;padding:10px;gap:8px;background:#ffedc9}
 #advice svg{width:20px}
 #advice button{padding:6px 9px;max-width:44%;overflow-wrap:anywhere;line-height:1.2}
+#advice .geneOffer{flex:0 0 100%;display:flex;align-items:center;gap:8px;padding-top:9px;border-top:1px solid #dcb987}
+#drawer .geneOffer .price{display:inline-flex;align-items:center;gap:2px}
+.bases .genePick{border:2px solid #267661;background:#eef7e9;scroll-margin-block:70px}
+.bases .genePick small{color:#205c54;font-weight:700}
 #advice strong{white-space:nowrap}
 .task{flex:1;min-width:0}
 .task b,.task span{display:block}
@@ -321,10 +324,10 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 #nameTagForm label{font:700 18px Fraunces,Georgia,serif}
 #newName{width:min(100%,350px);min-width:0;padding:12px 14px;background:#ffebbb;color:#57341d;border:3px double #b4743b;border-radius:22px;font:700 20px Fraunces,Georgia,serif;text-align:center}
 #newName[aria-invalid=true]+small{color:#9e3632}
-#notice:not(:empty):not(.achievement-notice){display:flex;align-items:center;gap:10px;background:#174c49;color:#fff4db;box-shadow:0 6px 24px #25183142;border:1px solid #ffe4ac;line-height:1.2}
+#notice:not(:empty){display:flex;align-items:center;gap:10px;background:#174c49;color:#fff4db;box-shadow:0 6px 24px #25183142;border:1px solid #ffe4ac;line-height:1.2}
 #notice>span>svg{width:22px}
 @media(prefers-reduced-motion:no-preference){
- body:not(.reduced) #notice:not(:empty):not(.achievement-notice)>span{animation:noteIn .23s ease-out}
+ body:not(.reduced) #notice:not(:empty)>span{animation:noteIn .23s ease-out}
 }
 @keyframes noteIn{from{opacity:0;transform:translateY(6px)}}
 
@@ -357,13 +360,13 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 .awardNav button>svg{width:20px;height:20px;flex:none}
 .grid.cabinet{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:#773e2e;border:8px solid #81452d;border-radius:18px;overflow:hidden}
 .grid.cabinet .tile{position:relative;border:0;border-radius:0;padding:16px 10px;box-shadow:inset 0 2px 6px #34142f55;background:radial-gradient(ellipse at 50% 0%,#417d6a,#174942);color:#fff3d4;border-bottom:10px solid #bc774b}
-.grid.cabinet .locked{background:radial-gradient(ellipse at 50% 0%,#644452,#3f3440)}
+.grid.cabinet .locked{background:linear-gradient(#454649,#303236);color:#d1d1d1;filter:grayscale(1);border-bottom-color:#777}
 .grid.cabinet small{color:#ffe0a2}
 .grid.cabinet .badge{background:radial-gradient(circle,#fff5db 36%,var(--medal) 76%);border-color:#ffdd85;box-shadow:0 6px 12px #160f2066,inset 0 3px 7px #fff4bb}
-.grid.cabinet .locked .badge{background:#e6d9cd;border-color:#967e80;box-shadow:inset 0 3px 7px #54364266}
+.grid.cabinet .locked .badge{opacity:.48;background:#c6c6c6;border-color:#888;box-shadow:inset 0 3px 7px #54364266}
 .grid.cabinet .badge>svg{filter:drop-shadow(0 2px 1px #35162338)}
 .grid.cabinet .tile:not(.locked) small{margin-top:auto;color:#ffe1a3}
-.grid.cabinet .locked small{color:#eed6ce}
+.grid.cabinet .locked small{color:#c0c0c0}
 .shelfTitle{margin:8px 0 12px;font-size:17px}
 .grid.cabinet .tile>span{font-size:13px}
 .grid.cabinet progress{margin-top:auto;max-width:145px}
@@ -463,6 +466,34 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 #scene #trophies{position:absolute;left:95%;top:16%;width:9%;height:auto;min-width:0;min-height:0;padding:0;transform:translate(-50%,-50%);border:0;background:transparent;box-shadow:none;z-index:12;line-height:0}
 #trophies svg{width:100%;height:auto}
 #scene #trophies:is(:hover,:focus-visible){outline:2px solid #ffdf86;outline-offset:2px;border-radius:6px}
+
+/* The trophy stays available independently of short-lived café notices. */
+#awardBanner:empty,.quiet #awardBanner:not(:empty){display:none}
+#awardBanner:not(:empty){position:fixed;top:calc(58px + var(--edge));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;text-align:left;gap:12px;width:max-content;max-width:min(94vw,410px);
+  padding:8px 16px 8px 9px;border-radius:20px;z-index:302;pointer-events:none;
+  background:linear-gradient(115deg,#fff1bc,#fff8e6 62%);color:#55341e;border:2px solid #d5a042;
+  box-shadow:inset 0 0 0 2px #fffceb,0 6px 20px #39220d38;line-height:1.2}
+#awardBanner small,#awardBanner strong,#awardBanner span{display:block}
+#awardBanner small{text-transform:uppercase;font-size:11px;letter-spacing:.07em;color:#876128;font-weight:800}
+#awardBanner strong{font:700 18px/1.1 Fraunces,Georgia,serif;margin:3px 0}
+#awardBanner span{font-size:12px;color:#67411d}
+#awardBanner button{flex:none;padding:0;width:62px;height:62px;border-radius:50%;pointer-events:auto;
+  border:2px solid #e8bd5b;background:radial-gradient(#43796b,#103c39);box-shadow:0 2px 0 #976324}
+#awardBanner .prizeCup{width:53px;height:53px}
+#awardBanner.placing button{visibility:hidden}
+:is(#panel,#confirm,#detail) #awardBanner:not(:empty){position:sticky;top:auto;bottom:0;left:auto;transform:none;
+  max-width:100%;margin:12px auto 0}
+#greenhouse #awardBanner:not(:empty){top:50%;transform:translate(-50%,-50%)}
+#prizeFlight{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;
+  pointer-events:none;padding:0;border:none;margin:0;background:transparent}
+#prizeFlight>.flyingCup{position:absolute;will-change:transform;left:0;top:0;width:64px;height:64px;filter:drop-shadow(0 5px 5px #4f321955)}
+.flyingCup>.prizeCup{width:100%;height:100%}
+.prizeCabinet{position:absolute;top:6%;right:6%;width:min(40vw,40dvh,230px);filter:drop-shadow(0 8px 18px #24171866)}
+.prizeCabinet>svg{display:block;width:100%;height:auto}
+#prizeFlight i{position:absolute;margin:-15px;width:30px;height:30px;border-radius:50%;border:3px solid #ffe593;box-shadow:0 0 12px #fff8ac}
+#trophies>svg{overflow:visible}
+#trophies .prizeCup{width:24px;height:28px}
 .quiet #trophies,.closeup #trophies{display:none}
 
 #toy{z-index:61}

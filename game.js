@@ -21,9 +21,9 @@ const items={
   brush:["Grooming Brush",44,"Tap once to fill all three hearts. No need to hold the pet button."],
   ball:["Yarn Ball",48,"Set the yarn on the floor and tap it to start a game with awake cats. Earn colors through guest stories."],
   finder:["Coat Finder",300,"Find the adult pair most likely to add a new coat to your album. Use in Breeding with hints on and no active goal.",20],
-  regulars:["Café Regulars",150,"Unlock guest hints. Your first regular feeds and pets one cat at a time, starting in this room.",8],
-  regulars2:["Second Guest",250,"Unlock a second hint trail. Two guests take turns caring for one cat each.",8,"regulars"],
-  regulars3:["Third Guest",400,"Unlock album hints. Three guests take evenly spaced turns caring for cats.",8,"regulars2"],
+  regulars:["Café Regulars",150,"Unlock guest missions. Your first regular feeds and pets one cat at a time, starting in this room.",8],
+  regulars2:["Second Guest",250,"Unlock a second set of missions. Two guests take turns caring for one cat each.",8,"regulars"],
+  regulars3:["Third Guest",400,"Unlock album missions. Three guests take evenly spaced turns caring for cats.",8,"regulars2"],
   coffee1:["Freshly Brewed Coffee",150,"Open the coffee bar to serve drinks for coins. Your regulars get coffee at their tables and care for cats twice as often.",0,"regulars"],
   coffee2:["Double Espresso",300,"Serve espresso in teal cups. Your regulars now care for cats three times as often.",0,"coffee1"],
   tray:["Pair Care Tray",200,"In Breeding, feed and pet both selected parents with one tap.",8,"brush"],
@@ -122,7 +122,7 @@ const extraAchievements=[
   ["The Usual, Please","Unlock Café Regulars.",s=>[Number(s.owned.includes("regulars")),1]],
   ["A Harbor to Call Home","Complete all six Harbor Projects.",s=>[projects.filter(k=>s.owned.includes(k)).length,projects.length]],
   ["Purrfectly Dressed","Have two cats wearing accessories at once.",s=>[s.cats.filter(c=>c.wear).length,2]],
-  ["Matchmaker","Save three pairs in the Pair Journal.",s=>[s.journal.length,3]],
+  ["Perfect Pairs","Save three pairs in the Pair Journal.",s=>[s.journal.length,3]],
   ["Memories on the Wall","Display three postcards on the rail.",s=>[s.rail.length,3]],
   ["A Familiar Face","Adopt a cat from your album.",s=>[s.albumPurchases||0,1]],
   ["A Little Extra Care","Hand-feed a kitten to help it grow faster.",s=>[Number(s.cats.some(c=>c.handFed)),1]],
@@ -139,19 +139,26 @@ const extraAchievements=[
   ["All Recessive","Breed a female kitten with bb dd aa ll ss oo pp cc.",s=>[Number(s.bredGenes.includes("bb dd aa ll ss oo pp cc")),1]],
   ["All Dominant","Breed a female kitten with BB DD AA LL SS OO PP CC.",s=>[Number(s.bredGenes.includes("BB DD AA LL SS OO PP CC")),1]],
   ["A Full House","Breed a litter of three kittens at once.",s=>[Number(s.bredGoals.includes("triple-litter")),1]],
-  ...specialVariants.map(v=>[v.name,"Breed a kitten with the "+v.name+" special coat.",s=>[Number(!!s.specialCats[v.id]),1]])
+  ...specialVariants.map(v=>[v.name,"Breed a kitten with the "+v.name+" special coat.",s=>[Number(!!s.specialCats[v.id]),1]]),
+  ["Open for Coffee","Buy Freshly Brewed Coffee to open the coffee bar.",s=>[Number(coffeeLevel(s)>0),1]],
+  ["The Whole Menu","Serve all nine regular drink recipes.",s=>[Bay.variety(Bay.read(s)),Bay.drinks.length]],
+  ["Secret Ingredient","Solve a Secret menu recipe.",s=>[Bay.read(s).specials,1]],
+  ["Mission Accomplished","Claim all 24 guest mission rewards.",s=>[(s.tipSteps||[]).reduce((a,b)=>a+b,0),tipTrails.flat().length]],
+  ["First Bloom","Welcome your first kitten in Rose Garden.",s=>[s.garden?.born||0,1]],
+  ["Garden in Full Bloom","Welcome 50 kittens in Rose Garden.",s=>[s.garden?.born||0,50]]
 ];
 const milestones=[12,30,60,90,fields.length];
 const achievements=[
   ["Four Little Paws","Welcome a kitten."],["Gentle Hands","Fill 10 bowls and 10 hearts."],
   ["The Six Base Colors","Collect Black, Blue, Chocolate, Lilac, Red and Cream coats."],["It Runs in the Family","Breed a long-haired kitten from two short-haired cats."],
-  ["Hidden Color","Breed a dd kitten from two Dd parents."],["Eight of a Kind","Breed a female kitten with Bb Dd Aa Ll Ss Oo Pp Cc."],
+  ["Hidden Color","Breed a diluted kitten (dd) from two full-color carriers (Dd)."],["Eight of a Kind","Breed a female kitten with Bb Dd Aa Ll Ss Oo Pp Cc."],
   ["Lilac Love","Welcome a Lilac kitten."],["Paw Prints","Collect coats with no white, socks and a blaze."],
   ["A Good Home","Fulfill a guest request."],["Greetings from Home","Complete three guest stories."],
-  ["Room to Grow","Buy the brush, tray, bench, and basket."],["Picture Perfect","Dress a cat with a decoration on display."],
+  ["Room to Grow","Buy the Grooming Brush, Pair Care Tray, Window Bench and Large Basket."],["Picture Perfect","Dress a cat with a decoration on display."],
   ...["First Page","Harbor Views","Harbor Explorer","Coat Collector","Every Color in the Harbor"].map((name,i)=>[name,"Collect "+milestones[i]+" photos."]),
   ...extraAchievements.map(([name,desc])=>[name,desc])
 ];
+const specialAward=i=>i>=50 && i<50+specialVariants.length;
 const awardId=i=>String(i+1).padStart(2,"0");
 const earnedAward=(s,i)=>Object.hasOwn(s.awards,awardId(i));
 const awardCount=s=>achievements.filter((_,i)=>earnedAward(s,i)).length;
@@ -268,6 +275,32 @@ function pairError(s,a,b,now,care=true) {
   if(mom.restUntil>now) return mom.name+" is resting · "+restSeconds(mom,now)+"s";
   const needs=[a,b].filter(missingCare).map(c=>c.name+" needs "+[c.food?"":"food",c.love?"":"petting"].filter(Boolean).join(" and "));
   return needs.length?needs.join(". ")+".":"";
+}
+// Include kittens and cats in other rooms. A gene already in the café can be bred.
+function missingGeneOffer(s) {
+  if(!s.hints || !free(s) || s.target===null && (!s.born || s.wonAt))return null;
+  const missing=[];
+  for(const [i,locus] of [...loci].entries()){
+    const allowed=s.target===null?null:targets[s.target][i];
+    for(const allele of [locus,locus.toLowerCase()]){
+      if(s.target!==null && !allowed?.every(pair=>pair.includes(allele)))continue;
+      if(!s.cats.some(c=>c.g[i].includes(allele)))missing.push({i,allele});
+    }
+  }
+  if(!missing.length)return null;
+  let best=null;
+  for(const key of Object.keys(bases)){
+    const g=shopGenes(s,key);
+    const adds=missing.filter(({i,allele})=>g[i].includes(allele));
+    if(!adds.length)continue;
+    // A mother can pass Orange to sons as well as daughters.
+    const first=adds.find(({i})=>i===5)||adds[0];
+    const sex=first.i===5?"female":suggestedSex(s);
+    const {cost}=purchase(s,key);
+    if(!best || adds.length>best.count)
+      best={key,sex,cost,count:adds.length,...first};
+  }
+  return best;
 }
 function adviceTip(s,now,pairIds=[]) {
   if(!free(s)) return {type:"full",text:fullMessage};
@@ -993,6 +1026,7 @@ function validGame(s,now=Date.now()) {
     !starterFields.every(id=>s.album[id]) ||
     typeof s.targetSticky!=="boolean" ||
     (s.target===null?s.targetSticky:!fields.includes(s.target) || !!s.album[s.target]!==s.targetSticky) ||
+    (s.pendingTrophies!==undefined && !validList(s.pendingTrophies,Object.keys(s.awards))) ||
     !Object.entries(s.awards).every(([k,v])=>achievements.some((_,i)=>awardId(i)===k) && time(v)) ||
     (s.v3WonAt!==undefined && (!time(s.v3WonAt) || !fields.slice(0,baseFieldCount).every(id=>s.album[id]))) ||
     (total(s)===fields.length?!time(s.wonAt):s.wonAt!==null) ||

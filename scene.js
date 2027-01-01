@@ -620,28 +620,68 @@ function stopScene() {
   if(!document.hidden) startScene();
 }
 function scheduleLitter(cats) { activity.schedule(cats); }
-// Fill in unlock order so even a first award is visible on the top shelf.
+// Fixed award indices. The album and mission cups flank the two rare gene cups.
+const crownAwards=[19,47,16,63,48,29];
+const trophyColumns=10;
+const trophySlots=(()=>{
+  let ordinary=0;
+  return achievements.map((_,index)=>{
+    const crown=crownAwards.indexOf(index);
+    if(crown>=0)return {row:-1,col:crown};
+    // 23 is coprime to 60, so early awards scatter without colliding.
+    const slot=(ordinary++*23+7)%60;
+    return {row:Math.floor(slot/trophyColumns),col:slot%trophyColumns};
+  });
+})();
 function trophyList(state){
   return achievements.map((_,i)=>i).filter(i=>earnedAward(state,i))
     .sort((a,b)=>state.awards[awardId(a)]-state.awards[awardId(b)])
-    .map(i=>({index:i,...awardTheme(i)}))
+    .map(i=>({index:i,...trophySlots[i],...awardTheme(i)}));
 }
-function renderCabinet(){
-  const button=$("trophies"),key=JSON.stringify(s.awards)
-  if(button.dataset.awards===key)return
-  button.dataset.awards=key
-  const list=trophyList(s)
-  button.title="Awards · "+list.length+" / "+achievements.length
-  button.setAttribute("aria-label",button.title)
-  if(window.harbor3D)return
-  const cups=list.map(({shape,color},i)=>`<g transform="translate(${14+i%10*15} ${30+Math.floor(i/10)*26})">
-    <path d="M-1 8H1V16H-1Z" fill="#ffda67"/>
-    <polygon points="${trophyShapes[shape].join(" ")}" transform="translate(0 7) scale(.56)" fill="${color}" stroke="#ffe0a2" stroke-width="1.7"/>
-    <rect x="-5" y="15" width="10" height="4" rx="1" fill="#ffcf64"/></g>`).join("")
-  button.innerHTML=`<svg viewBox="0 0 163 190" aria-hidden="true">
+function placedTrophies(state){
+  return trophyList(state).filter(t=>!state.pendingTrophies?.includes(awardId(t.index)));
+}
+function trophyArt(index){
+  const {shape,color}=awardTheme(index),grand=trophySlots[index].row<0;
+  const emblem=`<polygon points="${trophyShapes[shape].join(" ")}" fill="${color}" stroke="#fff1b1" stroke-width="1.6"/>`;
+  return `<svg viewBox="-24 -26 48 52" aria-hidden="true" class="prizeCup">
+    <path d="M-12 -11H-20Q-21 2 -7 3M12 -11H20Q21 2 7 3" fill="none" stroke="#cf8427" stroke-width="3"/>
+    <path d="M-3 3H3L4 13L10 16H-10L-4 13Z" fill="#ecaa36" stroke="#995120"/>
+    <path d="M-14 -14H14Q14 7 0 8Q-14 7 -14 -14Z" fill="#ffce58" stroke="#a86422" stroke-width="1.3"/>
+    <path d="M-10 -11Q-9 0 -4 3" stroke="#fff3ac" stroke-width="2.5" fill="none"/>
+    <g transform="translate(0 -4) scale(.8)">${emblem}</g>
+    <rect x="-13" y="15" width="26" height="9" rx="2" fill="#6b3825"/>
+    <rect x="-10" y="16" width="20" height="6" rx="1" fill="#ffe18b"/>
+    ${grand?`<path d="M-13 -14L-15 -23L-6 -18L0 -25L6 -18L15 -23L13 -14Z" fill="#ffcb46" stroke="#aa6122"/>
+      <circle cy="-19" r="2.5" fill="${color}"/>`:""}
+  </svg>`;
+}
+function shelfPoint(index){
+  const {row,col}=trophySlots[index];
+  return row<0?[19+25*col,-10]:[14+col*15,37+row*26];
+}
+function cabinetArt(list,expanded=false){
+  const cups=list.map(({shape,color,index,row})=>{
+    const [x,y]=shelfPoint(index);
+    if(row<0)return trophyArt(index).replace("<svg ",`<svg x="${x-12}" y="-24" width="24" height="28" `);
+    return `<g transform="translate(${x} ${y})">
+      <path d="M-1 1H1V9H-1Z" fill="#ffda67"/>
+      <polygon points="${trophyShapes[shape].join(" ")}" transform="scale(.56)" fill="${color}" stroke="#ffe0a2" stroke-width="1.7"/>
+      <rect x="-5" y="8" width="10" height="4" rx="1" fill="#ffcf64"/></g>`;
+  }).join("");
+  return `<svg viewBox="0 ${expanded?"-26 163 216":"0 163 190"}" aria-hidden="true">
     <rect x="3" y="3" width="157" height="184" rx="6" stroke="#965132" stroke-width="6" fill="#21484a"/>
     <text x="81" y="21" fill="#ffdf86" text-anchor="middle" font-weight="bold">${list.length} / ${achievements.length}</text>
-    ${repeat(6,i=>rect(5,49+i*26,153,4,"#d7894f"))}${cups}</svg>`
+    ${repeat(6,i=>rect(5,49+i*26,153,4,"#d7894f"))}${cups}</svg>`;
+}
+function renderCabinet(){
+  const button=$("trophies"),key=JSON.stringify([s.awards,s.pendingTrophies]);
+  if(button.dataset.awards===key)return;
+  button.dataset.awards=key;
+  const list=placedTrophies(s);
+  button.title="Awards · "+list.length+" / "+achievements.length;
+  button.setAttribute("aria-label",button.title);
+  if(!window.harbor3D)button.innerHTML=cabinetArt(list);
 }
 function renderScene() {
   renderCabinet();
@@ -825,7 +865,10 @@ function paintScene() {
 }
 function animateScene(time) {
   frameId=null;
-  if($("greenhouse").open){
+  if(prizeFlight){
+    // Keep the cabinet still and leave the frame budget to the trophy overlay.
+    lastFrame=null;
+  } else if($("greenhouse").open){
     if(!document.hidden&&!panel.open&&!confirmBox.open)GardenUI.frame(time);
     lastFrame=null;
   } else if(!document.hidden && !panel.open && !detail.open && !confirmBox.open) {

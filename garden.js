@@ -53,6 +53,7 @@ const Garden=(()=>{
       if(!result)return null;
       s.garden.nursery.unshift(result.babies[0].cat.id);
       s.garden.born++;
+      result.awards.push(...backfillAchievements(s,now));
       return result;
     }
     return null;
