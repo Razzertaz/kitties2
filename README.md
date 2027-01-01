@@ -15,6 +15,15 @@ Select Pip, click **Feed**, then hold the pet button until all three hearts fill
 
 Progress belongs to this browser and location. Use **Settings → Export Save** before moving the folder, changing browsers or clearing site data. Use **Import Save** to continue from a Kitties JSON export. The new save key is separate from the original game.
 
+## Café games
+
+Choose an awake cat. Tap the toy in the café or open its game in the top-left menu.
+
+- **Yarn Rally** unlocks when you bring out the Yarn Ball. Slide the paw with a finger, mouse or arrow keys. Catch ten returns before you miss three. Hitting the yarn off-centre changes the return angle.
+- **Teaspoon Tunes** unlocks with Café Regulars. Repeat the cat’s growing pattern by tapping the cups or pressing 1, 2 and 3. Turn on ♫ to hear the notes. The cups also light up for silent play.
+
+New personal bests pay two coins per return or five per tune, up to 20 coins per game in total. Records travel with your save. Reduced Motion slows the games.
+
 ## Lantern Bay
 
 Choose **☰ → Lantern Bay** or tap the sailboat in the 3D café. Take a cat to Gull Pier, pick a ripple and wait for a bite. Reel when the needle reaches the striped band. Use **1 / 2 / 3** to cast, **Space** to reel and **Escape** to head back. Turn on **Calm fishing** to skip the timing challenge.
@@ -46,6 +55,10 @@ Tap a name in the garden to care for a guest. The nursery keeps garden kittens s
 The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests, npm run test:layout for viewport checks and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
 
 GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs.
+
+Open **Play preview → Details** in a pull request’s checks to try the game. Passing branches from this repository targeting main get a preview at `https://razzertaz.github.io/kitties2/previews/pr-N/` (replace N with the PR number). Each PR uses a separate save. Closing the PR removes its preview at the next deployment. Forks run tests only.
+
+The publisher runs from main after the test workflow finishes. It copies checked-in runtime files from passing commits and never executes preview code. Update the runtime file list in publish.yml when adding new assets.
 
 Based on [Kitties](https://github.com/Razzertaz/kitties/tree/2e571ed). See LICENSE and the three license files under assets. Harbor.png shows a staged café with unlocked cosmetics. No progress from this demo is written to your game.
 

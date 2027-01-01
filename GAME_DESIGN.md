@@ -43,7 +43,7 @@ Care flags are binary. Petting is a hold gesture until the brush upgrade allows 
 
 Café Regulars adds up to three seated guests. Every 60 seconds during café or Breeding view, while the tab is visible, each guest cares for a different eligible cat, prioritizing the current room and skipping busy cats. Coffee Upgrade I (150 coins) reduces the shared interval to 30 seconds; Coffee Upgrade II (300 coins, after the first upgrade) reduces it to 10 seconds. Automatic care does not consume the kitten feeding boost.
 
-Yarn Ball starts a rally with up to five awake cats. A kitten can knock the teaspoon off the guests' table, prompting two other available awake cats to play; this can also occur spontaneously after a litter. Reduced motion is supported. Cats also rest and move around room furniture. Room changes shift the harbor view.
+Tapping either toy opens a play table for one awake cat. Yarn Rally has ten returns and Teaspoon Tunes has four sequences of two to five notes. Both allow three mistakes. Optional playBest records pay only improvements, capped at 20 coins per game. Ambient yarn rallies still involve up to five awake cats. A kitten can knock the teaspoon off the guests' table, prompting two other available awake cats to play; this can also occur spontaneously after a litter. Reduced motion is supported. Cats also rest and move around room furniture. Room changes shift the harbor view.
 
 ## Collection, adoption and guests
 

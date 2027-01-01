@@ -7,7 +7,7 @@
     "test": "node run-tests.cjs",
     "build": "esbuild harbor.js --bundle --minify --outfile=assets/harbor.js",
     "test:layout": "node aspect-smoke.cjs",
-    "smoke": "node smoke.cjs && node bay-smoke.cjs && node garden-smoke.cjs"
+    "smoke": "node smoke.cjs && node bay-smoke.cjs && node garden-smoke.cjs && node play-smoke.cjs"
   },
   "keywords": [],
   "author": "",

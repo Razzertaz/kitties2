@@ -20,6 +20,7 @@ h3 {font-size:23px;margin:20px 0 12px}
 p {margin:10px 0}
 small {font-size:14px;color:#685361}
 svg {display:block;width:26px;flex-shrink:0}
+button[hidden] {display:none!important}
 button,select {
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:44px;min-width:44px;border-radius:14px;padding:9px 16px;

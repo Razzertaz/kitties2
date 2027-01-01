@@ -1,0 +1,110 @@
+name: Publish Kitties 2
+on:
+  workflow_run:
+    workflows: ["Test Kitties 2"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # Only the workflow on main holds deployment permissions. Rebuild the entire
+  # Pages site from the latest refs after acquiring the deployment lock.
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: read
+      statuses: write
+      pull-requests: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Assemble production and eligible previews
+        id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never execute branch code in the Pages job. Read only runtime blobs.
+          files=(index.html style.css studio.css garden.css garden.js greenhouse.js bay.css bay.js voyage.js genetics.js game.js cats.js scene.js sound.js ui.js LICENSE assets/harbor.js assets/{fraunces,nunito,three}-LICENSE.txt assets/{fraunces,nunito}-latin-700-normal.woff2)
+          assemble() {
+            local sha=$1 dest=$2 file
+            mkdir -p "$dest/assets" || return 1
+            for file in "${files[@]}"; do
+              [[ $(git ls-tree "$sha" -- "$file") == "100644 blob "* ]] || return 1
+              git cat-file blob "$sha:$file" > "$dest/$file" || return 1
+              test -s "$dest/$file" || return 1
+            done
+          }
+          api="repos/$GITHUB_REPOSITORY"
+          passed() {
+            local status
+            status=$(gh api "$api/commits/$1/check-runs?check_name=acceptance&filter=latest" --jq '
+              [.check_runs[] | select(.app.slug == "github-actions")] | max_by(.id) | .conclusion') || exit 1
+            [[ "$status" == success ]]
+          }
+          # A concurrent push may have advanced main since this run was queued.
+          if ! passed "$(git rev-parse HEAD)"; then
+            echo "Waiting for a passing main build. Its completion will trigger publication."
+            exit 0
+          fi
+          assemble HEAD public
+          gh api --paginate "$api/pulls?state=open&base=main&per_page=100" --jq '
+            .[] | select(.head.repo.full_name == .base.repo.full_name and .base.ref == "main")
+            | [.number,.head.sha] | @tsv' > "$RUNNER_TEMP/previews.tsv"
+          while IFS=$'\t' read -r pr sha; do
+            [[ "$pr" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            passed "$sha" || continue
+            path="previews/pr-$pr/"
+            if git fetch --no-tags --depth=1 origin "$sha" && assemble "$sha" "$RUNNER_TEMP/pr-$pr"; then
+              mkdir -p public/previews
+              mv "$RUNNER_TEMP/pr-$pr" "public/previews/pr-$pr"
+              echo "$pr $sha $path" >> "$RUNNER_TEMP/published.txt"
+            else
+              echo "::warning::Could not assemble preview for PR #$pr"
+            fi
+          done < "$RUNNER_TEMP/previews.tsv"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - if: steps.site.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: public
+      - if: steps.site.outputs.ready == 'true'
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        id: deployment
+      - name: Add a playable link to each PR's checks
+        if: steps.deployment.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          if [[ -f "$RUNNER_TEMP/published.txt" ]]; then
+            while read -r pr sha path; do
+              url="${SITE%/}/$path"
+              echo "- [Play PR #$pr]($url)" >> "$GITHUB_STEP_SUMMARY"
+              api="repos/$GITHUB_REPOSITORY/commits/$sha/status"
+              current=$(gh api "$api" --jq '.statuses[] | select(.context=="Play preview") | .target_url')
+              if [[ "$current" != "$url" ]]; then
+                gh api --silent --method POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
+                  -f state=success -f context="Play preview" -f target_url="$url" \
+                  -f description="Open Kitties 2 preview for PR #$pr"
+              fi
+            done < "$RUNNER_TEMP/published.txt"
+          fi

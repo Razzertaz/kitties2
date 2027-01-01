@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kitties 2 · Harbor Café</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23165253'/%3E%3Cpath fill='%23ffcf82' d='M4 17L5 4l8 6q3-1 6 0l8-6 1 13q1 10-12 10T4 17'/%3E%3Cg fill='%233a2433'%3E%3Ccircle cx='10' cy='17' r='2'/%3E%3Ccircle cx='22' cy='17' r='2'/%3E%3Cpath d='M14 20h4l-2 2z'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=special6">
-  <script defer src="genetics.js?v=special6"></script>
-  <script defer src="cats.js?v=special6"></script>
-  <script defer src="game.js?v=special6"></script>
-  <script defer src="garden.js?v=special6"></script>
-  <script defer src="bay.js?v=special6"></script>
-  <script defer src="scene.js?v=special6"></script>
-  <link rel="stylesheet" href="studio.css?v=special6">
-  <link rel="stylesheet" href="bay.css?v=special6">
-  <script defer src="assets/harbor.js?v=special6"></script>
-  <script defer src="sound.js?v=special6"></script>
-  <script defer src="ui.js?v=special6"></script>
-  <script defer src="voyage.js?v=special6"></script>
-  <link rel="stylesheet" href="garden.css?v=special6">
-  <script defer src="greenhouse.js?v=special6"></script>
+  <link rel="stylesheet" href="style.css?v=coatsplay1">
+  <script defer src="genetics.js?v=coatsplay1"></script>
+  <script defer src="cats.js?v=coatsplay1"></script>
+  <script defer src="game.js?v=coatsplay1"></script>
+  <script defer src="garden.js?v=coatsplay1"></script>
+  <script defer src="bay.js?v=coatsplay1"></script>
+  <script defer src="scene.js?v=coatsplay1"></script>
+  <link rel="stylesheet" href="studio.css?v=coatsplay1">
+  <link rel="stylesheet" href="bay.css?v=coatsplay1">
+  <script defer src="assets/harbor.js?v=coatsplay1"></script>
+  <script defer src="sound.js?v=coatsplay1"></script>
+  <script defer src="ui.js?v=coatsplay1"></script>
+  <script defer src="voyage.js?v=coatsplay1"></script>
+  <link rel="stylesheet" href="garden.css?v=coatsplay1">
+  <script defer src="greenhouse.js?v=coatsplay1"></script>
 </head>
 <body>
   <main>
@@ -32,7 +32,7 @@
         <div id="meals" aria-hidden="true"></div>
         <div id="toy">
           <div id="ball"></div>
-          <button id="spoonButton" data-action="spoon" aria-label="Let a kitten knock the teaspoon off the table" title="Play with the teaspoon" hidden></button>
+          <button id="spoonButton" data-action="spoon" aria-label="Play Teaspoon Tunes" title="Teaspoon Tunes" hidden></button>
         </div>
         <button id="careKitButton" type="button" data-action="kit" aria-label="Care for all cats" title="Café Care Kit · Care for all cats" hidden disabled></button>
         <div class="camera">
@@ -57,12 +57,27 @@
       <div class="drawerTitle"><h1>Kitties <b>2</b></h1><button popovertarget="drawer" popovertargetaction="hide" aria-label="Close menu">×</button></div>
       <nav id="roomNav" aria-label="Café controls"></nav>
       <button id="bayDoor" data-action="bay"></button>
+      <div id="playDoors"><button data-action="roll">Yarn Rally</button><button data-action="spoon">Teaspoon Tunes</button></div>
       <button id="gardenDoor" data-action="roses" hidden></button>
       <nav id="menu" aria-label="Café menu"></nav>
       <aside id="advice"></aside>
     </aside>
   </main>
   <section id="expedition" hidden aria-label="Fishing trip"></section>
+  <dialog id="playTable" aria-labelledby="playTitle">
+    <div class="playHead"><button id="leavePlay">‹ Café</button><strong id="playTitle"></strong><span id="playLives"></span></div>
+    <div id="playBoard">
+      <div id="playWorld"></div>
+      <div id="playCups"></div>
+      <div id="playSpark"></div>
+    </div>
+    <div id="playInfo">
+      <div id="playScore"></div>
+      <button id="playSound" aria-label="Game audio"></button>
+      <strong id="playHint" role="status"></strong>
+      <button id="playStart" class="primary">Start</button>
+    </div>
+  </dialog>
   <dialog id="greenhouse" aria-label="Rose Garden">
     <div id="gardenView"></div>
     <div id="gardenHUD"></div>

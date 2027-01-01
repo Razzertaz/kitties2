@@ -18,7 +18,7 @@ const items={
   pavilion:["Butterfly Pavilion",6000,"Room for twelve garden guests and a colony of butterflies.",120,"extension"],
   matchmaker:["Matchmaker",10000,"Give first choice to pairs with the best odds of a missing coat.",120,"garden"],
   brush:["Grooming Brush",44,"Fill all of a cat's hearts with one tap."],
-  ball:["Yarn Ball",48,"Tap to start a passing game. Kittens love to pounce!"],
+  ball:["Yarn Ball",48,"Play Yarn Rally with a cat. Catch ten returns to win!"],
   regulars:["Café Regulars",150,"Seat one guest. Every 60s or faster with coffee, they pet and feed one cat, starting in this room.",8],
   regulars2:["Second Guest",250,"Seat two guests. Each cares for a different cat every 60s, or faster with coffee.",8,"regulars"],
   regulars3:["Third Guest",400,"Seat three guests. Each cares for a different cat every 60s, or faster with coffee.",8,"regulars2"],
@@ -873,6 +873,8 @@ function validGame(s,now=Date.now()) {
     typeof s.album!=="object" || typeof s.awards!=="object" ||
     !Array.isArray(s.cats) || s.cats.length>capacity(s) || !Array.isArray(s.cards) ||
     !s.guests || typeof s.guests!=="object" || Array.isArray(s.guests)) return false;
+  if(s.playBest!==undefined&&(!s.playBest||!natural(s.playBest.ball)||s.playBest.ball>10||
+    !natural(s.playBest.spoon)||s.playBest.spoon>4))return false;
   if(!Bay.valid(s))return false;
   const purchased=Object.keys(bases).reduce((sum,k)=>sum+s.purchases[k],0);
   if(s.albumPurchases!==undefined && !natural(s.albumPurchases)) return false;

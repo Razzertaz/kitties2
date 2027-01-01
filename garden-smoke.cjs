@@ -62,6 +62,7 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     await p.reload()
     assert.deepEqual(await p.evaluate(()=>[s.garden.members,s.garden.nursery,s.garden.born,s.coins]),[[1,2],[3],1,1500])
     await p.click("#openMenu")
+    assert.match(await p.locator("#gardenDoor").innerText(),/Rose Garden/)
     await p.click("#gardenDoor")
     await click("rose toggle")
     await click("rose inspect 3")
