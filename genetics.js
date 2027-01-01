@@ -195,7 +195,7 @@ function percent(count,n=1) {
 }
 // Compare all adult pairs without changing care, spending coins or rolling offspring.
 function discoveryPair(state,now=Date.now()) {
-  const available=state.cats.filter(c=>adult(c,now));
+  const available=adults(state,now);
   const females=available.filter(c=>c.sex==="female" && c.restUntil<=now);
   const missing=fields.filter(id=>!state.album[id]);
   let best=null;

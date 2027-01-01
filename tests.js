@@ -2342,7 +2342,7 @@ test("The garden costs 5000 at 120 photos and upgrades require ownership",()=>{
   expect(action(s,"buy",{key:"garden"}));
   equal(s.coins,0);
   equal(Garden.capacity(s),4);
-  s.coins=23500;
+  s.coins=29500;
   unchanged(s,()=>action(s,"buy",{key:"pavilion"}));
   for(const key of Garden.upgrades.slice(1)){
     expect(action(s,"buy",{key}));
@@ -2393,11 +2393,72 @@ test("Nursery residents stay out of automatic breeding until explicitly released
   expect(moveHome(s,4,null,now));equal(s.garden.nursery,[]);
   equal(decode(JSON.stringify(s),now),s);
 });
-test("Garden never auto-adopts or overflows a full café",()=>{
+test("A full café allows nursery births and direct adoption but blocks Take home",()=>{
   const s=roseCafe(15);
   feedPair(s);
-  unchanged(s,()=>Garden.attempt(s,clock,undefined,0,()=>0));
+  unchanged(s,()=>action(s,"breed",{a:1,b:2,n:1}));
+  const c=Garden.attempt(s,clock,undefined,0,()=>0).babies[0].cat;
+  equal([free(s),c.seat,roomOf(c),roomCats(s).length],[0,null,null,15]);
+  unchanged(s,()=>action(s,"garden",{key:"release",id:c.id}));
+  unchanged(s,()=>action(s,"move",{id:c.id,room:1}));
+  unchanged(s,()=>action(s,"moveCats",{ids:[c.id],room:1}));
   equal([free(s),s.adopted],[0,0]);
+  equal(decode(JSON.stringify(s),clock),s);
+  expect(moveHome(s,c.id));
+  equal([free(s),s.adopted,s.garden.nursery],[0,1,[]]);
+  expect(validGame(s,clock));
+});
+test("Only Take home admits a nursery resident to café care, lists, seats and breeding",()=>{
+  const s=roseCafe(2),now=clock+growthMs;
+  for(const key of ["brush","tray","kit","regulars","bench"])expect(action(s,"buy",{key}));
+  feedPair(s);
+  const baby=Garden.attempt(s,clock,undefined,0,()=>0,()=>.75).babies[0].cat;
+  equal([free(s),cafeCount(s),filterCats(s,searchOptions(),now).length],[13,2,2]);
+  equal(breedingCandidates(s,now).map(c=>c.id),[1,2]);
+  unchanged(s,()=>action(s,"breed",{a:1,b:baby.id,n:1},now));
+  unchanged(s,()=>action(s,"care",{id:baby.id,key:"food"}));
+  expect(action(s,"kit"));
+  expect(!baby.food&&!baby.love);
+  unchanged(s,()=>action(s,"visit",{slot:0}));
+  expect(!new RoomActivity().kitReady(s,now));
+  unchanged(s,()=>moveHome(s,2,null,now));
+  expect(action(s,"buy",{key:"room",room:2},now));
+  expect(action(s,"room",{room:2},now));
+  expect(action(s,"garden",{key:"release",id:baby.id},now));
+  equal([roomOf(baby),baby.seat,cafeCount(s),s.garden.nursery.length],[2,15,3,0]);
+  expect(breedingCandidates(s,now).includes(baby));
+  unchanged(s,()=>action(s,"garden",{key:"release",id:baby.id},now));
+  equal(decode(JSON.stringify(s),now),s);
+});
+test("Nursery upgrades add beds independently of the guest roster and never evict existing cats",()=>{
+  const s=roseCafe(2);
+  let now=clock;
+  const deliver=()=>Garden.attempt(s,now,undefined,0,()=>0,()=>.75);
+  unchanged(s,()=>action(s,"buy",{key:"nursery12"}));
+  for(const limit of [4,8,12]){
+    if(limit>4)expect(action(s,"buy",{key:"nursery"+limit},now));
+    equal([Garden.capacity(s),Garden.nurseryCapacity(s)],[4,limit]);
+    while(s.garden.nursery.length<limit){
+      feedPair(s,1,2,now);
+      expect(deliver());
+      now+=restMs;
+    }
+    feedPair(s,1,2,now);
+    unchanged(s,deliver);
+    equal([free(s),Garden.pairs(s,now).length,s.adopted],[13,0,0]);
+    equal(decode(JSON.stringify(s),now),s);
+  }
+  const old=structuredClone(s);
+  old.owned=["garden"];
+  expect(!validGame(old,now));
+  old.cats.forEach((c,i)=>c.seat=i);
+  const migrated=decode(JSON.stringify(old),now);
+  equal(migrated.garden.nursery,s.garden.nursery);
+  equal([free(migrated),Garden.hasSpace(migrated)],[13,false]);
+  equal(decode(JSON.stringify(migrated),now),migrated);
+  expect(moveHome(s,s.garden.nursery[0],null,now));
+  expect(deliver());
+  equal(s.garden.nursery.length,12);
 });
 test("Matchmaker uses missing coat probabilities, rotates ties and never shares a parent",()=>{
   const s=roseCafe(4);

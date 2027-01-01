@@ -7,6 +7,7 @@ window.GardenUI=(()=>{
   let time=0,last=0,guests=[],partners=[],nurseryPage=0;
   const button=(key,title,style="",disabled=false)=>btn("rose "+key,title,style,disabled);
   const roster=()=>s.garden.members.map(id=>byId(s,id));
+  const nurseryCount=()=>(s.garden?.nursery.length||0)+"/"+Garden.nurseryCapacity(s);
   function livePairs(){
     const now=Date.now();
     return Garden.pairs(s,now,id=>activity.busy(id,now),timer.turn);
@@ -15,7 +16,8 @@ window.GardenUI=(()=>{
     const preview=!s.garden?button("tour","Visit the garden gate","tour"):"";
     return `<section class="roseBanner"><div class="overline">120 coat photos · Endgame</div>
       <h3>Room for ${Garden.capacity(s)} adults</h3><p>Invite adults, fill their bowls and hearts, then let them choose a partner.
-      Each ready pair has a ${Garden.chance(s)*100}% chance every 30 seconds. At most one kitten arrives per round. Each needs a free café space (${free(s)} available).</p>
+      Each ready pair has a ${Garden.chance(s)*100}% chance every 30 seconds. At most one kitten arrives per round.</p>
+      <p><strong>Nursery · ${nurseryCount()} beds occupied</strong><br>Only Take home uses a café space. Births stop when all beds are occupied.</p>
       <small>Active while you play in the café or garden. No offline births or automatic adoptions.</small>${preview}</section>`+
       stock(Garden.upgrades.filter(k=>k!=="garden"||!room.open));
   }
@@ -112,7 +114,7 @@ window.GardenUI=(()=>{
     cancelPet();stopScene();
     nursery=false;nurseryPage=0;focus=0;last=0;time=0;
     room.showModal();placeNotice();hud();
-    if(!firstVisit&&!s.garden.members.length)manage("members");
+    if(!firstVisit&&!s.garden.members.length)manage(s.garden.nursery.length?"nursery":"members");
   }
   room.addEventListener("close",()=>{
     if(room.open)return;
@@ -131,31 +133,34 @@ window.GardenUI=(()=>{
     const g=s.garden,inGarden=g.members.includes(c.id),baby=g.nursery.includes(c.id);
     const parents=c.parents.map(p=>byId(s,p.id)).map(c=>c?catLabel(c):"Moved out").join(" × ");
     let action="";
-    if(baby)action=button("release "+c.id,"Take home","primary")+btn("adopt "+c.id,"Find a home","",!!c.locked);
+    if(baby)action=button("release "+c.id,"Take home","primary",!free(s))+btn("adopt "+c.id,"Find a home","",!!c.locked);
     else if(inGarden){
       if(!c.food)action+=button("food "+c.id,"Feed");
       if(!c.love)action+=button("love "+c.id,"Pet");
       action+=button("leave "+c.id,"Remove");
     }else action=button("join "+c.id,"Invite","primary",g.members.length>=Garden.capacity(s));
     return `<article class="roseGuest">${portrait(c,true)}<div><b>${catLabel(c)}</b> · ${sex(c)}
-      <small>${description(field(c.g,c.sex))} · Room ${roomOf(c)}</small>
+      <small>${description(field(c.g,c.sex))} · ${baby?"Nursery":"Room "+roomOf(c)}</small>
+      ${baby&&!free(s)?"<small>Café full · Free a space or add a room to take home.</small>":""}
       ${geneRow(c,true)}${baby?"<small>"+parents+"</small>":status(c)}
       <small>${ageTag(c)}</small></div><div class="roseActions">${action}</div></article>`;
   }
   function page(){
     const g=s.garden,limit=Garden.capacity(s),members=roster();
-    const tabs=`<div class="tabs">${[["members","Guests "+members.length+"/"+limit],["nursery","Nursery "+g.nursery.length],["shop","Upgrades"]].map(([key,title])=>button("tab "+key,title,section===key?"primary":"")).join("")}</div>`;
+    const tabs=`<div class="tabs">${[["members","Guests "+members.length+"/"+limit],["nursery","Nursery "+nurseryCount()],["shop","Upgrades"]].map(([key,title])=>button("tab "+key,title,section===key?"primary":"")).join("")}</div>`;
     if(section==="shop")return heading("Garden upgrades",tabs+price(s.coins)+shop());
     if(focus){
       const c=byId(s,focus);
-      if(c&&(g.members.includes(focus)||g.nursery.includes(focus)))return heading("Garden guest",card(c)+button("tab "+section,"View all"));
+      if(c&&(g.members.includes(focus)||g.nursery.includes(focus)))return heading(section==="nursery"?"Nursery":"Garden guest",card(c)+button("tab "+section,"View all"));
       focus=0;
     }
     const babies=section==="nursery";
     let header,choices;
     if(babies){
       header=`<p>${g.born} born here · ${free(s)} free café spaces</p>
-        <p>Every kitten has a reserved café seat. Take home removes them from the nursery. They never enter the garden on their own.</p>`;
+        <p>Cats stay here even after growing up. Choose Take home to move one into the café.</p>
+        ${Garden.hasSpace(s)?"":'<p><strong>Nursery full.</strong> Free a bed to resume garden births.</p>'}
+        ${!s.owned.includes("nursery12")?button("tab shop","Expand nursery"):""}`;
       choices=g.nursery.map(id=>byId(s,id));
     }else{
       const pairs=livePairs();
@@ -165,7 +170,7 @@ window.GardenUI=(()=>{
         ${pairs.length?'<h3>Ready pairs</h3>'+pairs.map(({a,b})=>'<div>'+catLabel(a)+' × '+catLabel(b)+' · '+percent(Garden.missingOdds(s,a,b))+' chance of a new coat</div>').join(""):""}
         <h3>Invite from the café</h3>${members.length===limit?"<p>Garden full. Remove a guest or expand the garden.</p>":""}
         <input id="roseQuery" placeholder="Search by name or coat" aria-label="Search by name or coat" value="${escapeText(query)}">`;
-      choices=breedingCandidates(s,Date.now()).filter(c=>!g.members.includes(c.id)&&!g.nursery.includes(c.id)&&
+      choices=breedingCandidates(s,Date.now()).filter(c=>!g.members.includes(c.id)&&
         (c.name+" "+description(field(c.g,c.sex))).toLowerCase().includes(query.trim().toLowerCase()));
     }
     pageIndex=Math.max(0,Math.min(pageIndex,Math.ceil(choices.length/8)-1));
@@ -195,14 +200,20 @@ window.GardenUI=(()=>{
         if(!dispatch({type:"care",key,id}))notify("Finishing care · try again in a moment");
         else if(key==="love")petSteps.delete(id);
         return;
-      case "join":case "leave":case "release":case "pause":
+      case "release":
+        if(dispatch({type:"garden",key,id})){
+          const c=byId(s,id);
+          notify(c.name+" moved to "+roomName(roomOf(c)));
+        }
+        return;
+      case "join":case "leave":case "pause":
         dispatch({type:"garden",key,id});return;
     }
   }
   function refreshPairs(){
     partners=livePairs();
     const g=s.garden;
-    const reason=g.paused?"Paused":!free(s)?"Café full":!g.members.length?"Invite your first guests":
+    const reason=g.paused?"Paused":!Garden.hasSpace(s)?"Nursery full · "+nurseryCount():!g.members.length?"Invite your first guests":
       !partners.length?"No ready pairs":partners.length+(partners.length===1?" ready pair · ":" ready pairs · ")+Math.round(Garden.chance(s)*100)+"% per pair";
     $("roseStatus").textContent=reason+(partners.length&&!g.paused?" · "+timer.seconds+"s":"");
     $("roseMeter").hidden=!partners.length||g.paused;
@@ -214,9 +225,9 @@ window.GardenUI=(()=>{
     const pages=Math.max(1,Math.ceil(g.nursery.length/12));
     nurseryPage%=pages;
     guests=nursery?g.nursery.slice(nurseryPage*12,nurseryPage*12+12).map(id=>byId(s,id)):roster();
-    const text=nursery?"Nursery":"Rose Garden";
+    const text=nursery?"Nursery "+nurseryCount():"Rose Garden";
     overlay.innerHTML=`<div class="gardenTop">${button("home","‹ Café")}<strong>${text}</strong>
-      ${button("toggle",nursery?"Garden":"Nursery · "+g.nursery.length)}</div>
+      ${button("toggle",nursery?"Garden":"Nursery · "+nurseryCount())}</div>
       <div id="gardenTags">${guests.map(c=>btn("rose inspect "+c.id,(window.harbor3D?"":portrait(c,true))+"<span>"+catLabel(c)+"</span>","roseTag",false,'id="roseCat'+c.id+'"')).join("")}</div>
       ${guests.length?"":'<div class="roseEmpty">'+(nursery?"Your first garden kitten will rest here.":"Invite two adults to the garden.")+"</div>"}
       <div class="gardenDock"><div><div id="roseStatus"></div><progress id="roseMeter" max="30" aria-label="Garden round"></progress></div>
@@ -228,7 +239,7 @@ window.GardenUI=(()=>{
   function tick(){
     const g=s.garden;
     const playing=g&&!g.paused&&!document.hidden&&!panel.open&&!detail.open&&!confirmBox.open&&
-      !holding&&free(s)>0&&g.members.length>=2;
+      !holding&&Garden.hasSpace(s)&&g.members.length>=2;
     const turn=timer.turn;
     if(timer.update(performance.now(),playing)){
       if(!dispatch({type:"gardenBirth",turn})&&room.open&&partners.length)notify("No kitten this round · another chance in 30s");

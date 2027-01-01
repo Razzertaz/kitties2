@@ -19,7 +19,9 @@ const standardPay=10;
 const coffeeLevel=s=>s.owned.includes("coffee2")?2:s.owned.includes("coffee1")?1:0;
 const cafeVisitMs=s=>[60000,30000,10000][coffeeLevel(s)];
 const items={
-  garden:["Rose Garden",5000,"Invite four adult cats to the glasshouse. Their kittens stay in a separate nursery and use café spaces.",120],
+  garden:["Rose Garden",5000,"Invite four adult cats to the glasshouse. Includes four nursery beds, separate from café spaces.",120],
+  nursery8:["Nursery Expansion",2000,"Add four beds for a total of 8 nursery places.",120,"garden"],
+  nursery12:["Nursery Loft",4000,"Add four more beds for a total of 12 nursery places.",120,"nursery8"],
   extension:["Garden Expansion",3000,"Double the guest list from 4 to 8 adults, enough for up to 4 pairs.",120,"garden"],
   fountain:["Fountain of Love",4500,"Raise each ready pair’s chance of a kitten from 15% to 25% per round.",120,"garden"],
   pavilion:["Butterfly Pavilion",6000,"Welcome butterflies and expand the garden from 8 to 12 adults, enough for up to 6 pairs.",120,"extension"],
@@ -123,8 +125,8 @@ const extraAchievements=[
   ["Beloved by the Town","Complete 30 guest stories.",s=>[completed(s),30]],
   ["Half the Harbor","Open five café rooms.",s=>[s.roomCount,5]],
   ["Harbor Empire","Open all 10 café rooms.",s=>[s.roomCount,10]],
-  ["A Café Full of Paws","Have 15 cats at once.",s=>[s.cats.length,15]],
-  ["One Hundred and Fifty Purrs","Have 150 cats at once.",s=>[s.cats.length,150]],
+  ["A Café Full of Paws","Have 15 cats in the café at once.",s=>[cafeCount(s),15]],
+  ["One Hundred and Fifty Purrs","Have 150 cats in the café at once.",s=>[cafeCount(s),150]],
   ["The Usual, Please","Unlock Café Regulars.",s=>[Number(s.owned.includes("regulars")),1]],
   ["A Harbor to Call Home","Complete all six Harbor Projects.",s=>[projects.filter(k=>s.owned.includes(k)).length,projects.length]],
   ["Purrfectly Dressed","Have two cats wearing accessories at once.",s=>[s.cats.filter(c=>c.wear).length,2]],
@@ -175,14 +177,18 @@ const sameGenes=(a,b)=>a.join("")===b.join("");
 const sexNames={male:"Male",female:"Female"};
 const byId=(s,id)=>s.cats.find(c=>c.id===id);
 const total=s=>Object.keys(s.album).length;
-const adults=(s,now)=>s.cats.filter(c=>adult(c,now));
+// Nursery residents keep their identity and family history, but have no café seat.
+const inCafe=c=>c.seat!==null;
+const cafeCats=s=>s.cats.filter(inCafe);
+const cafeCount=s=>s.cats.length-(s.garden?.nursery?.length||0);
+const adults=(s,now)=>s.cats.filter(c=>inCafe(c)&&adult(c,now));
 const breedingCandidates=(s,now)=>adults(s,now).sort((a,b)=>a.name.localeCompare(b.name,"en",{sensitivity:"base",numeric:true}) || a.id-b.id);
 const capacity=s=>s.roomCount*roomSize;
-const free=s=>capacity(s)-s.cats.length;
-const roomOf=c=>1+Math.floor(c.seat/roomSize);
+const free=s=>capacity(s)-cafeCount(s);
+const roomOf=c=>inCafe(c)?1+Math.floor(c.seat/roomSize):null;
 const roomCats=(s,room=s.currentRoom)=>s.cats.filter(c=>roomOf(c)===room);
 const litterSize=(s,n)=>Math.min(free(s),s.owned.includes("basket") && [2,3].includes(n)?n:1);
-const suggestedSex=s=>s.cats.filter(c=>c.sex==="male").length>s.cats.length/2?"female":"male";
+const suggestedSex=s=>s.cats.filter(c=>inCafe(c)&&c.sex==="male").length>cafeCount(s)/2?"female":"male";
 const mother=(a,b)=>a.sex==="female"?a:b;
 const restSeconds=(c,now)=>Math.max(0,Math.ceil((c.restUntil-now)/1000));
 function vacant(s,room) {
@@ -195,7 +201,7 @@ function roomMovePlan(s,ids,room) {
   if(!natural(room) || room<1 || room>s.roomCount) return {reason:"Choose a destination room."};
   if(!Array.isArray(ids) || !ids.length) return {reason:"Select cats to move."};
   const cats=ids.map(id=>byId(s,id));
-  if(new Set(ids).size!==ids.length || cats.some(c=>!c)) return {reason:"Invalid cat selection."};
+  if(new Set(ids).size!==ids.length || cats.some(c=>!c||!inCafe(c))) return {reason:"Invalid cat selection."};
   const moving=cats.filter(c=>roomOf(c)!==room),seats=vacant(s,room);
   if(!moving.length) return {reason:"All selected cats are already in this room."};
   if(moving.length>seats.length) return {reason:`Needs ${moving.length} spaces; only ${seats.length} available.`};
@@ -272,11 +278,12 @@ function newGame(now=Date.now(),seed=Math.floor(Math.random()*4294967296)) {
   for(let i=0;i<3;i++) s.guests[i]=makeGuest(s,i);
   return s;
 }
-function pairError(s,a,b,now,care=true) {
-  if(!a || !b || byId(s,a.id)!==a || byId(s,b.id)!==b) return "Choose two cats in the café.";
+function pairError(s,a,b,now,care=true,nursery=false) {
+  if(!a || !b || !inCafe(a) || !inCafe(b) || byId(s,a.id)!==a || byId(s,b.id)!==b) return "Choose two cats in the café.";
   const reason=pairReason(a,b,now);
   if(reason || !care) return reason;
-  if(!free(s)) return fullMessage;
+  if(nursery && !Garden.hasSpace(s)) return "Nursery full";
+  if(!nursery && !free(s)) return fullMessage;
   const mom=mother(a,b);
   if(mom.restUntil>now) return mom.name+" is resting · "+restSeconds(mom,now)+"s";
   const needs=[a,b].filter(missingCare).map(c=>c.name+" needs "+[c.food?"":"food",c.love?"":"petting"].filter(Boolean).join(" and "));
@@ -290,7 +297,7 @@ function missingGeneOffer(s) {
     const allowed=s.target===null?null:targets[s.target][i];
     for(const allele of [locus,locus.toLowerCase()]){
       if(s.target!==null && !allowed?.every(pair=>pair.includes(allele)))continue;
-      if(!s.cats.some(c=>c.g[i].includes(allele)))missing.push({i,allele});
+      if(!s.cats.some(c=>inCafe(c)&&c.g[i].includes(allele)))missing.push({i,allele});
     }
   }
   if(!missing.length)return null;
@@ -336,11 +343,11 @@ function drawSex() {
   sexSeed=(Math.imul(sexSeed,1664525)+1013904223)>>>0;
   return sexSeed/4294967296;
 }
-function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex,specialRandom=Math.random) {
-  if(pairError(s,a,b,now)) return null;
-  const seats=seatsFor(s,litterSize(s,n));
+function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex,specialRandom=Math.random,nursery=false) {
+  if(pairError(s,a,b,now,true,nursery)) return null;
+  const seats=nursery?[null]:seatsFor(s,litterSize(s,n));
   const grown=adults(s,now);
-  const before=s.hints && s.target!==null?bestPair(grown,s.target,null,now):null;
+  const before=!nursery && s.hints && s.target!==null?bestPair(grown,s.target,null,now):null;
   const babies=[];
   for(const c of [a,b]) c.food=c.love=false;
   mother(a,b).restUntil=now+restMs;
@@ -349,6 +356,10 @@ function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex,specialRandom=Ma
     const sex=sexRandom()<.5?"male":"female";
     const genes=inherit(a.g,b.g,sex,random);
     const cat=addCat(s,nextName(s),genes,sex,seat,"born",now,parents);
+    if(nursery){
+      s.garden.nursery.unshift(cat.id);
+      s.garden.born++;
+    }
     cat.special=rollSpecial(specialRandom);
     if(!cat.special) delete cat.special;
     cat.depth=1+Math.max(breedingDepth(a),breedingDepth(b));
@@ -366,7 +377,9 @@ function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex,specialRandom=Ma
 function adoptionError(s,c,now,guest=null,step=null) {
   if(!c || byId(s,c.id)!==c) return "This cat has moved out.";
   if(c.locked) return "Protected cat · Unlock before adoption.";
-  if(adult(c,now) && !adults(s,now).some(p=>p!==c && p.sex===c.sex)) return "Keep one adult "+c.sex+" until another grows up.";
+  // A grown nursery resident cannot replace the last breeding adult in the café.
+  const others=inCafe(c)?cafeCats(s):s.cats;
+  if(adult(c,now) && !others.some(p=>p!==c && p.sex===c.sex && adult(p,now))) return "Keep one adult "+c.sex+" until another grows up.";
   if(guest!==null && (!activeGuests(s).includes(guest) || step!==steps(s,guest) || !matches(c,s.guests[guest].requests[step]))) {
     return "This request is no longer available.";
   }
@@ -391,7 +404,7 @@ function validOriginal(c) {
 }
 function validCat(c,s,now) {
   if(!c || !natural(c.id) || !c.id || c.id>=s.nextId || !validName(c.name) || !validGenes(c.g,c.sex) || !validOriginal(c) ||
-    !Object.hasOwn(sexNames,c.sex) || !natural(c.seat) || c.seat>=capacity(s) ||
+    !Object.hasOwn(sexNames,c.sex) || (inCafe(c)?!natural(c.seat)||c.seat>=capacity(s):!s.garden?.nursery?.includes(c.id)) ||
     !time(c.adultAt) || !natural(c.restUntil) || c.restUntil>now+restMs || c.restUntil>0 && (c.sex!=="female" || !adult(c,now)) ||
     typeof c.food!=="boolean" || typeof c.love!=="boolean" ||
     c.wear!=="" && !(accessories.includes(c.wear) && s.owned.includes(c.wear)) ||
@@ -506,6 +519,7 @@ function decode(raw,now=Date.now()) {
       data.bredGenes??=[...new Set(born.map(c=>c.g.join(" ")))];
     }
     if(data.bredGoals===undefined) data.bredGoals=[];
+    if(!Garden.migrate(data))return null;
     // Keep the v6 field for compatibility, but retire the old toggle on load and import.
     if(data.reduced===true)data.reduced=false;
     return validGame(data,now)?data:null;
@@ -667,7 +681,7 @@ const tipTrails=[
     ["Unlock Rose Garden","Collect 120 photos and save 5,000 coins for the glasshouse.",1,s=>+!!s.garden,"garden"],
     ["Welcome your first garden kitten","Invite a male and female, fill their bowls and hearts, then let them choose a partner.",1,s=>s.garden?.born||0,"roses"],
     ["Welcome 10 garden kittens","The Fountain of Love raises each ready pair’s chance to 25% per round.",10,s=>s.garden?.born||0,"roses"],
-    ["Welcome 50 garden kittens","Try several pairs. Keep free spaces in the café and care for the parents after each birth.",50,s=>s.garden?.born||0,"roses"]
+    ["Welcome 50 garden kittens","Try several pairs. Keep nursery beds free and care for the parents after each birth.",50,s=>s.garden?.born||0,"roses"]
   ],
   [
     ["Serve 2 drinks","Read the recipe from the bottom up. Pour each layer at the coffee bar.",2,s=>Bay.served(Bay.read(s)),"bayCoffee"],
@@ -743,7 +757,7 @@ function adopt(s,c,now,guest,step) {
   }
   if(s.garden){
     Garden.change(s,"leave",c,now);
-    Garden.change(s,"release",c,now);
+    s.garden.nursery=s.garden.nursery.filter(id=>id!==c.id);
   }
   s.cats=s.cats.filter(p=>p!==c);
   s.adopted++;
@@ -854,14 +868,14 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specia
     case "visit": {
       const guests=regulars(s),slot=action.slot??0;
       if(!natural(slot) || slot>=guests.length) return null;
-      const eligible=c=>missingCare(c) && !action.skip?.includes(c.id);
+      const eligible=c=>inCafe(c) && missingCare(c) && !action.skip?.includes(c.id);
       const cat=roomCats(s).find(eligible)||s.cats.find(eligible);
       if(!cat) return null;
       const petted=careFor(s,cat,"love"),fed=careFor(s,cat,"food");
       return {...finish(s,now),visit:{cat,guest:guests[slot],slot,petted,fed}};
     }
     case "care":
-      if(!c || !["food","love"].includes(key)) return null;
+      if(!c || !inCafe(c) || !["food","love"].includes(key)) return null;
       // A kit or a guest can fill the bowl without consuming the hand-feeding bonus.
       if(key==="food" && canBoost(c,now)) {
         c.adultAt=Math.max(now,c.adultAt-feedBoostMs);
@@ -873,10 +887,12 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specia
       if(!s.owned.includes("tray") || pairError(s,a,b,now,false) || !missingCare(a) && !missingCare(b)) return null;
       for(const parent of [a,b]) for(const k of ["food","love"]) careFor(s,parent,k);
       break;
-    case "kit":
-      if(!s.owned.includes("kit") || !s.cats.some(missingCare)) return null;
-      for(const cat of s.cats) for(const k of ["food","love"]) careFor(s,cat,k);
+    case "kit": {
+      const cats=cafeCats(s);
+      if(!s.owned.includes("kit") || !cats.some(missingCare)) return null;
+      for(const cat of cats) for(const k of ["food","love"]) careFor(s,cat,k);
       break;
+    }
     case "garden":
       if(!Garden.change(s,key,c,now))return null;
       break;
@@ -941,7 +957,7 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specia
     case "room": case "move":
       if(!natural(room) || room<1 || room>s.roomCount) return null;
       if(type==="move") {
-        if(!c || roomOf(c)===room || !vacant(s,room).length) return null;
+        if(!c || !inCafe(c) || roomOf(c)===room || !vacant(s,room).length) return null;
         c.seat=vacant(s,room)[0];
       } else if(room===s.currentRoom) return null;
       s.currentRoom=room;
@@ -1017,7 +1033,8 @@ function validGame(s,now=Date.now()) {
     !Array.isArray(s.bredGenes) || s.bredGenes.length!==new Set(s.bredGenes).size || !s.bredGenes.every(value=>typeof value==="string" && (validGenes(value.split(" "),"female") || validGenes(value.split(" "),"male"))) ||
     !validList(s.bredGoals,["spotted-from-striped","marbled-from-striped","colorpoint-from-carriers","triple-litter"]) ||
     typeof s.album!=="object" || typeof s.awards!=="object" ||
-    !Array.isArray(s.cats) || s.cats.length>capacity(s) || !Array.isArray(s.cards) ||
+    !Array.isArray(s.cats) || (s.garden!==undefined && !Array.isArray(s.garden?.nursery)) ||
+    cafeCount(s)>capacity(s) || !Array.isArray(s.cards) ||
     !s.guests || typeof s.guests!=="object" || Array.isArray(s.guests)) return false;
   if(!Bay.valid(s))return false;
   if(s.tipSteps!==undefined && (!Array.isArray(s.tipSteps)||s.tipSteps.length!==tipTrails.length||
@@ -1039,9 +1056,9 @@ function validGame(s,now=Date.now()) {
     (s.v3WonAt!==undefined && (!time(s.v3WonAt) || !fields.slice(0,baseFieldCount).every(id=>s.album[id]))) ||
     (total(s)===fields.length?!time(s.wonAt):s.wonAt!==null) ||
     earnedAward(s,16)!==(total(s)===fields.length || s.v3WonAt!==undefined)) return false;
-  if(!s.cats.every(c=>validCat(c,s,now)) || !Object.keys(sexNames).every(sex=>adults(s,now).some(c=>c.sex===sex)) ||
+  if(!s.cats.every(c=>validCat(c,s,now)) || !Object.keys(sexNames).every(sex=>s.cats.some(c=>adult(c,now)&&c.sex===sex)) ||
     new Set(s.cats.map(c=>c.name.split(" · ")[0])).size!==s.cats.length ||
-    new Set(s.cats.map(c=>c.id)).size!==s.cats.length || new Set(s.cats.map(c=>c.seat)).size!==s.cats.length ||
+    new Set(s.cats.map(c=>c.id)).size!==s.cats.length || new Set(cafeCats(s).map(c=>c.seat)).size!==cafeCount(s) ||
     !validList(s.cats.filter(c=>c.wear).map(c=>c.wear),accessories) || !validStories(s)) return false;
   if(s.roomCount>1 && (!s.owned.includes("bench") || total(s)<10+5*s.roomCount) ||
     !s.owned.every(k=>total(s)>=(items[k][3]||0) && (!items[k][4] || s.owned.includes(items[k][4]))) ||
@@ -1051,11 +1068,11 @@ function validGame(s,now=Date.now()) {
   return validList(s.rail,s.cards.map(c=>c.id)) && s.rail.length<=3 && (!s.rail.length || s.owned.includes("rail")) &&
     Array.isArray(s.journal) && s.journal.length<=3 && (!s.journal.length || s.owned.includes("journal")) &&
     s.journal.every(pair=>Array.isArray(pair) && pair.length===2 && pair[0]!==pair[1] && pair.every(id=>natural(id) && id>0 && id<s.nextId) &&
-      (!byId(s,pair[0]) || !byId(s,pair[1]) || !pairError(s,byId(s,pair[0]),byId(s,pair[1]),now,false)));
+      (!byId(s,pair[0]) || !byId(s,pair[1]) || !pairReason(byId(s,pair[0]),byId(s,pair[1]),now)));
 }
 function filterCats(s,filters,now) {
   const query=filters.query.trim().toLowerCase();
-  return s.cats.filter(c=>(!query || c.name.toLowerCase().includes(query)) &&
+  return s.cats.filter(c=>inCafe(c) && (!query || c.name.toLowerCase().includes(query)) &&
     (!filters.room || roomOf(c)===filters.room) && (!filters.sex || c.sex===filters.sex) &&
     (!filters.age || adult(c,now)===(filters.age==="adult")) &&
     c.g.every((pair,i)=>!filters.genes[i].length || filters.genes[i].includes(pair)));

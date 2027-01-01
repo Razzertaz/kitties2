@@ -60,7 +60,9 @@ Open **Shop → Rose Garden** to visit the locked gate. The garden costs 5,000 c
 
 Every 30 seconds in the garden or café, each ready pair gets a 15% chance until one succeeds. The fountain boosts that chance to 25%. Upgrades expand the garden from four to eight to twelve adults. Matchmaker prioritises pairs with good odds of discovering a new coat.
 
-Tap a name in the garden to care for a guest. The nursery keeps garden kittens separate from the breeding roster, even after they grow up. Everyone keeps a café seat. **Take home** removes a nursery listing and **Find a home** starts the usual adoption confirmation. No one is adopted automatically.
+Tap a name in the garden to care for a guest. Adult guests keep their café seats. Garden kittens stay in the nursery, even after growing up. They appear in the café, My Cats and the breeding roster only after **Take home**. Breeding also requires adulthood.
+
+The nursery starts with **4 beds**. In **Rose Garden → Upgrades**, buy **Nursery Expansion** for 2,000 coins to reach 8 beds, then **Nursery Loft** for 4,000 coins to reach 12. A full nursery pauses garden births. A full café only blocks **Take home**. You can still choose **Find a home** to arrange an adoption directly from the nursery.
 
 <details>
 <summary>Spoiler · See the fully upgraded garden</summary>

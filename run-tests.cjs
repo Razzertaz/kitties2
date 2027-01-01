@@ -70,6 +70,9 @@ poseTest("Each preview upgrade buys its prerequisites and preserves existing pro
   assert.ok(secret.owned.includes("coffee1"));
   assert.equal(Bay.served(secret.bay),2);
   const garden=previewTools.apply(s,"pavilion");
+  const nursery=previewTools.apply(s,"nursery12");
+  assert.deepEqual([...nursery.owned],["garden","nursery8","nursery12"]);
+  assert.equal(nursery.coins,s.coins);
   garden.garden.members.push(s.cats[0].id);
   const all=decode(JSON.stringify(previewTools.apply(garden,"all")));
   assert.equal(all.owned.length,Object.keys(items).length);
