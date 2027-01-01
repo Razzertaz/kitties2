@@ -63,6 +63,57 @@ function cosmeticOptions(s) {
     rail:s.owned.includes("rail")
   };
 }
+// Temperament is independent of the genetics and shop random streams.
+// Old cats have a stable fallback, even when their parents have been adopted.
+const temperaments=[
+  ["Curious","Follows your pointer and investigates the room.","look","stretch","look"],
+  ["Affectionate","Greets friends with a cheek rub and makes biscuits.","knead","wash","knead"],
+  ["Playful","Pounces on imaginary prey and chases yarn.","pounce","look","pounce"],
+  ["Lazy","Loves long naps and longer stretches.","yawn","stretch","yawn"],
+  ["Mischievous","Wiggles before springing a surprise on a friend.","pounce","wash","look"],
+  ["Shy","Warms up slowly and prefers quiet company.","peek","knead","peek"],
+  ["Royal","Grooms every whisker and likes a good vantage point.","wash","look","wash"]
+];
+function natureRoll(s,c) {
+  let n=Math.imul(c.id,0x9e3779b1)^s.seed;
+  n=Math.imul(n^(n>>>16),0x7feb352d);
+  n=Math.imul(n^(n>>>15),0x846ca68b);
+  return (n^(n>>>16))>>>0;
+}
+// A separate seeded draw per cat keeps the result stable on reload and rename.
+// It never reads parents, genes or rarity, or consumes a breeding roll.
+function natureOf(s,c) {
+  return natureRoll(s,c)%temperaments.length;
+}
+const signatures={
+  rainbow:["Dancer","twirl"],golden:["Regal","pride"],cosmic:["Stargazer","stars"],
+  aurora:["Dreamer","sway"],frost:["Snow tracker","drift"],sakura:["Petal catcher","petal"],
+  ember:["Firecracker","spark"],moonlight:["Night singer","sing"],prism:["Light chaser","glint"],
+  stardust:["Wish maker","wish"]
+};
+function friendLevel(s,a,b){
+  return s.friendships?.find(([x,y])=>x===Math.min(a,b)&&y===Math.max(a,b))?.[2]||0;
+}
+function makeFriends(s,a,b){
+  const edges=s.friendships??=[];
+  const low=Math.min(a,b),high=Math.max(a,b);
+  const pair=edges.find(([x,y])=>x===low&&y===high);
+  if(pair?.[2]===3)return false;
+  if(pair)pair[2]++;
+  else edges.push([low,high,1]);
+  return true;
+}
+function validFriends(s){
+  if(s.friendships===undefined)return true;
+  const ids=new Set(s.cats.map(c=>c.id)),seen=new Set();
+  return Array.isArray(s.friendships)&&s.friendships.length<=ids.size*(ids.size-1)/2&&
+    s.friendships.every(pair=>{
+      if(!Array.isArray(pair)||pair.length!==3)return false;
+      const [a,b,n]=pair,key=a+"/"+b;
+      if(a>=b||!ids.has(a)||!ids.has(b)||![1,2,3].includes(n)||seen.has(key))return false;
+      seen.add(key);return true;
+    });
+}
 const habits=[
   ["Hides in a box with just the ears showing.","I bought Clover a bed. The box won."],
   ["Watches seagulls from the windowsill.","Clover counted seven seagulls today. I think it was the same one."],
@@ -599,6 +650,7 @@ function adopt(s,c,now,guest,step) {
     Garden.change(s,"release",c,now);
   }
   s.cats=s.cats.filter(p=>p!==c);
+  if(s.friendships)s.friendships=s.friendships.filter(([a,b])=>a!==c.id&&b!==c.id);
   s.adopted++;
   return true;
 }
@@ -875,7 +927,7 @@ function validGame(s,now=Date.now()) {
     !s.guests || typeof s.guests!=="object" || Array.isArray(s.guests)) return false;
   if(s.playBest!==undefined&&(!s.playBest||!natural(s.playBest.ball)||s.playBest.ball>10||
     !natural(s.playBest.spoon)||s.playBest.spoon>4))return false;
-  if(!Bay.valid(s))return false;
+  if(!validFriends(s)||!Bay.valid(s))return false;
   const purchased=Object.keys(bases).reduce((sum,k)=>sum+s.purchases[k],0);
   if(s.albumPurchases!==undefined && !natural(s.albumPurchases)) return false;
   if(s.nextId!==purchased+s.born+(s.albumPurchases||0)+1 || s.nextId!==s.cats.length+s.adopted+1 ||

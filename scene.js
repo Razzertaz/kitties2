@@ -37,6 +37,10 @@ class RoomActivity {
     this.run=null;
     this.ball=[...ballHome];
     this.angle=0;
+    this.nextSocial=this.time+5100;
+    this.nextMoment=this.time+1500;
+    this.events=[];
+    this.chirp=null;
     this.nextQuiet=this.time+this.interval(15,30);
     this.nextSleep=this.time+this.interval(25,45);
     this.nextPlay=this.time+this.interval(75,120);
@@ -90,6 +94,7 @@ class RoomActivity {
       if(phase) {
         if(a?.phase!==phase) {
           const from=a?.phase?.target||this.position(c,now);
+          this.interrupt(c);
           this.actions.set(c.id,{type:phase.type,phase,from,start:this.time-(now-phase.start),until:Infinity,instant:state.reduced});
         }
         // Translate real-time expiry into the animation clock for the walking pose.
@@ -166,7 +171,7 @@ class RoomActivity {
   }
   play(cats,now,withBall,spontaneous=false,chosen=null,reduced=false) {
     if(this.run || spontaneous && this.time-this.lastPlay<20000) return false;
-    const ready=cats.filter(c=>!this.busy(c.id,now) && !["sleep","startled"].includes(this.actions.get(c.id)?.type));
+    const ready=cats.filter(c=>!this.busy(c.id,now) && !["sleep","startled","together","stroll"].includes(this.actions.get(c.id)?.type));
     if(chosen && !ready.includes(chosen) || !ready.length) return false;
     const kittens=ready.filter(c=>!adult(c,now));
     const pool=kittens.length?kittens:ready;
@@ -231,7 +236,7 @@ class RoomActivity {
   playWithSpoon(cats,kitten,now,count,spontaneous=false) {
     if(!count || adult(kitten,now) || this.run || spontaneous && this.time-this.lastPlay<20000 || this.busy(kitten.id,now)) return false;
     const players=cats.filter(c=>c!==kitten && !this.busy(c.id,now) &&
-      !["sleep","startled"].includes(this.actions.get(c.id)?.type)).slice(0,2);
+      !["sleep","startled","together","stroll"].includes(this.actions.get(c.id)?.type)).slice(0,2);
     if(players.length<2) return false;
     const [x,y]=spoonHome(count);
     const start=this.position(kitten,now);
@@ -273,21 +278,103 @@ class RoomActivity {
     const elapsed=this.time-r.at;
     return r.passes.find(p=>p.id===id && elapsed>=p.at-650 && elapsed<=p.at+740);
   }
+  // A pair shares one clock. Both paths begin and end at their real seats.
+  meet(state,now,first=null,kind=null) {
+    if(state.reduced&&!first||this.run)return false;
+    const cats=roomCats(state);
+    if([...this.actions.values()].some(a=>a.type==="together"))return false;
+    const free=cats.filter(c=>localSeat(c)<slots.length&&!this.busy(c.id,now)&&
+      (!this.actions.has(c.id)||this.actions.get(c.id).type==="moment"));
+    const pairs=[];
+    for(const c of free)for(const d of free){
+      if(c.id>=d.id||first&&first!==c&&first!==d)continue;
+      const p=home(c,now,this.compact),q=home(d,now,this.compact);
+      if(Math.abs(p[0]-q[0])<10||walkDistance(p,q)>72)continue;
+      const [a,b]=p[0]<q[0]?[c,d]:[d,c];
+      const left=home(a,now,this.compact),right=home(b,now,this.compact);
+      const mid=(left[0]+right[0])/2,row=(left[1]+right[1])/2;
+      if(cats.some(other=>other!==a&&other!==b&&walkDistance(this.position(other,now),[mid,row])<22))continue;
+      const bond=friendLevel(state,a.id,b.id);
+      const warmth=[a,b].some(cat=>natureOf(state,cat)===1)?1.5:1;
+      const weight=warmth*(1+.18*bond)/(1+walkDistance(p,q)/42);
+      pairs.push({a,b,left,right,mid,row,bond,rank:this.random()*weight});
+    }
+    if(!pairs.length)return false;
+    const {a,b,left,right,mid,row,bond}=pairs.sort((a,b)=>b.rank-a.rank)[0];
+    const types=[natureOf(state,a),natureOf(state,b)];
+    const lively=types.some(i=>i===2||i===4)||!adult(a,now)||!adult(b,now);
+    const quiet=types.includes(3)||types.includes(5);
+    const options=lively?["tag","groom","tag","nap"]:quiet?["nap","groom","rub","nap"]:["groom","nap","tag","rub"];
+    if(state.reduced)kind="rub";
+    kind??=bond?options[Math.floor(this.random()*options.length)]:"rub";
+    const size=c=>(adult(c,now)?1:.67)*(this.compact?.83:cats.length<4?1.12:1);
+    const span=(size(a)+size(b))*(kind==="tag"?6.7:kind==="nap"?3.85:3.48);
+    const out=state.reduced?0:Math.max(850,Math.max(walkDistance(left,[mid-span,row]),walkDistance(right,[mid+span,row]))*(quiet?60:41));
+    const hold=state.reduced?2300:kind==="nap"?10600:kind==="tag"?4700:4800;
+    const start=this.time,until=start+2*out+hold;
+    for(const [c,partner,from,side] of [[a,b,left,1],[b,a,right,-1]]){
+      this.actions.set(c.id,{type:"together",partner:partner.id,kind,from,side,start,until,out,hold,
+        height:Math.sign(size(c)-size(partner)),span,target:[mid-side*span,row]});
+    }
+    this.nextSocial=until+7500;
+    return true;
+  }
+  pairPosition(a){
+    if(!a.out)return a.from;
+    const ms=this.time-a.start;
+    const t=clamp(Math.min(ms,a.until-this.time)/a.out);
+    const blend=t*t*(3-2*t);
+    const [x,y]=a.from;
+    const [u,v]=a.target;
+    const mid=u+a.side*(a.span||0);
+    const turn=(ms-a.out)/1000-(a.side===1?0:1.9);
+    const tag=a.kind==="tag"&&turn>0&&turn<1.6?Math.sin(turn*Math.PI/1.6)**4:0;
+    const reach=u+a.side*tag*a.span*.7;
+    const touch=this.fitPair?this.fitPair(mid,reach):reach;
+    return [lerp(x,touch,blend),lerp(y,v,blend)];
+  }
+  interrupt(c){
+    const a=this.actions.get(c.id);
+    if(a?.type!=="together")return;
+    const other=this.actions.get(a.partner);
+    if(other?.partner!==c.id)return;
+    if(!a.out){this.actions.delete(a.partner);return;}
+    const from=this.pairPosition(other);
+    this.startStroll({id:a.partner},from,from,other.from,300);
+  }
+  life(state,cats,now){
+    if(state.reduced||this.run)return;
+    if(this.time>=this.nextSocial){
+      const met=this.meet(state,now);
+      this.nextSocial=this.time+(met?this.interval(17,26):6000);
+    }
+    if(this.time>=this.nextMoment){
+      this.nextMoment=this.time+this.interval(4,8);
+      const idle=cats.filter(c=>!this.actions.has(c.id)&&!this.busy(c.id,now)&&localSeat(c)<slots.length);
+      if(!idle.length)return;
+      const c=idle[Math.floor(this.random()*idle.length)];
+      const list=temperaments[natureOf(state,c)];
+      const kind=c.special&&this.random()<.48?signatures[c.special][1]:!adult(c,now)&&this.random()<.54?"pounce":list[2+Math.floor(this.random()*3)];
+      if(kind==="look"&&this.random()<.25)this.events.push({kind:"call",id:c.id});
+      this.actions.set(c.id,{type:"moment",kind,start:this.time,until:this.time+4400});
+    }
+  }
   stroll(state,c,now,x,y) {
     if(!c || state.reduced || this.run || roomOf(c)!==state.currentRoom || this.busy(c.id,now))return false;
     const action=this.actions.get(c.id);
-    if(action && action.type!=="stroll")return false;
+    if(action && !["stroll","moment","together"].includes(action.type))return false;
     const from=this.position(c,now),back=home(c,now,this.compact);
     const target=[Math.min(96,Math.max(4,x)),Math.min(105,Math.max(62,y))];
     const distance=p=>walkDistance(p,target);
     if(distance(from)<3 || roomCats(state).some(other=>other!==c && distance(this.position(other,now))<14))return false;
+    this.interrupt(c);
     this.startStroll(c,from,target,back);
     return true;
   }
-  startStroll(c,from,target,back) {
+  startStroll(c,from,target,back,pause=2600) {
     const duration=p=>Math.max(440,Math.round(walkDistance(p,target)*24));
     const out=walkDistance(from,target)===0?0:duration(from),returnMs=duration(back);
-    this.actions.set(c.id,{type:"stroll",start:this.time,until:this.time+out+2600+returnMs,from,target,out,returnMs});
+    this.actions.set(c.id,{type:"stroll",start:this.time,until:this.time+out+pause+returnMs,from,target,out,returnMs});
   }
   position(c,now) {
     const [x,y]=home(c,now,this.compact),a=this.actions.get(c.id);
@@ -331,6 +418,7 @@ class RoomActivity {
     }
     if(!a) return [x,y];
     const elapsed=this.time-a.start;
+    if(a.type==="together")return this.pairPosition(a);
     if(a.type==="stroll"){
       const remaining=a.until-this.time;
       if(elapsed>=a.out && remaining>=a.returnMs)return a.target;
@@ -361,7 +449,25 @@ class RoomActivity {
     this.room=state.currentRoom;
     const cats=roomCats(state);
     const visible=new Set(cats.map(c=>c.id));
-    for(const [id,a] of this.actions) if(!visible.has(id) || (!a.phase && this.time>=a.until)) this.release(id);
+    for(const [id,a] of this.actions){
+      if(a.kind==="sing"&&!a.sang&&this.time-a.start>1250){
+        this.events.push({kind:"call",id});a.sang=true;
+      }
+      if(a.type==="together"&&(!visible.has(a.partner)||!visible.has(id))){
+        if(visible.has(id))this.startStroll({id},this.pairPosition(a),this.pairPosition(a),a.from);
+        else this.release(id);
+        continue;
+      }
+      if(a.type==="together"&&a.side===1&&!a.met&&this.time>=a.start+a.out+a.hold*.67){
+        a.met=true;
+        if(makeFriends(state,id,a.partner))this.events.push({kind:"bond",id,partner:a.partner});
+      }
+      if(!visible.has(id)||(!a.phase&&this.time>=a.until)){
+        this.release(id);
+        if(visible.has(id)&&a.type==="sleep"&&!state.reduced&&a.seat===undefined)
+          this.actions.set(id,{type:"moment",kind:"stretch",start:this.time,until:this.time+4400});
+      }
+    }
     this.syncCare(state,now);
     if(this.run) {
       const r=this.run,elapsed=this.time-r.at;
@@ -395,18 +501,19 @@ class RoomActivity {
         }
       }
     }
+    this.life(state,cats,now);
     const available=cats.filter(c=>!this.actions.has(c.id) && !this.busy(c.id,now));
     const awake=available.filter(c=>adult(c,now));
     if(this.time>=this.nextPlay) {
       this.nextPlay=this.time+this.interval(75,120);
-      if(!this.run && !state.reduced && state.ballOut && awake.length && this.random()<.25) this.play(cats,now,true,true,awake[0]);
+      if(!this.run && !state.reduced && state.ballOut && awake.length && this.random()<.25) this.play(cats,now,true,true,awake.find(c=>natureOf(state,c)===2)||awake[0]);
     }
     if(this.time>=this.nextQuiet) {
       this.nextQuiet=this.time+this.interval(15,30);
       if(!this.run && available.length && this.random()<.5) {
         const c=available[Math.floor(this.random()*available.length)];
         const first=this.random()<.5?0:1;
-        const bench=this.room===1 && state.owned.includes("bench") && this.random()<.25 && this.sit(c,this.room,3,false,state.reduced);
+        const bench=this.room===1 && state.owned.includes("bench") && (natureOf(state,c)===6||this.random()<.25) && this.sit(c,this.room,3,false,state.reduced);
         if(!bench && !this.sit(c,this.room,first,false,state.reduced) && !this.sit(c,this.room,1-first,false,state.reduced)) {
           this.actions.set(c.id,{type:"habit",start:this.time,until:this.time+8000});
         }
@@ -417,7 +524,7 @@ class RoomActivity {
       const sleeping=[...this.actions.values()].filter(a=>a.type==="sleep").length;
       const candidates=cats.filter(c=>adult(c,now) && !this.busy(c.id,now) && (!this.actions.has(c.id) || this.actions.get(c.id).type==="sit"));
       if(!this.run && sleeping<Math.floor(cats.length/2) && candidates.length) {
-        const c=candidates[Math.floor(this.random()*candidates.length)];
+        const c=candidates.find(c=>natureOf(state,c)===3)||candidates[Math.floor(this.random()*candidates.length)];
         const a=this.actions.get(c.id);
         if(a) {
           a.type="sleep";
@@ -525,7 +632,7 @@ function paintScene() {
     const pass=activity.swat(c.id);
     const run=activity.run;
     const sprint=run?.id===c.id && !run.passes;
-    const sleep=type==="sleep";
+    const sleep=type==="sleep"||!s.reduced&&a?.kind==="nap"&&activity.time>a.start+a.out+600&&activity.time<a.until-a.out-880;
     const [x,y]=activity.position(c,now);
     const width=widthFor(c,now,activity.compact);
     const localMeal=type==="food" && (a.instant || !a.phase.target);
@@ -559,6 +666,7 @@ function paintScene() {
       if(ms>=spoonTap && ms<run.duration-500) pose=ms<spoonTap+500?"running":"crouch";
       else if(ms>=run.duration-500) pose="running";
     }
+    if(!s.reduced&&(type==="moment"||type==="together"))pose+= " "+a.kind;
     const cls="pet habit"+c.id%3+" "+pose+(watching?" spoon-kitten":"")+(localMeal?" local-meal":"")+(walking?" walking":"")+(selected===c.id?" chosen":"")+(c.special?" special-cat":"");
     if(pet.className!==cls) pet.className=cls;
     if(pet.style.left!==x+"%") pet.style.left=x+"%";
@@ -611,6 +719,16 @@ function animateScene(time) {
     lastFrame=null;
   } else if(!document.hidden && !panel.open && !detail.open && !confirmBox.open) {
     activity.frame(s,Date.now(),lastFrame===null?0:Math.min(100,time-lastFrame));
+    for(const ev of activity.events.splice(0)){
+      const c=byId(s,ev.id);
+      if(ev.kind==="bond"){
+        save();
+        if(friendLevel(s,ev.id,ev.partner)===3&&c&&byId(s,ev.partner))
+          notify(c.name+" & "+byId(s,ev.partner).name+" are best friends!");
+      }
+      if(c&&ev.kind==="call")activity.chirp={id:c.id,x:activity.position(c,Date.now())[0],at:activity.time};
+      jukebox.voice(c,ev.kind==="bond");
+    }
     paintScene();
     lastFrame=time;
   } else lastFrame=null;

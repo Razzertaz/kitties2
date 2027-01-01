@@ -243,3 +243,22 @@ body:not(.engine) #playCups button:before{background:radial-gradient(ellipse,#76
 #playSound{grid-column:2;grid-row:1;min-height:28px;padding:3px 9px;font-size:13px;border-radius:20px;box-shadow:none}
 #playSound[aria-pressed=true]{background:#226b65;color:#fff4d8}
 @media(min-height:511px){#playInfo{padding:9px 13px}}
+
+.character{margin:12px auto;padding:12px 15px;border:1px solid #e8c89f;border-radius:20px;background:linear-gradient(120deg,#fff1cf,#ffe4d5);color:#542939;text-align:left}
+.character>strong{font:700 21px Fraunces,Georgia,serif}
+.character>span{display:inline-block;margin-left:10px;font-size:14px;color:#8b3e50}
+.character p{margin:4px 0;font-size:15px}
+.character details{margin-top:7px}
+.character summary{cursor:pointer;font-weight:bold;color:#226655}
+.character details div{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding-top:5px}
+.character details span{color:#a03954}
+.character button{margin:8px 6px 0 0;font-size:14px;padding:7px 12px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) .pet.together:not(.nap) .actor,.pet.moment .actor{animation:catNod 1.7s ease-in-out infinite;transform-origin:50% 85%}
+ .pet.moment:is(.pounce,.spark) .actor,.pet.together.tag .actor{animation:catHop 2.1s ease-in-out infinite}
+ .pet.moment:is(.wash,.knead) .foot{animation:catKnead .78s ease-in-out infinite alternate}
+ .pet.moment.knead .foot+.foot{animation-delay:-.78s}
+}
+@keyframes catNod{50%{transform:rotate(5deg) translateY(3%)}}
+@keyframes catHop{42%{transform:scaleY(.9)}55%{transform:translateY(-13%)}70%{transform:translateY(0)}}
+@keyframes catKnead{to{transform:translateY(-8px)}}
