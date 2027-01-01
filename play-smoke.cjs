@@ -13,7 +13,16 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     HTMLCanvasElement.prototype.getContext=function(t,...a){return t==="webgl2"?null:get.call(this,t,...a)}
    })
    await p.goto(url)
+   await p.click("#openMenu")
+   assert.equal(await p.locator("#drawer button[hidden]:visible").count(),0)
+   assert.equal(await p.locator("#drawer button:visible").evaluateAll(buttons=>
+     buttons.filter(b=>!b.innerText.trim()&&!b.getAttribute("aria-label")).length),0)
+   await p.keyboard.press("Escape")
    await p.evaluate(()=>{
+    for(const c of s.cats)c.food=c.love=true
+    const kitten=breed(s,s.cats[0],s.cats[1],1,Date.now(),()=>.25,()=>.75,()=>.008).babies[0].cat
+    if(kitten.special!=="cosmic")throw Error("Expected Cosmic kitten")
+    selected=kitten.id
     for(const id of fields){
      if(total(s)>=8)break
      if(!s.album[id])s.album[id]={name:"Clover",at:Date.now(),g:targets[id].map((v,i)=>v?.[0]||variants[i][0])}
@@ -60,6 +69,7 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
    assert.deepEqual(errors,[])
    await p.reload()
    assert.equal(await p.evaluate(()=>s.playBest.spoon),1)
+   assert(await p.evaluate(()=>s.specialCats.cosmic&&s.cats.at(-1).special==="cosmic"))
    console.log(flat?"Illustrated":"3D","play table passed")
    await p.close()
   }

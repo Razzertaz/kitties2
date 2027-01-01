@@ -2,10 +2,10 @@
 
 const previewPath=typeof location!=="undefined" && location.pathname.match(/\/previews\/(pr-\d+)(?:\/|$)/);
 const saveSuffix=".harbor3d"+(previewPath?":"+previewPath[1]:"");
-// Keep the schema version isolated in previews; V3 and V4 saves migrate to V5.
-const cafeSaveKey="kitties.v5"+saveSuffix;
+// Keep the schema version isolated in previews; V3–V5 saves migrate to V6.
+const cafeSaveKey="kitties.v6"+saveSuffix;
 const legacyKey="kitties.v3"+saveSuffix;
-const legacyKeys=["kitties.v4"+saveSuffix,legacyKey];
+const legacyKeys=["kitties.v5"+saveSuffix,"kitties.v4"+saveSuffix,legacyKey];
 const versionMessage="This save is from a different version of Kitties. Your current café is unchanged.";
 const fullMessage="Café full · Find a home";
 const roomSize=15, restMs=20000, growthMs=60000, feedBoostMs=30000;
@@ -40,6 +40,20 @@ const items={
 };
 const upgrades=["brush","tray","bench","basket"], projects=["journal","rail","kit","golden","cozy","night"];
 const accessories=["bow","scarf"], decorations=["rug","plant","cozy","blanket"];
+const specialVariants=[
+  {id:"rainbow",name:"Rainbow",weight:40}, {id:"golden",name:"Golden",weight:32},
+  {id:"cosmic",name:"Cosmic",weight:24}, {id:"aurora",name:"Aurora",weight:20},
+  {id:"frost",name:"Frost",weight:16}, {id:"sakura",name:"Sakura",weight:12},
+  {id:"ember",name:"Ember",weight:8}, {id:"moonlight",name:"Moonlight",weight:8},
+  {id:"prism",name:"Prism",weight:4}, {id:"stardust",name:"Stardust",weight:4}
+];
+const specialChanceTotal=specialVariants.reduce((sum,v)=>sum+v.weight,0);
+function rollSpecial(random=Math.random) {
+  const roll=random()*10000;
+  let edge=0;
+  for(const variant of specialVariants) { edge+=variant.weight; if(roll<edge) return variant.id; }
+  return null;
+}
 const ballColors=["Coral","Harbor Blue","Peach","Moonlight"];
 function cosmeticOptions(s) {
   return {
@@ -76,12 +90,25 @@ const extraAchievements=[
   ["Memories on the Wall","Display three postcards on the rail.",s=>[s.rail.length,3]],
   ["A Familiar Face","Adopt a cat from your album.",s=>[s.albumPurchases||0,1]],
   ["A Little Extra Care","Hand-feed a kitten to help it grow faster.",s=>[Number(s.cats.some(c=>c.handFed)),1]],
-  ["Forever Home","Protect a cat from adoption.",s=>[Number(s.cats.some(c=>c.locked)),1]]
+  ["Forever Home","Protect a cat from adoption.",s=>[Number(s.cats.some(c=>c.locked)),1]],
+  ["Blue Belle","Breed a Blue kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]===2)),1]],
+  ["Cream Dream","Breed a Cream kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]===5)),1]],
+  ["Pattern Collector","Breed all three tabby patterns: Marbled, Striped and Spotted.",s=>[new Set(s.bred.filter(id=>parts(id)[1]===1).map(id=>parts(id)[2])).size,3]],
+  ["Point Taken","Breed a Colorpoint kitten.",s=>[Number(s.bred.some(id=>parts(id)[5]===1)),1]],
+  ["Spotted Surprise","Breed a Spotted kitten from two Striped parents.",s=>[Number(s.bredGoals.includes("spotted-from-striped")),1]],
+  ["Marbled Miracle","Breed a Marbled kitten from two Striped parents.",s=>[Number(s.bredGoals.includes("marbled-from-striped")),1]],
+  ["Point of Inheritance","Breed a Colorpoint kitten from two Cc parents.",s=>[Number(s.bredGoals.includes("colorpoint-from-carriers")),1]],
+  ["Tortoiseshell Treasure","Breed a Tortoiseshell kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]>=6 && parts(id)[0]<=9)),1]],
+  ["Tortie Points","Breed a Tortoiseshell Colorpoint kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]>=6 && parts(id)[0]<=9 && parts(id)[5]===1)),1]],
+  ["All Recessive","Breed a kitten with lowercase alleles in every gene pair.",s=>[Number(s.bredGenes.includes("bb dd aa ll ss oo pp cc")),1]],
+  ["All Dominant","Breed a kitten with uppercase alleles in every gene pair.",s=>[Number(s.bredGenes.includes("BB DD AA LL SS OO PP CC")),1]],
+  ["A Full House","Breed a litter of three kittens at once.",s=>[Number(s.bredGoals.includes("triple-litter")),1]],
+  ...specialVariants.map(v=>[v.name,"Breed a "+v.name+" special cat.",s=>[Number(!!s.specialCats[v.id]),1]])
 ];
 const milestones=[12,30,60,90,fields.length];
 const achievements=[
   ["Four Little Paws","Welcome a kitten."],["Gentle Hands","Fill 10 bowls and 10 hearts."],
-  ["The First Five","Collect each base cat or its original coat."],["It Runs in the Family","Breed a long-haired kitten from two short-haired cats."],
+  ["The Six Base Colors","Collect Black, Blue, Chocolate, Lilac, Red and Cream coats."],["It Runs in the Family","Breed a long-haired kitten from two short-haired cats."],
   ["Hidden Color","Breed a dd kitten from two Dd parents."],["Eight of a Kind","Breed a Bb Dd Aa Ll Ss Oo Pp Cc kitten."],
   ["Lilac Love","Welcome a Lilac kitten."],["Paw Prints","Find all three types of white markings."],
   ["A Good Home","Fulfill a guest request."],["Greetings from Home","Complete three guest stories."],
@@ -130,7 +157,11 @@ function seatsFor(s,n) {
   const spaces=order.map(r=>vacant(s,r));
   return (spaces.find(list=>list.length>=n)||spaces.flat()).slice(0,n);
 }
-const shopGeneKeys=new Set(shopGenotypes.map(g=>g.join(" ")));
+const legacyShopLines=Object.fromEntries(Object.entries(shopLines).map(([name,line])=>[
+  name,line.flatMap(g=>["Ss","ss"].flatMap(s=>["PP","Pp"].map(p=>[...g.slice(0,4),s,g[5],p,g[7]])))
+]));
+const shopReferenceGenotypes=[...shopGenotypes,...Object.values(legacyShopLines).flat(),...Object.values(bases)];
+const shopGeneKeys=new Set(shopReferenceGenotypes.map(g=>g.join(" ")));
 function breedingDepth(c) {
   return c.depth ?? (shopGeneKeys.has(genesForSex(c.g,"female").join(" "))?0:1);
 }
@@ -139,7 +170,7 @@ function albumOffer(s,id) {
   if(!photo) return {reason:"Photo not collected"};
   const depth=breedingDepth(photo);
   const comparable=genesForSex(photo.g,"female");
-  const distance=Math.min(...shopGenotypes.map(g=>g.filter((pair,i)=>pair!==comparable[i]).length));
+  const distance=Math.min(...shopReferenceGenotypes.map(g=>g.filter((pair,i)=>pair!==comparable[i]).length));
   const cost=80+60*Math.min(depth,16)+25*distance;
   return {cost,depth,reason:!free(s)?fullMessage:s.coins<cost?"Not enough coins":""};
 }
@@ -161,20 +192,34 @@ function shopGenes(s,base) {
   const line=shopLines[base];
   return line[(s.seed+index)%line.length];
 }
-function addBase(s,base,sex,now,shop=true) {
-  const g=shop?shopGenes(s,base):bases[base];
-  const name=++s.purchases[base]===1?base:nextName(s)+" · "+base;
+function addBase(s,base,sex,now,shop=true,genotype=null,starterName=null) {
+  const g=genotype || (shop?shopGenes(s,base):bases[base]);
+  const purchaseCount=++s.purchases[base];
+  const name=starterName || (purchaseCount===1 && !s.cats.some(c=>c.name===base)?base:nextName(s)+" · "+base);
   const c=addCat(s,name,g,sex,seatsFor(s,1)[0],base,now);
   register(s,c,now);
   return c;
 }
 function newGame(now=Date.now(),seed=Math.floor(Math.random()*4294967296)) {
-  const s={version:5,roomSize,seed,start:now,nextId:1,coins:30,target:null,targetSticky:false,wonAt:null,cats:[],album:{},
+  const s={version:6,roomSize,seed,start:now,nextId:1,coins:30,target:null,targetSticky:false,wonAt:null,cats:[],album:{},
     roomCount:1,currentRoom:1,owned:[],active:[],cards:[],guests:{},awards:{},food:0,love:0,born:0,adopted:0,
-    reduced:false,hints:true,ballOut:false,ballColor:0,sky:"day",rail:[],journal:[],usedNames:[],nameIndex:0,
-    purchases:Object.fromEntries(Object.keys(bases).map(k=>[k,0]))};
-  addBase(s,"Miso","male",now,false);
-  addBase(s,"Cinnamon","female",now,false);
+    reduced:false,hints:true,ballOut:false,ballColor:0,sky:"day",rail:[],journal:[],specialCats:{},usedNames:[],nameIndex:0,
+    purchases:Object.fromEntries(Object.keys(bases).map(k=>[k,0])),bred:[],bredGenes:[],bredGoals:[]};
+  let firstIndex=(seed+57)%shopLines.Miso.length;
+  let first=shopLines.Miso[firstIndex];
+  while(baseFields.slice(2).includes(field(first,"male"))) {
+    firstIndex=(firstIndex+1)%shopLines.Miso.length;
+    first=shopLines.Miso[firstIndex];
+  }
+  let next=(seed+41)%shopLines.Miso.length;
+  let second=shopLines.Miso[next];
+  while(field(second,"female")===field(first,"male") || baseFields.slice(2).includes(field(second,"female"))) {
+    next=(next+1)%shopLines.Miso.length;
+    second=shopLines.Miso[next];
+  }
+  const miso=addBase(s,"Miso","male",now,false,first,"Pip");
+  const cinnamon=addBase(s,"Cinnamon","female",now,false,second,"Poppy");
+  s.starterFields=[field(miso.g,miso.sex),field(cinnamon.g,cinnamon.sex)];
   for(let i=0;i<3;i++) s.guests[i]=makeGuest(s,i);
   return s;
 }
@@ -188,6 +233,21 @@ function pairError(s,a,b,now,care=true) {
   const needs=[a,b].filter(missingCare).map(c=>c.name+" needs "+[c.food?"":"food",c.love?"":"petting"].filter(Boolean).join(" and "));
   return needs.length?needs.join(". ")+".":"";
 }
+function adviceTip(s,now,pairIds=[]) {
+  if(!free(s)) return {type:"full",text:fullMessage};
+  if(s.target!==null) return {type:"goal",text:`Breeding Goal #${s.target+1} · ${description(s.target)}`};
+  if(s.wonAt) return {type:"won",text:"All "+fields.length+" photos collected!"};
+  if(s.hints && !s.born) {
+    const [a,b]=pairIds.map(id=>byId(s,id));
+    if(!a || !b) return {type:"first-litter",text:"Choose an adult male and an adult female in Breeding."};
+    const error=pairError(s,a,b,now);
+    return {type:"first-litter",text:error || a.name+" and "+b.name+" are ready. Open Breeding."};
+  }
+  if(s.hints && !s.owned.includes("brush") && s.coins>=items.brush[1])
+    return {type:"brush",text:items.brush[0]+" · "+items.brush[1]+" coins"};
+  return {type:"progress",text:total(s)+"/"+fields.length+" photos · "+completed(s)+" completed guest stories"};
+}
+
 const canBoost=(c,now)=>!adult(c,now) && c.origin==="born" && !c.handFed;
 function careFor(s,c,key) {
   if(c[key]) return false;
@@ -201,7 +261,7 @@ function drawSex() {
   sexSeed=(Math.imul(sexSeed,1664525)+1013904223)>>>0;
   return sexSeed/4294967296;
 }
-function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex) {
+function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex,specialRandom=Math.random) {
   if(pairError(s,a,b,now)) return null;
   const seats=seatsFor(s,litterSize(s,n));
   const grown=adults(s,now);
@@ -214,6 +274,8 @@ function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex) {
     const sex=sexRandom()<.5?"male":"female";
     const genes=inherit(a.g,b.g,sex,random);
     const cat=addCat(s,nextName(s),genes,sex,seat,"born",now,parents);
+    cat.special=rollSpecial(specialRandom);
+    if(!cat.special) delete cat.special;
     cat.depth=1+Math.max(breedingDepth(a),breedingDepth(b));
     s.born++;
     babies.push({cat,fresh:register(s,cat,now)});
@@ -258,6 +320,7 @@ function validCat(c,s,now) {
     !time(c.adultAt) || !natural(c.restUntil) || c.restUntil>now+restMs || c.restUntil>0 && (c.sex!=="female" || !adult(c,now)) ||
     typeof c.food!=="boolean" || typeof c.love!=="boolean" ||
     c.wear!=="" && !(accessories.includes(c.wear) && s.owned.includes(c.wear)) ||
+    c.special!==undefined && (c.origin!=="born" || !Object.hasOwn(s.specialCats,c.special)) ||
     !Array.isArray(c.parents) || !s.album[field(c.g,c.sex)]) return false;
   if(c.handFed!==undefined && (c.handFed!==true || c.origin!=="born" || !c.food && !adult(c,now))) return false;
   if(c.locked!==undefined && typeof c.locked!=="boolean") return false;
@@ -271,7 +334,8 @@ function validCat(c,s,now) {
     const reference=genesForSex(c.g,"female");
     // A previous preview sold cc. Accept those saves without offering cc again.
     if(reference[7]==="cc") reference[7]="Cc";
-    if(shopLines[c.origin].some(g=>sameGenes(reference,g))) return true;
+    if(shopLines[c.origin].some(g=>sameGenes(reference,g)) ||
+      legacyShopLines[c.origin].some(g=>sameGenes(reference,g)) || sameGenes(reference,bases[c.origin])) return true;
     // Earlier v3 previews sold blue Mist and allowed pp on every line.
     return c.g[7]==="Cc" && reference.slice(0,6).every((pair,i)=>
       pair===(i===1?(c.origin==="Mist"?"dd":"DD"):bases[c.origin][i]));
@@ -285,6 +349,12 @@ function validCat(c,s,now) {
   return c.g.every((pair,i)=>i===5?possible.includes(c.oldOrange??pair):
     [...a.g[i]].some(x=>[...b.g[i]].some(y=>combine(x,y)===pair))) &&
     c.parents.every(p=>!byId(s,p.id) || sameGenes(byId(s,p.id).g,p.g) && byId(s,p.id).sex===p.sex);
+}
+// V5 indexed Ss as socks and PP as stripes. Both swaps are involutions.
+// Keep the original genes (including parents) and reindex photos and goals.
+function swapCoatIndex(id) {
+  const [,,pattern,,white]=parts(id);
+  return id+[1,-1,0][white]+(pattern===0?coatSize:pattern===1?-coatSize:0);
 }
 function decode(raw,now=Date.now()) {
   try {
@@ -308,6 +378,20 @@ function decode(raw,now=Date.now()) {
       } else if(data.wonAt!==null || earnedAward(data,16)) return null;
       data.version=4;
     }
+    if((data.version===4 || data.version===5) && data.starterFields===undefined) {
+      const photos={};
+      for(const [key,photo] of Object.entries(data.album)) {
+        const id=field(photo.g);
+        if(String(swapCoatIndex(id))!==key) return null;
+        photos[id]=photo;
+      }
+      data.album=photos;
+      if(data.target!==null) {
+        if(!fields.includes(data.target)) return null;
+        data.target=swapCoatIndex(data.target);
+      }
+      for(const card of data.cards) card.legacyCoat=true;
+    }
     // Preserve each room and local seat in saves made with ten seats per room.
     if((data.version===4 || data.version===5) && data.roomSize===undefined) {
       for(const c of data.cats) {
@@ -317,7 +401,7 @@ function decode(raw,now=Date.now()) {
       data.roomSize=roomSize;
     }
     // Older saves only supported goals for missing album entries.
-    if((data.version===4 || data.version===5) && data.targetSticky===undefined) data.targetSticky=false;
+    if(data.targetSticky===undefined) data.targetSticky=false;
     if(data.version===4) {
       for(const cat of data.cats) {
         if(!validGenes(cat.g) || !data.album[field(cat.g)]) return null;
@@ -337,6 +421,13 @@ function decode(raw,now=Date.now()) {
       if(total(data)===fields.length && data.wonAt===null) finish(data,now);
       data.version=5;
     }
+    if(data.version===5) { data.specialCats={}; data.version=6; }
+    if(data.bred===undefined || data.bredGenes===undefined) {
+      const born=data.cats.filter(c=>c.origin==="born");
+      data.bred??=[...new Set(born.map(c=>field(c.g,c.sex)))];
+      data.bredGenes??=[...new Set(born.map(c=>c.g.join(" ")))];
+    }
+    if(data.bredGoals===undefined) data.bredGoals=[];
     return validGame(data,now)?data:null;
   } catch { return null; }
 }
@@ -552,7 +643,7 @@ function buy(s,key,now,sex,room) {
 }
 function progress(s) {
   const photos=total(s);
-  return [[s.born,1],[Math.min(s.food,s.love),10],[baseCoats.filter((ids,i)=>s.purchases[Object.keys(bases)[i]] || ids.some(id=>s.album[id])).length,5],
+  return [[s.born,1],[Math.min(s.food,s.love),10],[new Set(Object.keys(s.album).map(id=>parts(Number(id))[0]).filter(color=>color<6)).size,6],
     null,null,null,null,[new Set(Object.keys(s.album).map(id=>id%3)).size,3],[s.cards.length,1],[completed(s),3],
     [upgrades.filter(k=>s.owned.includes(k)).length,4],[Number(s.active.length>0 && s.cats.some(c=>c.wear)),1],
     ...milestones.map(n=>[photos,n]),...extraAchievements.map(([, ,measure])=>measure(s))];
@@ -572,17 +663,27 @@ function backfillAchievements(s,now) {
 }
 function finish(s,now,babies=[]) {
   const result={babies,awards:[],won:false,matched:false};
-  const values=progress(s);
+  const eventAwards={};
+  if(babies.length===3 && !s.bredGoals.includes("triple-litter")) s.bredGoals.push("triple-litter");
   for(const baby of babies) {
     const c=baby.cat;
+    if(c.special && !s.specialCats[c.special]) s.specialCats[c.special]={name:c.name,g:[...c.g],sex:c.sex,at:now,special:c.special};
+    const id=field(c.g,c.sex);
+    if(!s.bred.includes(id)) s.bred.push(id);
+    const genotype=c.g.join(" ");
+    if(!s.bredGenes.includes(genotype)) s.bredGenes.push(genotype);
+    const parents=c.parents.map(p=>p.g);
+    if(c.g[2]!=="aa" && c.g[6]==="pp" && parents.every(g=>g[6]==="Pp") && !s.bredGoals.includes("spotted-from-striped")) s.bredGoals.push("spotted-from-striped");
+    if(c.g[2]!=="aa" && c.g[6]==="PP" && parents.every(g=>g[6]==="Pp") && !s.bredGoals.includes("marbled-from-striped")) s.bredGoals.push("marbled-from-striped");
+    if(c.g[7]==="cc" && parents.every(g=>g[7]==="Cc") && !s.bredGoals.includes("colorpoint-from-carriers")) s.bredGoals.push("colorpoint-from-carriers");
     // Keep the result with each kitten, independent of later goal changes.
     baby.repeatGoalMatch=s.targetSticky && s.target===field(c.g,c.sex);
-    const parents=c.parents.map(p=>p.g);
-    if(c.g[3]==="ll" && parents.every(g=>g[3]!=="ll")) values[3]=[1,1];
-    if(c.g[1]==="dd" && parents.every(g=>g[1]==="Dd")) values[4]=[1,1];
-    if(c.g.every((pair,i)=>pair===variants[i][1])) values[5]=[1,1];
-    if(parts(field(c.g,c.sex))[0]===3) values[6]=[1,1];
+    if(c.g[3]==="ll" && parents.every(g=>g[3]!=="ll")) eventAwards[3]=[1,1];
+    if(c.g[1]==="dd" && parents.every(g=>g[1]==="Dd")) eventAwards[4]=[1,1];
+    if(c.g.every((pair,i)=>pair===variants[i][1])) eventAwards[5]=[1,1];
+    if(parts(field(c.g,c.sex))[0]===3) eventAwards[6]=[1,1];
   }
+  const values=Object.assign(progress(s),eventAwards);
   result.awards=grantAwards(s,now,values);
   if(s.target!==null) {
     if(s.targetSticky) {
@@ -599,7 +700,7 @@ function finish(s,now,babies=[]) {
   }
   return result;
 }
-function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex) {
+function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specialRandom=Math.random) {
   const {type,id,key,guest=null,step,room}=action;
   const c=byId(s,id),a=byId(s,action.a),b=byId(s,action.b);
   switch(type) {
@@ -635,7 +736,7 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex) {
     case "garden":
       if(!Garden.change(s,key,c,now))return null;
       break;
-    case "breed": return breed(s,a,b,action.n,now,random,sexRandom);
+    case "breed": return breed(s,a,b,action.n,now,random,sexRandom,specialRandom);
     case "buyAlbum": {
       const offer=albumOffer(s,id);
       if(offer.reason || !Object.hasOwn(sexNames,action.sex) || (action.sex==="male" && s.album[id].g[5]==="Oo")) return null;
@@ -658,6 +759,14 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex) {
       if(s.active.includes(key)) s.active=s.active.filter(k=>k!==key);
       else s.active.push(key);
       break;
+    case "renameCat": {
+      if(!c || typeof action.name!=="string") return null;
+      const name=action.name.trim();
+      if(!validName(name) || name.length>40 || name.includes(" · ") ||
+        s.cats.some(other=>other.id!==c.id && other.name.split(" · ")[0].toLowerCase()===name.toLowerCase())) return null;
+      c.name=name;
+      break;
+    }
     case "lockCat":
       if(!c) return null;
       c.locked=!c.locked;
@@ -735,7 +844,7 @@ function validStories(s) {
       !natural(card.step) || card.step!==(counts[card.guest]||0) || !validGenes(card.g) ||
       !validName(card.name) || typeof card.text!=="string" || card.text.length>1000 ||
       !natural(card.id) || !card.id || card.id>=s.nextId || ids.has(card.id) ||
-      !s.album[field(card.g)] || !wishMatches(field(card.g),s.guests[card.guest].requests[card.step])) return false;
+      !s.album[field(card.g)] || !wishMatches(card.legacyCoat===true?swapCoatIndex(field(card.g)):field(card.g),s.guests[card.guest].requests[card.step])) return false;
     ids.add(card.id);
     counts[card.guest]=card.step+1;
     if(card.step===2) visits[card.guest%3]+=3;
@@ -750,12 +859,17 @@ function validStories(s) {
     });
 }
 function validGame(s,now=Date.now()) {
-  if(!s || s.version!==5 || s.roomSize!==roomSize || !time(s.start) || typeof s.reduced!=="boolean" || typeof s.hints!=="boolean" ||
+  if(!s || s.version!==6 || s.roomSize!==roomSize || !time(s.start) || typeof s.reduced!=="boolean" || typeof s.hints!=="boolean" ||
     ![s.nextId,s.seed,s.coins,s.food,s.love,s.born,s.adopted,s.nameIndex,s.roomCount,s.currentRoom,s.ballColor].every(natural) ||
     s.seed>4294967295 || s.coins>Number.MAX_SAFE_INTEGER-(Math.max(...rewards)+4*loci.length*2) || s.roomCount<1 || s.roomCount>10 ||
     !s.currentRoom || s.currentRoom>s.roomCount || !s.purchases || !Object.keys(bases).every(k=>natural(s.purchases[k])) ||
     !validList(s.owned,Object.keys(items)) || !validList(s.active,decorations) || !s.active.every(k=>s.owned.includes(k==="blanket"?"cozy":k)) ||
     !s.album || Array.isArray(s.album) || !s.awards || Array.isArray(s.awards) ||
+    !s.specialCats || typeof s.specialCats!=="object" || Array.isArray(s.specialCats) ||
+    !Object.entries(s.specialCats).every(([id,c])=>specialVariants.some(v=>v.id===id) && c && validName(c.name) && validGenes(c.g,c.sex) && Object.hasOwn(sexNames,c.sex) && time(c.at) && c.special===id) ||
+    !Array.isArray(s.bred) || s.bred.length!==new Set(s.bred).size || !s.bred.every(id=>fields.includes(id)) ||
+    !Array.isArray(s.bredGenes) || s.bredGenes.length!==new Set(s.bredGenes).size || !s.bredGenes.every(value=>typeof value==="string" && (validGenes(value.split(" "),"female") || validGenes(value.split(" "),"male"))) ||
+    !validList(s.bredGoals,["spotted-from-striped","marbled-from-striped","colorpoint-from-carriers","triple-litter"]) ||
     typeof s.album!=="object" || typeof s.awards!=="object" ||
     !Array.isArray(s.cats) || s.cats.length>capacity(s) || !Array.isArray(s.cards) ||
     !s.guests || typeof s.guests!=="object" || Array.isArray(s.guests)) return false;
@@ -767,8 +881,11 @@ function validGame(s,now=Date.now()) {
   if(s.nextId!==purchased+s.born+(s.albumPurchases||0)+1 || s.nextId!==s.cats.length+s.adopted+1 ||
     !s.purchases.Miso || !s.purchases.Cinnamon || s.cards.length>s.adopted ||
     !validList(s.usedNames,namePool(s.seed)) || s.nameIndex>namePool(s.seed).length || s.usedNames.length>s.nameIndex) return false;
-  if(!Object.entries(s.album).every(([key,p])=>p && validGenes(p.g) && String(field(p.g))===key && validName(p.name) && time(p.at) && (p.depth===undefined || natural(p.depth))) ||
-    !s.album[baseFields[0]] || !s.album[baseFields[1]] ||
+  const starterFields=s.starterFields??baseFields.slice(0,2);
+  if(!Array.isArray(starterFields) || starterFields.length!==2 || starterFields.some(id=>!fields.includes(id)) ||
+    starterFields[0]===starterFields[1] ||
+    !Object.entries(s.album).every(([key,p])=>p && validGenes(p.g) && String(field(p.g))===key && validName(p.name) && time(p.at) && (p.depth===undefined || natural(p.depth))) ||
+    !starterFields.every(id=>s.album[id]) ||
     typeof s.targetSticky!=="boolean" ||
     (s.target===null?s.targetSticky:!fields.includes(s.target) || !!s.album[s.target]!==s.targetSticky) ||
     !Object.entries(s.awards).every(([k,v])=>achievements.some((_,i)=>awardId(i)===k) && time(v)) ||

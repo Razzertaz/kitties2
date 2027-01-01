@@ -70,7 +70,7 @@ window.BayUI=(()=>{
   }
   function chart(b){
     const c=companion();
-    const companionOptions=[...s.cats].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}" ${p.id===c.id?"selected":""}>${label(p)}</option>`).join("");
+    const companionOptions=[...s.cats].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}" ${p.id===c.id?"selected":""}>${catLabel(p)}</option>`).join("");
     return `<div class="bayGrid"><div>${chapter(b)}
       <div class="mate">${portrait(c,true)}<div><label>Companion <select id="bayCat">${companionOptions}</select></label>${bond(b,c)}</div></div>
       <small>A close bond widens the reel target. Kittens can come too.</small>
@@ -204,11 +204,11 @@ window.BayUI=(()=>{
       controls=`<div class="catchCard" role="status">${phase==="lost"?"<h3>It slipped away</h3><p>Let the needle come to you. You can wait as long as you like.</p>":`
         <div class="overline">${f.fresh?"New in the field guide":f.record?"Personal best":"Catch & release"}</div>${fishArt(r.id)}
         <h3>${Bay.fish[r.id][0]}</h3><strong>${f.cm} cm · +${f.coins} coins${!r.misses?" · Perfect!":""}</strong>
-        <p>${f.level?label(c)+" · "+bondTitle[Bay.level(b.bonds[c.id])]:Bay.fish[r.id][4]}</p>`}
+        <p>${f.level?catLabel(c)+" · "+bondTitle[Bay.level(b.bonds[c.id])]:Bay.fish[r.id][4]}</p>`}
         ${btn("again","Cast again","primary")}${btn("ashore",Bay.ready(s)?"Return to seal letter ›":"Back to harbour")}</div>`;
     }
     $bay.innerHTML=`${window.harbor3D?"":portArt(zone,b.chapter)}<div class="seaTop">${btn("ashore","‹ Harbour")}<strong>${Bay.ports[zone][0]}</strong><span>${price(s.coins)}</span></div>
-      <div class="seaMate">${portrait(c,true)}<span>${label(c)}<small>${bondTitle[Bay.level(b.bonds[c.id]||0)]}</small></span></div>${controls}`;
+      <div class="seaMate">${portrait(c,true)}<span>${catLabel(c)}<small>${bondTitle[Bay.level(b.bonds[c.id]||0)]}</small></span></div>${controls}`;
   }
   function seaAction(key,id){
     if(!trip)return;

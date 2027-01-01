@@ -1,6 +1,7 @@
 // Wrap the body around the spine, the face around the crown and the tail along its curve.
 // Drawing coordinates use a 512-unit square. The actual texture resolution follows the part.
-export function paintFur(ctx,part,{base,tip,patch,pattern,mark,white,ivory}){
+export function paintFur(ctx,part,{base,tip,patch,pattern,mark,white,ivory,special}){
+  if(special)return paintSpecial(ctx,special,part)
   const point=base!==tip
   function spot(color,x,y,w,h,angle=0){
     ctx.fillStyle=color
@@ -111,4 +112,80 @@ export function paintFur(ctx,part,{base,tip,patch,pattern,mark,white,ivory}){
   }
   if(pattern===0||pattern===1)spot(mark,256,237,11,195)
   if(white===2)for(const x of [0,512])spot(ivory,x,384,100,107)
+}
+
+// Pigment, extremities, reflected light. Textures live on the moving meshes.
+export const specialFur={
+  rainbow:['#fa527d','#8e5cee','#fff797'],
+  golden:['#ffce42','#bd6815','#fff8be'],
+  cosmic:['#432581','#211651','#8bf5ff'],
+  aurora:['#288fa5','#204276','#73ffcb'],
+  frost:['#a4eaff','#548ad9','#eeffff'],
+  sakura:['#ffb3cb','#cf5286','#fff4dc'],
+  ember:['#ed4b23','#812044','#ffe663'],
+  moonlight:['#566cae','#233277','#fff5c3'],
+  prism:['#967afa','#e052ab','#91ffff'],
+  stardust:['#6651ab','#272557','#ffe9a4']
+}
+function paintSpecial(ctx,key,part){
+  const [base,tip,light]=specialFur[key]
+  const gradient=ctx.createLinearGradient(90,0,422,512)
+  const colors=key==='rainbow'?['#ff3162','#ff9236','#ffe637','#49d880','#3acaff','#7256fe','#e055cd']:[tip,base,light,base,tip]
+  colors.forEach((v,i)=>gradient.addColorStop(i/(colors.length-1),v))
+  ctx.fillStyle=gradient
+  ctx.fillRect(0,0,512,512)
+  // Deterministic decorations keep the same coat after changing accessories.
+  let seed=part.charCodeAt(0)*997
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+  const disc=(x,y,r,color)=>{
+    ctx.fillStyle=color
+    ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill()
+  }
+  if(key==='cosmic'||key==='stardust'){
+    ctx.fillStyle=tip;ctx.fillRect(0,0,512,512)
+    for(let i=0;i<16;i++){
+      const x=rand()*512,y=240+106*Math.sin(x/90)+rand()*80
+      const cloud=ctx.createRadialGradient(x,y,0,x,y,135)
+      cloud.addColorStop(0,[base,light,'#f459e8'][i%3]+'88');cloud.addColorStop(1,base+'00')
+      disc(x,y,135,cloud)
+    }
+    for(let i=0;i<320;i++)disc(rand()*512,rand()*512,.6+rand()*2,'#fffada')
+  }
+  if(key==='aurora'||key==='ember'){
+    for(let i=0;i<24;i++){
+      const x=i*23
+      ctx.fillStyle=i%2?light+'ad':tip+'70'
+      ctx.beginPath();ctx.moveTo(x,512)
+      ctx.bezierCurveTo(x-100,300,x+130,230,x+18,rand()*240)
+      ctx.bezierCurveTo(x+200,250,x-50,350,x+46,512);ctx.fill()
+    }
+  }
+  if(key==='prism'){
+    for(let y=0;y<512;y+=64)for(let x=0;x<512;x+=64){
+      ctx.fillStyle=[light,tip,'#ffec89','#99edff','#c280ff'][Math.floor(rand()*5)]+'c0'
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+64,y+64);ctx.lineTo(x,y+64);ctx.fill()
+    }
+  }
+  for(let i=0;i<36;i++){
+    const x=rand()*512,y=rand()*512,r=6+rand()*13
+    if(part==='head'&&Math.abs(x-256)<90&&y>195&&y<365)continue
+    ctx.save();ctx.translate(x,y)
+    if(key==='sakura'){
+      for(let j=0;j<5;j++){ctx.rotate(Math.PI*2/5);disc(r,0,r*.68,'#fff3ee')}
+      disc(0,0,r*.44,'#ffa326')
+    }else if(key==='frost'){
+      ctx.lineWidth=3;ctx.strokeStyle=light
+      for(let j=0;j<6;j++){
+        ctx.rotate(Math.PI/3);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,r)
+        ctx.moveTo(-r*.3,r*.72);ctx.lineTo(0,r*.5);ctx.lineTo(r*.3,r*.72);ctx.stroke()
+      }
+    }else if(key==='moonlight'){
+      disc(0,0,r,light);disc(r*.4,-r*.25,r*.9,base)
+    }else{
+      ctx.fillStyle=i%2?'#ffffff':light;ctx.beginPath()
+      for(let j=0;j<4;j++){ctx.rotate(Math.PI/2);ctx.lineTo(0,r);ctx.lineTo(-r*.2,r*.2)}
+      ctx.fill()
+    }
+    ctx.restore()
+  }
 }

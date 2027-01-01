@@ -51,11 +51,12 @@ function field(g,sex) {
   const orange=sex==="male"?g[5][0]==="O":g[5]==="O-" || g[5]==="OO";
   const tortie=sex!=="male" && g[5]==="Oo";
   const color=orange?4+dilute:tortie?6+base:base;
-  const coat=g[2]==="aa"?0:1+variants[6].indexOf(g[6]);
-  return color*pageSize+coatSize*coat+3*Number(g[3]==="ll")+2-variants[4].indexOf(g[4])+baseFieldCount*Number(g[7]==="cc");
+  const patternIndex={Pp:0,PP:1,pp:2}[g[6]];
+  const coat=g[2]==="aa"?0:1+patternIndex;
+  return color*pageSize+coatSize*coat+3*Number(g[3]==="ll")+{SS:2,Ss:0,ss:1}[g[4]]+baseFieldCount*Number(g[7]==="cc");
 }
 function geneDetails(g) {
-  const pattern=traits[2][variants[6].indexOf(g[6])];
+  const pattern=traits[2][{Pp:0,PP:1,pp:2}[g[6]]];
   const orange={
     OO:"Red or cream. Passes O to every kitten.",
     Oo:"Tortoiseshell mix. Can pass O or o to any kitten.",
@@ -69,35 +70,32 @@ function geneDetails(g) {
     {DD:"Full color",Dd:"Full color, carries dilution",dd:"Diluted color"}[g[1]],
     {AA:"Tabby",Aa:"Tabby, carries solid",aa:"Solid, hides the tabby pattern"}[g[2]],
     {LL:"Short hair",Ll:"Short hair, carries long hair",ll:"Long hair"}[g[3]],
-    {SS:"White blaze, chest and paws",Ss:"White socks",ss:"No white markings"}[g[4]],
+    {SS:"White blaze, chest and paws",Ss:"No white markings",ss:"White socks"}[g[4]],
     orange[g[5]],
     pattern+(g[2]==="aa"?" pattern, hidden by solid":" tabby")+(g[6]==="Pp"?". Can pass P or p.":""),
     {CC:"No colorpoint",Cc:"No visible points, carries colorpoint",cc:"Blue eyes and colored mask, ears, paws and tail"}[g[7]]
   ];
 }
 const baseFields = Object.values(bases).map(field);
-// Rotate independently through 3 B × 3 A × 2 S × 2 D × 2 P × 2 C × 2 L.
-// Offset the five offers so all four D/P pairs and both C and L states are on display.
-const shopPairs=[["DD","PP"],["Dd","PP"],["Dd","Pp"],["DD","Pp"]];
+// Rotate through 3 B × 3 A × 2 D × 2 C × 2 L combinations; S and P are fixed at Ss and Pp.
+// The five offers use offsets, while Saffron and Mist remain complementary for breeding.
 const shopOffsets={Miso:0,Cinnamon:1,Truffle:4,Mist:1,Saffron:2};
 const shopLines=Object.fromEntries(Object.entries(bases).map(([name,g])=>{
-  const line=Array.from({length:288},(_,i)=>{
+  const line=Array.from({length:72},(_,i)=>{
     const phase=i+shopOffsets[name];
-    // Mist complements the preceding Saffron, keeping every coat reachable.
+    // Shop cats always carry the common heterozygous S and P pairs.
+    // Mist complements Saffron while covering the same 72 B/D/A/L/C combinations.
     const mist=name==="Mist";
-    const [d,p]=shopPairs[(phase+(mist?2:0))%4];
-    const c=(phase+(mist?4:0))%8<4?"CC":"Cc";
-    const b=(phase+2)%3, a=(b+Math.floor(phase/3))%3;
-    const white=(phase+Math.floor(phase/8))%2;
-    const hair=(phase+Math.floor(phase/16))%2;
-    return [variants[0][mist?2-b:b],d,variants[2][mist?2-a:a],variants[3][mist?1-hair:hair],
-      variants[4][mist?2-white:1+white],g[5],p,c];
+    const d=phase%2, c=Math.floor(phase/2)%2, b=Math.floor(phase/4)%3;
+    const a=Math.floor(phase/12)%3, hair=Math.floor(phase/36)%2;
+    return [variants[0][mist?2-b:b],(mist?1-d:d)?"Dd":"DD",variants[2][mist?2-a:a],
+      variants[3][mist?1-hair:hair],"Ss",g[5],"Pp",(mist?1-c:c)?"Cc":"CC"];
   });
   return [name,line];
 }));
 // All non-orange lines cover the same set of genotypes.
 const shopGenotypes=[...shopLines.Miso,...shopLines.Saffron];
-const baseCoats=Object.values(bases).map(g=>["PP","Pp"].map(p=>field([...g.slice(0,6),p,g[7]])));
+
 const combine = (a,b)=>a<=b?a+b:b+a;
 // A father's two possibilities are his X (daughter) and Y (son).
 // Keep the two maternal copies separate even when their alleles match.
@@ -136,8 +134,8 @@ function requirements(id) {
   const base=color>=6?color-6:color;
   const dominant=(i,yes)=>yes?variants[i].slice(0,2):[variants[i][2]];
   return [orange?null:dominant(0,base%2===0),dominant(1,orange?color===4:base<2),
-    dominant(2,agouti),dominant(3,!length),[variants[4][2-white]],
-    orange?["OO","O-"]:color>=6?["Oo"]:["oo","o-"],agouti?[variants[6][pattern]]:null,
+    dominant(2,agouti),dominant(3,!length),[["Ss","ss","SS"][white]],
+    orange?["OO","O-"]:color>=6?["Oo"]:["oo","o-"],agouti?[["Pp","PP","pp"][pattern]]:null,
     colorpoint?[variants[7][2]]:variants[7].slice(0,2)];
 }
 const targets=fields.map(requirements);
@@ -180,7 +178,6 @@ function percent(count,n=1) {
   const value=100*(1-(1-count/ways)**n);
   return value.toLocaleString("en-US",{maximumFractionDigits:value>0 && value<.01?4:2})+"%";
 }
-
 // Compare all adult pairs without changing care, spending coins or rolling offspring.
 function discoveryPair(state,now=Date.now()) {
   const available=state.cats.filter(c=>adult(c,now));

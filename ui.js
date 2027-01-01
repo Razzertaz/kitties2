@@ -6,7 +6,10 @@ const label=c=>escapeText(c.name);
 const btn=(action,body,cls="",disabled=false,extra="")=>
   `<button type="button" class="${cls}" data-action="${action}" ${disabled?"disabled":""} ${extra}>${body}</button>`;
 const price=n=>`<span class="price">${icon("coin")}${number(n)}</span>`;
-const portrait=(c,wear=false)=>cat(field(c.g,c.sex),wear?c.wear:"");
+const portrait=(c,wear=false)=>cat(field(c.g,c.sex),wear?c.wear:"",true,c.special||"");
+const specialName=c=>c?.special?specialVariants.find(v=>v.id===c.special)?.name||"Special cat":"";
+const specialTag=c=>c?.special?'<span class="special-name">★ Special · '+escapeText(specialName(c))+'</span>':"";
+const catLabel=c=>label(c)+(c?.special?" ★ "+specialName(c):"");
 const sex=c=>c.sex==="male"?"♂ Male":"♀ Female";
 const roomName=r=>r+" · "+rooms[r-1].name;
 const age=c=>adult(c,Date.now())?"Adult":"Kitten · "+Math.ceil((c.adultAt-Date.now())/1000)+"s";
@@ -19,7 +22,7 @@ let storage;
 try { storage=window.localStorage; } catch { storage=null; }
 let {state:s,blocked,damaged}=loadGame(storage);
 let selected=roomCats(s)[0]?.id, pair=[], wanted=1;
-let screen="",color=0,onlyMissing=false,showColorpoint=false,showCarriers=false,guestTab=0,birth=[],birthIndex=0;
+let screen="",color=0,onlyMissing=false,showColorpoint=false,showSpecial=false,showCarriers=false,guestTab=0,birth=[],birthIndex=0;
 let confirmAction,lastBuy=null,nextDeadline=Infinity,shopTab="shop",archivePage=0,guestPageIndex=0;
 let forecastKey="",forecastPage=0;
 let catPage=0,filters=emptyFilters(),expanded=false,selectedSex={},bestCache=null;
@@ -142,7 +145,7 @@ function geneRow(c,highlight=false) {
 function showGenes(key) {
   const c=key?{name:key,g:shopGenes(s,key),sex:selectedSex[key]||suggestedSex(s)}:byId(s,selected);
   const g=genesForSex(c.g,c.sex);
-  showDialog(detail,heading(label(c)+" · "+sex(c),`<p>${coatDescription(field(g),true)}</p>
+  showDialog(detail,heading(catLabel(c)+" · "+sex(c),`<p>${coatDescription(field(g),true)}</p>
     <table class="geneDetails"><thead><tr><th>Gene</th><th>Pair</th><th>What it means</th></tr></thead>
     <tbody>${geneDetails(g).map((text,i)=>`<tr><th scope="row">${geneNames[i]}</th><td><code>${g[i]}</code></td><td>${text}</td></tr>`).join("")}</tbody></table>`,"detailTitle"));
 }
@@ -171,8 +174,8 @@ function profile() {
   const cats=roomCats(s);
   const step=(d,label)=>btn("step "+d,d<0?"‹":"›","step",cats.length<2,'aria-label="'+label+' cat" title="'+label+' cat"');
   $("profile").innerHTML=`${step(-1,"Previous")}
-    ${btn("passport",`<span class="portrait">${portrait(c,true)}</span><span class="who"><b>${label(c)}</b>
-      <small id="catActivity" role="status"></small></span>`,"identity",false,'aria-label="View '+label(c)+' details" title="Cat profile, genes & accessories"')}
+    ${btn("passport",`<span class="portrait">${portrait(c,true)}</span><span class="who"><b>${catLabel(c)}</b>
+      <small id="catActivity" class="cat-activity" role="status"></small></span>`,"identity",false,'aria-label="View '+label(c)+' details" title="Cat profile, genes & accessories"')}
     ${step(1,"Next")}
     <div class="care">
       ${btn("care food",svg("0 0 48 48",bowl(c.food))+'<span>'+(boost?"−30s":c.food?"Fed":"Feed")+'</span>',c.food&&!boost?"ready":"primary",false,'aria-label="Feed"')}
@@ -186,7 +189,7 @@ function passport(){
   if(!c)return heading("Empty room",btn("cats","My Cats"));
   const coat=field(c.g,c.sex),error=adoptionError(s,c,Date.now());
   const wardrobe=accessories.filter(k=>s.owned.includes(k)),options=roomOptions(true);
-  return heading(label(c),`<div class="passport">
+  return heading(catLabel(c),`<div class="passport">
     <div class="portrait">${portrait(c,true)}<span class="coatNumber">№ ${String(coat+1).padStart(3,"0")}</span></div>
     <p>${sex(c)} · ${ageTag(c)} · ${roomName(roomOf(c))}</p>
     <strong>${description(coat)}</strong>
@@ -196,6 +199,7 @@ function passport(){
     <p class="habit">${canBoost(c,Date.now())?"A snack cuts growth time by 30 seconds.":!adult(c,Date.now())?"Growing up 30 seconds sooner.":habits[c.id%3][0]}</p>
     ${wardrobe.length?`<label>Accessory <select id="wear"><option value="">None</option>${wardrobe.map(k=>`<option value="${k}" ${k===c.wear?"selected":""}>${items[k][0]}</option>`).join("")}</select></label>`:""}
     ${options?`<select id="move" aria-label="Move to Room"><option value="">Move to Room</option>${options}</select>`:""}
+    ${btn("renameCat "+c.id,"Rename")}
     ${btn("lockCat "+c.id,c.locked?"Unlock Cat":"Protect Cat",c.locked?"ready":"")}
     ${btn("adopt "+c.id,"Find a Home "+price(standardPay),"home",!!error)}
     <small>${error}</small></div>`);
@@ -256,6 +260,7 @@ function advice() {
   const valid=parents.length===2&&!pairError(s,...parents,now,false);
   const current=byId(s,selected);
   const todo=parents.filter(missingCare);
+  const tip=adviceTip(s,now,pair);
   const guide=valid && (guiding || (!s.born && s.hints && s.target===null));
   let action="",title="",copy="",progress="";
   if(!free(s)){
@@ -275,6 +280,10 @@ function advice() {
     title="Goal #"+(s.target+1);
     copy=description(s.target);
     action=btn("breed","View pair ›");
+  } else if(tip.type==="brush" || tip.type==="won" || tip.type==="first-litter"){
+      title=tip.type==="brush"?"Upgrade available":tip.type==="won"?"Album complete":"First litter";
+      copy=escapeText(tip.text);
+      action=tip.type==="brush"?btn("shop","View in Shop"):btn(tip.type==="won"?"album":"breed",tip.type==="won"?"Album":"Breeding ›");
   } else {
     const queue=s.cats.filter(missingCare);
     const next=queue.find(c=>c!==current && !activity.busy(c.id,now)) || queue.find(c=>c!==current);
@@ -332,6 +341,7 @@ function openPanel(key) {
   if(key==="album" && s.target!==null) {
     const target=parts(s.target);
     color=target[0];
+    showSpecial=false;
     showColorpoint=!!target[5];
     if(s.targetSticky) onlyMissing=false;
   }
@@ -387,27 +397,37 @@ function catList() {
     <div class="grid cats">${list.slice(catPage*12,catPage*12+12).map(c=>{
       const checked=moveSelection.has(c.id);
       return btn((movingCats?"selectMove ":"cat ")+c.id,
-        (movingCats?`<span class="move-check" aria-hidden="true">${checked?"✓":" "}</span>`:"")+portrait(c,true)+`<strong>${c.locked?"🔒 ":""}${label(c)} · ${roomName(roomOf(c))}</strong><span>${sex(c)} · ${ageTag(c)}</span><span>${description(field(c.g,c.sex))}${parts(field(c.g,c.sex))[5]?"":" · No colorpoint"}</span>`+geneRow(c,true)+status(c),
+        (movingCats?`<span class="move-check" aria-hidden="true">${checked?"✓":" "}</span>`:"")+portrait(c,true)+`<strong>${c.locked?"🔒 ":""}${label(c)} · ${roomName(roomOf(c))}</strong>${specialTag(c)}<span>${sex(c)} · ${ageTag(c)}</span><span>${description(field(c.g,c.sex))}${parts(field(c.g,c.sex))[5]?"":" · No colorpoint"}</span>`+geneRow(c,true)+status(c),
         "tile"+(movingCats?" move-tile"+(checked?" marked":""):""),false,movingCats?'aria-pressed="'+checked+'"':"");
     }).join("")}</div>
     ${list.length?"":"No cats match these filters."}`);
 }
 function album() {
   const inShop=Object.keys(bases).map(key=>field(shopGenes(s,key)));
-  const offset=showColorpoint?baseFieldCount:0;
-  const start=offset+color*pageSize;
-  const list=fields.slice(start,start+pageSize).filter(id=>!onlyMissing || !s.album[id]);
   const counts=[0,0],colors=traits[0].map(()=>0);
   for(const key of Object.keys(s.album)) {
     const [col,,,,,point]=parts(Number(key));
     counts[point]++;
     if(point===Number(showColorpoint)) colors[col]++;
   }
-  return heading("Album · "+total(s)+"/"+fields.length,`<div class="coatTabs" role="group" aria-label="Coat type">
-    ${["Standard","Colorpoint"].map((name,i)=>{
-      const active=Number(showColorpoint)===i;
-      return btn("coatType "+i,cat(i*baseFieldCount,"",false)+"<span>"+name+"<small>"+counts[i]+" / "+baseFieldCount+"</small></span>",active?"primary":"",false,'aria-pressed="'+active+'"');
-    }).join("")}</div>
+  const tabs=`<div class="coatTabs" role="group" aria-label="Album collection">
+    ${["Standard","Colorpoint","Special"].map((name,i)=>{
+      const active=i===2?showSpecial:i===1?showColorpoint:!showColorpoint&&!showSpecial;
+      const count=i===2?Object.keys(s.specialCats).length+"/"+specialVariants.length:counts[i]+" / "+baseFieldCount;
+      return btn("coatType "+i,cat(i===1?baseFieldCount:0,"",false)+"<span>"+name+"<small>"+count+"</small></span>",active?"primary":"",false,'aria-pressed="'+active+'"');
+    }).join("")}</div>`;
+  if(showSpecial) {
+    const slots=specialVariants.map(v=>{
+      const c=s.specialCats[v.id];
+      if(!c) return '<div class="tile locked secret-slot"><div class="secret-blank" aria-hidden="true">?</div><strong>Undiscovered</strong><span>Secret coat</span></div>';
+      return btn("specialPhoto "+v.id,`<small>Discovered</small><div>${portrait(c)}</div><strong>${v.name}</strong><span>${description(field(c.g,c.sex))}</span>`,"tile");
+    }).join("");
+    return heading("Album · "+total(s)+"/"+fields.length+" photos",tabs+`<p>Special cats · ${Object.keys(s.specialCats).length}/${specialVariants.length} discovered. Each kitten has a ${specialChanceTotal/100}% chance of a special coat, including repeats.</p><div class="grid photos">${slots}</div>`);
+  }
+  const offset=showColorpoint?baseFieldCount:0;
+  const start=offset+color*pageSize;
+  const list=fields.slice(start,start+pageSize).filter(id=>!onlyMissing || !s.album[id]);
+  return heading("Album · "+total(s)+"/"+fields.length+" photos",tabs+`
     <div class="tabs">${traits[0].map((name,i)=>{
       const count=colors[i];
       return btn("color "+i,name+" "+count+"/"+pageSize+(count===pageSize?" ✓":""),i===color?"primary":"");
@@ -419,6 +439,12 @@ function album() {
         <div class="${c?"":"silhouette"}">${cat(id)}</div><strong>${c?label(c):s.target===id?"Clear Breeding Goal":"Set Breeding Goal"}</strong>
         <span>${description(id)}</span>`, "tile "+(s.target===id?"marked":""));
     }).join("")||"<p>All photos on this page are collected.</p>"}</div>`);
+}
+
+function showSpecialPhoto(id) {
+  const variant=specialVariants.find(v=>v.id===id),c=s.specialCats[id];
+  if(!variant || !c) return;
+  showDialog(detail,heading(variant.name,`<div class="center">${portrait(c)}<p>${variant.weight/100}% per kitten · ${description(field(c.g,c.sex))}</p><p>Genetics remain ordinary and this visual effect cannot be inherited.</p><p>First discovered · ${new Date(c.at).toLocaleString("en-US")}</p></div>`,"detailTitle"));
 }
 function showPhoto(id) {
   const c=s.album[id];
@@ -457,12 +483,12 @@ function guide() {
       hint=`<p>First barrier · ${geneNames[i]}. Look for ${alleles}. The kitten needs ${allowed.join(" or ")}.
         ${sources.length?"Try "+sources.join(" or ")+".":""}</p>
         ${btn("carriers",showCarriers?"Hide Carriers":"Show Carriers")}
-        ${showCarriers?`<p>${carriers.map(c=>label(c)+" · "+c.g[i]).join(" / ")||"No carriers in the café."}</p>
+        ${showCarriers?`<p>${carriers.map(c=>catLabel(c)+" · "+c.g[i]).join(" / ")||"No carriers in the café."}</p>
         ${Object.keys(bases).map(name=>`<p>${name} · ${shopGenes(s,name).join(" ")}</p>`).join("")}`:""}`;
     }
   }
   return `<section class="guide"><strong>${count?"Best pair":"Most requirements met ("+score+"/"+checks.filter(v=>v!==null).length+")"}</strong>
-    <p>${label(a)} & ${label(b)} · ${percent(count)} per kitten <span data-rest="${mother(a,b).id}">${rest(mother(a,b))}</span></p>
+    <p>${catLabel(a)} & ${catLabel(b)} · ${percent(count)} per kitten <span data-rest="${mother(a,b).id}">${rest(mother(a,b))}</span></p>
     ${btn("best","Choose Pair","primary")}${hint}</section>`;
 }
 function journal() {
@@ -471,7 +497,7 @@ function journal() {
     ${s.journal.map(([a,b],i)=>{
       const cats=[byId(s,a),byId(s,b)];
       const unavailable=!!pairError(s,...cats,Date.now(),false);
-      return `<div class="product">${btn("recall "+i,cats.map(c=>c?label(c):"Moved out").join(" & ")+(unavailable?" · Unavailable":""),"",unavailable)}
+      return `<div class="product">${btn("recall "+i,cats.map(c=>c?catLabel(c):"Moved out").join(" & ")+(unavailable?" · Unavailable":""),"",unavailable)}
         ${btn("forget "+i,"Remove")}</div>`;
     }).join("")}`;
 }
@@ -498,8 +524,8 @@ function breeding() {
   const parents=pair.map((id,i)=>{
     const c=byId(s,id);
     return `<div class="parent"><select data-parent="${i}" aria-label="${i===0?"Male parent":"Female parent"}"><option value="">Choose a ${i===0?"male":"female"} cat</option>
-      ${grown.filter(p=>p.sex===(i===0?"male":"female")).map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${label(p)} · ${sex(p)} · Room ${roomOf(p)}</option>`).join("")}</select>
-      ${c?portrait(c,true)+sex(c)+" · "+ageTag(c)+" · "+description(field(c.g,c.sex))+(parts(field(c.g,c.sex))[5]?"":" · No colorpoint")+geneRow(c)+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
+      ${grown.filter(p=>p.sex===(i===0?"male":"female")).map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${catLabel(p)} · ${sex(p)} · Room ${roomOf(p)}</option>`).join("")}</select>
+      ${c?portrait(c,true)+specialTag(c)+sex(c)+" · "+ageTag(c)+" · "+description(field(c.g,c.sex))+(parts(field(c.g,c.sex))[5]?"":" · No colorpoint")+geneRow(c)+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
   }).join("");
   let forecast="";
   if(s.hints && valid) {
@@ -515,7 +541,7 @@ function breeding() {
       ${goal?`<p>Goal per kitten · ${percent(counts[s.target])} · At least one match in this litter · ${percent(counts[s.target],n)}</p>`:""}
       ${blocker>=0?"<p>First barrier for this pair · "+geneNames[blocker]+"</p>":""}
       ${orangeForecast(a,b)}
-      <p>Colorpoint · ${percent(pointChance)} per kitten · ${result.length} possible coats</p>
+      <p>Special · ${specialChanceTotal/100}% per kitten · Colorpoint · ${percent(pointChance)} per kitten · ${result.length} possible coats</p>
       ${pages("forecastPage",forecastPage,result.length)}
       <div class="grid outcomes">${page.map(id=>`<div class="tile ${s.target===id?"marked":""}"><div class="${s.album[id]?"":"silhouette"}">${cat(id)}</div>
         <strong>${percent(counts[id])} ${s.album[id]?"":"· Missing"}</strong><span>#${id+1} · ${description(id)}</span></div>`).join("")}</div>`;
@@ -548,26 +574,26 @@ function help() {
         <tr><th scope="rowgroup" rowspan="2">L · Coat Length</th><td>LL / Ll</td><td>Short hair</td></tr>
         <tr><td>ll</td><td>Long hair</td></tr>
         <tr><th scope="rowgroup" rowspan="3">S · White Markings</th><td>SS</td><td>White blaze, chest and paws</td></tr>
-        <tr><td>Ss</td><td>White socks</td></tr>
-        <tr><td>ss</td><td>No white markings</td></tr>
+        <tr><td>Ss</td><td>No white markings</td></tr>
+        <tr><td>ss</td><td>White socks</td></tr>
         <tr><th scope="rowgroup" rowspan="5">O · Orange (X-linked)</th><td>Female OO</td><td>Red or cream; hides the base color</td></tr>
         <tr><td>Female Oo</td><td>Base color and red or cream patches</td></tr>
         <tr><td>Female oo</td><td>Base color only</td></tr>
         <tr><td>Male O-</td><td>Red or cream; one O allele and one blank</td></tr>
         <tr><td>Male o-</td><td>Base color only; one o allele and one blank</td></tr>
-        <tr><th scope="rowgroup" rowspan="3">P · Tabby pattern</th><td>PP</td><td>Striped</td></tr>
-        <tr><td>Pp</td><td>Marbled</td></tr>
+        <tr><th scope="rowgroup" rowspan="3">P · Tabby pattern</th><td>PP</td><td>Marbled</td></tr>
+        <tr><td>Pp</td><td>Striped</td></tr>
         <tr><td>pp</td><td>Spotted</td></tr>
         <tr><th scope="rowgroup" rowspan="3">C · Colorpoint</th><td>CC</td><td>Not colorpoint</td></tr>
         <tr><td>Cc</td><td>Not colorpoint; carrier</td></tr>
         <tr><td>cc</td><td>Colorpoint · blue eyes, pale body and colored face, ears, paws and tail</td></tr>
       </tbody>
     </table>
-    <p>Mixed pairs such as Bb can carry a recessive allele without showing its trait. Ss gives socks, female Oo gives tortoiseshell patches, Pp gives marbling on tabbies and cc gives colorpoint. Male cats carry one O or o allele plus a blank. This is the game's simplified genetics model.</p>
-    ${s.hints?`<h3>Examples</h3><p>Ll × Ll gives 25% LL, 50% Ll, and 25% ll. Ss × Ss gives 25% blaze, 50% socks, and 25% no white.</p>
+    <p>Mixed pairs such as Bb can carry a recessive allele without showing its trait. Ss has no white markings, ss gives white socks, female Oo gives tortoiseshell patches, Pp gives stripes on tabbies and cc gives colorpoint. Male cats carry one O or o allele plus a blank. This is the game's simplified genetics model.</p>
+    ${s.hints?`<h3>Examples</h3><p>Ll × Ll gives 25% LL, 50% Ll, and 25% ll. Ss × Ss gives 25% blaze (SS), 50% no white markings (Ss), and 25% white socks (ss).</p>
       <p>Orange inheritance is X-linked: sons inherit O/o only from their mother; daughters inherit one allele from each parent. An O- father passes O to every daughter and to no sons. Only female Oo cats are tortoiseshell.</p>
-      <p>Pp × Pp gives 25% PP, 50% Pp and 25% pp. Only tabbies show these patterns.</p>
-      <p>Both starters carry Cc. Shop cats have CC or Cc. Cc × Cc gives 25% colorpoint kittens. With cc × Cc the chance is 50%, and cc × cc always gives colorpoint. Tabby markings still show on the mask and tail.</p>
+      <p>Pp × Pp gives 25% PP marbled, 50% Pp striped and 25% pp spotted. Only tabbies show these patterns.</p>
+      <p>Shop cats have CC or Cc. Cc × Cc gives 25% colorpoint kittens. With cc × Cc the chance is 50%, and cc × cc always gives colorpoint. Tabby markings still show on the mask and tail.</p>
       <p>An Oo mother and an O- or o- father who both carry Bb Dd Aa Ll Ss Pp Cc can produce all ${fields.length} coats. Keep cats with the recessive traits you want.</p>`:""}`,"detailTitle"));
 }
 function product(key) {
@@ -674,21 +700,33 @@ function guestPage() {
     ${pages("guestPage",guestPageIndex,cats.length)}
     <div class="matches">${cats.slice(guestPageIndex*12,guestPageIndex*12+12).map(c=>{
       const error=adoptionError(s,c,Date.now());
-      return `<div class="product">${portrait(c,true)}<strong>${label(c)} · Room ${roomOf(c)}</strong>
+      return `<div class="product">${portrait(c,true)}<strong>${label(c)} · Room ${roomOf(c)}</strong>${specialTag(c)}
         ${!matches(c,wish)?c.origin!=="born"?"Must be born in the café":"Needs "+wish:error||btn("adopt "+c.id+" "+guest,"Adopt "+price(values.get(c.id)),"primary")}</div>`;
     }).join("")}</div>
     ${s.cards.filter(c=>c.guest===guest).map(postcard).join("")}`);
 }
+const achievementGroups=[
+  ["Getting Started",[0,1,8,9]],
+  ["Breeding & Genetics",[3,4,5,6,38,39,40,41,42,43,44,45,46,47,48,49]],
+  ["Coat Collection",[2,7,12,13,14,15,16]],
+  ["Care & Growth",[17,18,19,20,21,36,37]],
+  ["Café & Community",[22,23,24,25,30]],
+  ["Expansion & Style",[10,11,26,27,28,29,31,32,33,34,35]],
+  ["Special Discoveries",Array.from({length:10},(_,i)=>50+i)]
+];
 function awardPage() {
   const values=progress(s);
-  return heading("Achievements · "+awardCount(s)+"/"+achievements.length,`
-    ${allAchievementsEarned(s)?'<div class="achievement-complete-summary">'+icon("medal")+'<strong>All achievements earned!</strong></div>':""}<div class="grid awards">${achievements.map(([name,desc],i)=>{
-    const at=s.awards[awardId(i)],earned=earnedAward(s,i),amount=values[i];
+  const cards=indices=>indices.map(i=>{
+    const [name,desc]=achievements[i],at=s.awards[awardId(i)],earned=earnedAward(s,i),amount=values[i];
+    const secret=i>=50 && !earned;
     return `<div class="tile ${earned?"":"locked"}"><div class="badge" style="--medal:${["#f1a674","#73bba7","#c4a4ca","#f5c765"][i%4]}">
       ${icon(["paw","love","cats","album","award","guests","shop","mad"][i%8])}<span>${awardId(i)}</span></div>
-      <strong>${name}</strong><span>${i===16 && s.v3WonAt!==undefined && s.wonAt===null?"Completed the original 240-photo album.":desc}</span>
-      <small>${earned?"Earned · "+new Date(at).toLocaleDateString("en-US"):amount?Math.min(...amount)+"/"+amount[1]:"Locked"}</small></div>`;
-  }).join("")}</div>`);
+      <strong>${secret?"???":name}</strong><span>${secret?"Discover a hidden special cat.":i===16 && s.v3WonAt!==undefined && s.wonAt===null?"Completed the original 240-photo album.":desc}</span>
+      <small>${secret?"Secret":earned?"Earned · "+new Date(at).toLocaleDateString("en-US"):amount?Math.min(...amount)+"/"+amount[1]:"Locked"}</small></div>`;
+  }).join("");
+  return heading("Achievements · "+awardCount(s)+"/"+achievements.length,`
+    ${allAchievementsEarned(s)?'<div class="achievement-complete-summary">'+icon("medal")+'<strong>All achievements earned!</strong></div>':""}
+    ${achievementGroups.map(([title,indices])=>`<section class="achievement-group"><h3>${title}</h3><div class="grid awards">${cards(indices)}</div></section>`).join("")}`);
 }
 function win() {
   return heading("You completed the album!",`<div class="center win">${paw("#d9a033")}
@@ -710,10 +748,10 @@ function settings() {
 function showBirth() {
   const {cat:c,fresh,tip,repeatGoalMatch}=birth[birthIndex];
   const options=offers(s,c);
-  showDialog(detail,heading(label(c),`<div class="center"><div class="snapshot">${portrait(c)}
+  showDialog(detail,heading(catLabel(c),`<div class="center">${c.special?`<div class="special-discovery" role="status"><strong>Special cat found!</strong><span>${escapeText(specialName(c))}</span></div>`:""}<div class="snapshot">${portrait(c)}
     ${fresh||repeatGoalMatch?`<div class="stamp">${paw("#20695d")}${fresh?"New in Album":"Breeding Goal Met"}</div>`:""}</div>
     <p>${sex(c)} · ${roomName(roomOf(c))}</p><p>${description(field(c.g,c.sex))}</p>${geneRow(c)}
-    ${s.hints && tip?`<p class="guide">Once ${label(c)} grows up, pairing with ${escapeText(tip.partner)} improves your best chance from ${percent(tip.from)} to ${percent(tip.to)} per kitten.</p>`:""}
+    ${s.hints && tip?`<p class="guide">Once ${catLabel(c)} grows up, pairing with ${escapeText(tip.partner)} improves your best chance from ${percent(tip.from)} to ${percent(tip.to)} per kitten.</p>`:""}
     <div class="actions">${btn("keep","Keep Kitten","primary")}
     ${options.map(({guest,step})=>btn("adopt "+c.id+" "+guest,"Adopt · "+label(s.guests[guest])+" · "+guestPay(c,step)+" coins")).join("")}
     ${btn("adopt "+c.id,"Find a Home · "+standardPay+" coins")}</div>
@@ -741,7 +779,7 @@ function confirmMove(c,guest) {
   const pay=guest===null?standardPay:guestPay(c,step);
   const unique=s.cats.filter(p=>sameGenes(p.g,c.g)).length===1;
   confirmAction=()=>dispatch({type:"adopt",id:c.id,guest,step});
-  showDialog(confirmBox,heading("Find a Home",`<p>Move ${label(c)}${guest===null?"":" to "+label(s.guests[guest])} for ${pay} coins?</p>
+  showDialog(confirmBox,heading("Find a Home",`<p>Move ${catLabel(c)}${guest===null?"":" to "+label(s.guests[guest])} for ${pay} coins?</p>
     ${guest===null?offers(s,c).map(o=>btn("offer "+c.id+" "+o.guest,label(s.guests[o.guest])+" offers "+guestPay(c,o.step)+" coins")).join(""):
       `<p>${rewards[step]} coins + ${rarityBonus(c)} rarity bonus</p>`}
     ${unique?"<p>This is the only cat with these genes in your café.</p>":""}
@@ -828,7 +866,7 @@ function dispatch(action,petHold=false) {
   if(result.visits) showVisits(result.visits);
   if(type==="gardenBirth"){
     const {cat,fresh}=result.babies[0];
-    notify("Rose Garden · "+cat.name+" joined the nursery"+(fresh?" · New coat!":""));
+    notify("Rose Garden · "+(cat.special?"★ "+specialName(cat)+" · ":"")+cat.name+" joined the nursery"+(fresh?" · New coat!":""));
     jukebox.cue("breed");
   }
   if(result.matched) notify(s.targetSticky?"A kitten matches your breeding goal!":"You reached your breeding goal!");
@@ -865,7 +903,7 @@ function replaceGame(data) {
   wanted=1;
   color=guestTab=catPage=archivePage=guestPageIndex=0;
   forecastKey="";
-  onlyMissing=showColorpoint=showCarriers=expanded=false;
+  onlyMissing=showColorpoint=showSpecial=showCarriers=expanded=false;
   filters=emptyFilters();
   resetMoveSelection();
   selectedSex={};
@@ -898,7 +936,7 @@ $("importFile").addEventListener("change",async event=>{
   try {
     const raw=await file.text();
     const version=JSON.parse(raw)?.version;
-    if(version!==undefined && version!==3 && version!==4 && version!==5) return notify(versionMessage);
+    if(version!==undefined && ![3,4,5,6].includes(version)) return notify(versionMessage);
     const data=decode(raw);
     if(data) return confirmReplace(data);
   } catch {}
@@ -1115,8 +1153,9 @@ document.addEventListener("click",event=>{
     case "recall": pair=orderPair(s.journal[id]);renderPanel();break;
     case "color": color=id;renderPanel();break;
     case "missing": onlyMissing=!onlyMissing;renderPanel();break;
-    case "coatType": showColorpoint=!!id;renderPanel();break;
+    case "coatType": showColorpoint=id===1;showSpecial=id===2;color=0;onlyMissing=false;renderPanel();break;
     case "photo": showPhoto(id);break;
+    case "specialPhoto": showSpecialPhoto(key);break;
     case "buyAlbum":
       if(dispatch({type,id,sex:extra})) {detail.close();panel.close();}
       break;
@@ -1193,13 +1232,21 @@ document.addEventListener("click",event=>{
       break;
     case "roll": playTableUI.open("ball");break;
     case "spoon": playTableUI.open("spoon");break;
+    case "renameCat": {
+      const c=byId(s,id);
+      if(!c) break;
+      const name=prompt("Choose a new name for "+c.name+":",c.name);
+      if(name===null || name.trim()===c.name) break;
+      if(!dispatch({type:"renameCat",id,name})) notify("Name must be 1–40 characters and unique.");
+      break;
+    }
     case "motion": case "hints": case "decorate": case "ball": case "ballColor": case "kit": case "sky":
     case "lockCat": case "forget": case "rail": dispatch({type,key,id});break;
     case "offer": confirmMove(byId(s,id),Number(extra));break;
     case "adopt": confirmMove(byId(s,id),extra===undefined?null:Number(extra));break;
     case "keep": nextBirth();break;
     case "confirm": confirmBox.close();confirmAction();break;
-    case "export": download(JSON.stringify(s,null,2),"kitties-v5.json");break;
+    case "export": download(JSON.stringify(s,null,2),"kitties-v6.json");break;
     case "backup": download(damaged,"kitties-original.json");break;
     case "reset": confirmReplace(null);break;
     case "import": $("importFile").click();break;

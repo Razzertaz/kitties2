@@ -6,7 +6,7 @@
 
 For offline play, open **index.html** directly in Edge, Chrome or Firefox. No network, server or installation is required. The 3D café uses WebGL 2. A browser without WebGL 2 uses the illustrated café. The cards and collection keep the illustrated portraits in both modes.
 
-Select Miso, click **Feed**, then hold the pet button until all three hearts fill. Repeat with Cinnamon and choose **Breeding → Have a Kitten** using the heart in the bottom bar.
+Select Pip, click **Feed**, then hold the pet button until all three hearts fill. Repeat with Poppy and choose **Breeding → Have a Kitten** using the heart in the bottom bar.
 
 - Tap the name in the bottom bar to manage a cat. Use the arrows to switch cats.
 - Open the top-left menu for the album, shop, room controls, music and settings. Tap the coin balance to jump straight to the shop.
