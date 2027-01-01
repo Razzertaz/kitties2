@@ -222,7 +222,7 @@ poseTest("Garden guests exchanging places take opposite arcs and arrive exactly"
 poseTest("Body markings differ from the face, keep points pale and reserve white chests for SS",()=>{
   function strokes(part,pattern,white,point=false){
     const paths=[];
-    const ctx={fillRect(){},beginPath(){},save(){},restore(){},translate(){},scale(){},moveTo(){},
+    const ctx={fillRect(){},createLinearGradient(){return {addColorStop(){}}},beginPath(){},save(){},restore(){},translate(){},scale(){},moveTo(){},
       fill(){paths.push(this.fillStyle)},stroke(){paths.push(this.strokeStyle)},
       ellipse(...args){paths.push(args)},bezierCurveTo(...args){paths.push(args)}};
     paintFur(ctx,part,{base:point?"pale":"fur",tip:"fur",patch:null,mark:"ink",ivory:"cream",pattern,white});

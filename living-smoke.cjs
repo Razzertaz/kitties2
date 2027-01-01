@@ -14,14 +14,24 @@ async function living(browser){
     // The 288px study is read bottom-up, before the CSS flip.
     const pixels=(x,y,w,h)=>canvas.getContext("2d").getImageData(x,y,w,h).data
     harbor3D.preview(canvas,cat,"face",0)
-    for(const x of [114,174]){
-      const [red,,,alpha]=pixels(x,147,1,1)
-      if(alpha<240 || red>80)throw Error("Missing pupil in front view")
+    for(const x of [112,176]){
+      // Sample an area so a small glint can cross the centre of either eye.
+      const region=pixels(x-4,145,9,10)
+      let dark=0
+      for(let i=0;i<region.length;i+=4)if(region[i]<80&&region[i+3]>=240)dark++
+      if(dark<60)throw Error("Missing pupil in front view")
     }
-    // Above the muzzle the head ends at x=211. Allow a pixel for antialiasing.
+    // Follow the slope from the bridge of the nose up to the brow. The eye
+    // must stay on the face even where the new muzzle projects beyond it.
     harbor3D.preview(canvas,cat,"face",Math.PI/2)
-    const edge=pixels(213,152,4,14)
-    if(edge.some((value,i)=>i%4===3 && value>127))throw Error("Eye protrudes from face in profile")
+    let edge=237
+    for(let y=160;y<=184;y++){
+      const row=pixels(216,y,32,1)
+      let x=247
+      while(x>=216 && row[(x-216)*4+3]<128)x--
+      if(x<222||x>edge+1)throw Error("Broken eye contour in profile")
+      edge=Math.min(edge,x)
+    }
   })
   await p.evaluate(()=>{stopScene();openPanel("passport")})
   const nature=await p.locator(".character strong").innerText()
