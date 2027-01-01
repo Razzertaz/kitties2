@@ -21,7 +21,7 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     if(moment)activity.actions.set(1,{type:"moment",kind,start:activity.time,until:activity.time+4400})
     else if(!activity.meet(s,Date.now(),null,kind))throw Error("No partners")
     const a=activity.actions.get(1)
-    activity.time+=(a.out||0)+(kind==="tag"?775:1975)
+    activity.time+=(a.out||0)+(kind==="tag"?880:1975)
     for(let i=0;i<6;i++){activity.time+=45;paintScene()}
    },kind)
   }
@@ -55,10 +55,10 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     cancelAnimationFrame(frameId);frameId=null
     activity.time+=1700;paintScene()
     activity.clear()
-    activity.meet(s,Date.now(),s.cats[2],"rub")
+    activity.meet(s,Date.now(),s.cats[2],"tag")
     const action=activity.actions.get(selected)
     if(!action)throw Error("Kitten could not greet either adult")
-    activity.time+=action.out+2000;paintScene()
+    activity.time+=action.out+2480;paintScene()
     for(const c of s.cats)if(!activity.position(c,Date.now()).every(Number.isFinite))throw Error("Invalid position")
   })
   assert.deepEqual(errors,[])

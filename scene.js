@@ -19,6 +19,25 @@ const ballHome=[50,115];
 const spoonTap=1150, spoonLand=1750;
 const eatingMs=2000, pettingMs=1250, walkMs=540;
 const activityLabel={food:"Eating…",love:"Enjoying pets…",play:"Playing…"};
+// Shared by the illustrated and 3D cats. The receiver raises a guard
+// just after the other cat winds up. Both paws arrive on the same beat.
+function pawExchange(time,a){
+  const u=(time-a.start-a.out)/1000;
+  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
+  const beat=(x,rise,hold,fall)=>smooth(1+x/rise)*smooth(1-(x-hold)/fall);
+  let raise=0,reach=0,duck=0,coil=0,flick=0;
+  for(const [at,lead] of [[1.13,1],[2.48,-1],[3.46,1]]){
+    const t=u-at,first=a.side===lead;
+    const lift=beat(t+.12,first ? .34 : .17,.24,first ? .38 : .31);
+    const tap=beat(t,first ? .26 : .17,.055,first ? .29 : .21);
+    raise+=lift;
+    reach+=tap;
+    if(first)coil+=beat(t+.37,.23,.06,.26);
+    else duck+=beat(t-.09,.21,.03,.35);
+    flick+=beat(t-.16,.12,0,.24);
+  }
+  return {raise,reach,duck,coil,flick};
+}
 class RoomActivity {
   constructor(random=Math.random) {
     this.random=random;
@@ -308,7 +327,7 @@ class RoomActivity {
     if(state.reduced)kind="rub";
     kind??=bond?options[Math.floor(this.random()*options.length)]:"rub";
     const size=c=>(adult(c,now)?1:.67)*(this.compact?.83:cats.length<4?1.12:1);
-    const span=(size(a)+size(b))*(kind==="tag"?6.7:kind==="nap"?3.85:3.48);
+    const span=(size(a)+size(b))*(kind==="tag"?3.74:kind==="nap"?3.85:3.48);
     const out=state.reduced?0:Math.max(850,Math.max(walkDistance(left,[mid-span,row]),walkDistance(right,[mid+span,row]))*(quiet?60:41));
     const hold=state.reduced?2300:kind==="nap"?10600:kind==="tag"?4700:4800;
     const start=this.time,until=start+2*out+hold;
@@ -326,11 +345,8 @@ class RoomActivity {
     const blend=t*t*(3-2*t);
     const [x,y]=a.from;
     const [u,v]=a.target;
-    const mid=u+a.side*(a.span||0);
-    const turn=(ms-a.out)/1000-(a.side===1?0:1.9);
-    const tag=a.kind==="tag"&&turn>0&&turn<1.6?Math.sin(turn*Math.PI/1.6)**4:0;
-    const reach=u+a.side*tag*a.span*.7;
-    const touch=this.fitPair?this.fitPair(mid,reach):reach;
+    const mid=u+a.side*a.span;
+    const touch=this.fitPair?this.fitPair(mid,u):u;
     return [lerp(x,touch,blend),lerp(y,v,blend)];
   }
   interrupt(c){
@@ -666,7 +682,13 @@ function paintScene() {
       if(ms>=spoonTap && ms<run.duration-500) pose=ms<spoonTap+500?"running":"crouch";
       else if(ms>=run.duration-500) pose="running";
     }
-    if(!s.reduced&&(type==="moment"||type==="together"))pose+= " "+a.kind;
+    if(!s.reduced&&(type==="moment"||type==="together"))pose+=" "+a.kind;
+    if(type==="together"&&a.kind==="tag"&&!s.reduced){
+      const beat=pawExchange(activity.time,a);
+      pose+=a.side===1?" facingRight":" facingLeft";
+      pet.style.setProperty("--tap",(a.side*(-52*beat.reach-17*beat.raise))+"deg");
+      pet.style.setProperty("--duck",(a.side*(6*beat.coil-8*beat.duck))+"deg");
+    }
     const cls="pet habit"+c.id%3+" "+pose+(watching?" spoon-kitten":"")+(localMeal?" local-meal":"")+(walking?" walking":"")+(selected===c.id?" chosen":"")+(c.special?" special-cat":"");
     if(pet.className!==cls) pet.className=cls;
     if(pet.style.left!==x+"%") pet.style.left=x+"%";

@@ -144,7 +144,33 @@ poseTest("Body markings differ from the face, keep points pale and reserve white
 });
 
 
-const {livingPose}=require("./pose.mjs");
+const {livingPose,pairGait}=require("./pose.mjs");
+poseTest("Playmates take turns and meet at each beat with mirrored paws and planted hips",()=>{
+  const exchange=vm.runInContext("pawExchange",context);
+  for(const height of [-1,0,1]){
+    const cats=[1,-1].map(side=>({type:"together",kind:"tag",side,height:side*height,start:0,out:1200,hold:4700}));
+    const pose=(a,t)=>livingPose(t+a.out,1,1,a,false,exchange(t+a.out,a));
+    for(const [t,i] of [[1140,0],[2490,1],[3470,0]]){
+      const lead=cats[i],other=cats[1-i];
+      assert.ok(Math.abs(pose(lead,t-270).guard)>Math.abs(pose(other,t-270).guard));
+      assert.ok(pose(other,t+130).blink>pose(lead,t+130).blink);
+      for(const a of cats){
+        const p=pose(a,t);
+        assert.equal(p.guard,-a.side);
+        assert.equal(p.tap,1);
+        assert.equal(p.jump,0);
+        const gait=pairGait(t+a.out,a,p.turn,a.side*Math.PI/2);
+        assert.equal(gait.step,0);
+        assert.ok(Math.abs(gait.yaw-p.turn)<1e-6);
+      }
+    }
+    for(const a of cats)for(let t=0;t<=a.hold;t+=10){
+      const v=pose(a,t);
+      assert.ok(v.tap>=0&&v.tap<=1&&Math.abs(v.guard)<=1);
+      assert.equal(v.jump,0);
+    }
+  }
+});
 poseTest("Living Cats poses stay finite and keep sleeping cats still",()=>{
   for(const kind of ["wash","knead","look","pounce","peek","yawn","stretch","stars","sing","wish","pride","drift","glint","twirl","petal","spark","sway"]){
     for(let ms=0;ms<=4400;ms+=50){

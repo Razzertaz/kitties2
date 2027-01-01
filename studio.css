@@ -254,8 +254,10 @@ body:not(.engine) #playCups button:before{background:radial-gradient(ellipse,#76
 .character details span{color:#a03954}
 .character button{margin:8px 6px 0 0;font-size:14px;padding:7px 12px}
 @media(prefers-reduced-motion:no-preference){
- body:not(.reduced) .pet.together:not(.nap) .actor,.pet.moment .actor{animation:catNod 1.7s ease-in-out infinite;transform-origin:50% 85%}
- .pet.moment:is(.pounce,.spark) .actor,.pet.together.tag .actor{animation:catHop 2.1s ease-in-out infinite}
+ body:not(.reduced) .pet.together:not(.nap,.tag) .actor .cat,.pet.moment .actor .cat{animation:catNod 1.7s ease-in-out infinite;transform-origin:50% 85%}
+ .pet.moment:is(.pounce,.spark) .actor .cat{animation:catHop 2.1s ease-in-out infinite}
+ .pet.together.tag .cat{transform-origin:50% 85%;rotate:var(--duck)}
+ .pet.tag.facingRight .foot+.foot,.pet.tag.facingLeft .foot:has(+.foot){transform-box:fill-box;transform-origin:50% 0;rotate:var(--tap)}
  .pet.moment:is(.wash,.knead) .foot{animation:catKnead .78s ease-in-out infinite alternate}
  .pet.moment.knead .foot+.foot{animation-delay:-.78s}
 }
