@@ -1,10 +1,8 @@
-const {chromium}=require("playwright-core")
+const {url,newPage,run}=require("./smoke-browser.cjs")
 const assert=require("node:assert/strict")
-const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname+"/index.html").href
-;(async()=>{
-  const browser=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]})
-  try{
-    const p=await browser.newPage({viewport:{width:1100,height:720}})
+
+async function bay(browser){
+    const p=await newPage(browser,{width:1100,height:720})
     const errors=[]
     p.on("pageerror",e=>{errors.push(e);console.error(e)})
     p.on("console",m=>{if(m.type()==="error") console.error(m.text().slice(-500))})
@@ -62,14 +60,18 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     await p.click('[data-action="claimTip 1 0"]')
     assert.equal(await p.evaluate(()=>s.coins),coins+22)
     await p.keyboard.press("Escape")
-    const fallback=await browser.newPage({viewport:{width:390,height:720}})
+    await p.evaluate(()=>{openPanel("tips")})
+    await p.locator('[data-action="tip 0"]').last().click()
+    await p.locator('.tipNote [data-action="breed"]').click()
+    await p.waitForSelector(".pairing")
+    assert.deepEqual(errors,[])
+    console.log("Coffee orders and secret recipes passed")
+}
+
+async function bay2D(browser){
+    const errors=[]
+    const fallback=await newPage(browser,{width:390,height:720},true)
     fallback.on("pageerror",e=>errors.push(e))
-    await fallback.addInitScript(()=>{
-      const original=HTMLCanvasElement.prototype.getContext
-      HTMLCanvasElement.prototype.getContext=function(name,...args){
-        return name==="webgl2"?null:original.call(this,name,...args)
-      }
-    })
     await fallback.goto(url)
     await fallback.evaluate(()=>{s.owned.push("regulars","regulars2","regulars3");render()})
     await fallback.click("#tip0")
@@ -130,11 +132,9 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     await missionClick("guestWishes 0")
     assert.match(await fallback.innerText("#panel h3"),/Rosa/)
     assert.equal(await fallback.locator('.matches [data-action$=" 3"]').count(),4)
-    await p.evaluate(()=>{openPanel("tips")})
-    await p.locator('[data-action="tip 0"]').last().click()
-    await p.locator('.tipNote [data-action="breed"]').click()
-    await p.waitForSelector(".pairing")
     assert.deepEqual(errors,[])
-    console.log("Guest bubbles, mission rewards, coffee orders and secret recipes passed")
-  }finally{await browser.close()}
-})()
+    console.log("Illustrated guest bubbles and mission rewards passed")
+}
+
+module.exports={bay,bay2D}
+if(require.main===module)run(Object.values(module.exports))

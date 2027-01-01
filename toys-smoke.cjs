@@ -1,19 +1,13 @@
-const {chromium}=require("playwright-core")
+const {url,newPage,run}=require("./smoke-browser.cjs")
 const assert=require("node:assert/strict")
-const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname+"/index.html").href
-;(async()=>{
- const b=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]})
- try{
-  for(const flat of [false,true]){
-   const p=await b.newPage({viewport:{width:flat?390:980,height:740}})
+
+async function toys(browser){await testToys(browser,false)}
+async function toys2D(browser){await testToys(browser,true)}
+
+async function testToys(browser,flat){
+   const p=await newPage(browser,{width:flat?390:980,height:740},flat)
    const errors=[]
    p.on("pageerror",e=>errors.push(String(e)))
-   if(flat)await p.addInitScript(()=>{
-    const get=HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext=function(name,...args){
-      return name==="webgl2"?null:get.call(this,name,...args)
-    }
-   })
    await p.goto(url)
    await p.waitForSelector(flat?"#animals .pet":"#view canvas")
    assert.equal(await p.locator("#toy button:visible").count(),0)
@@ -136,8 +130,8 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
    })
    assert.deepEqual(visits,[[0,350,350],[1,480,480],[2,610,610]])
    assert.deepEqual(errors,[])
-   await p.close()
    console.log((flat?"Illustrated":"3D")+" café toy taps and replay passed")
-  }
- }finally{await b.close()}
-})()
+}
+
+module.exports={toys,toys2D}
+if(require.main===module)run(Object.values(module.exports))

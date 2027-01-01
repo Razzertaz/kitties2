@@ -1,10 +1,8 @@
-const {chromium}=require("playwright-core")
+const {url,newPage,run}=require("./smoke-browser.cjs")
 const assert=require("node:assert/strict")
-const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname+"/index.html").href
-;(async()=>{
- const b=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]})
- try{
-  const p=await b.newPage({viewport:{width:980,height:790}})
+
+async function ui(browser){
+  const p=await newPage(browser,{width:980,height:790})
   p.setDefaultTimeout(18000)
   const errors=[]
   p.on("pageerror",e=>{errors.push(e);console.log(e.stack)})
@@ -239,5 +237,7 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
   assert.equal(await p.evaluate(()=>s.cats.length),2)
   assert.deepEqual(errors,[])
   console.log("UI previews, album, cabinet, cat sorting, genes, rename and responsive layouts passed")
- }finally{await b.close()}
-})()
+}
+
+module.exports={ui}
+if(require.main===module)run(Object.values(module.exports))

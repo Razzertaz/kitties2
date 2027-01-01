@@ -1,10 +1,8 @@
-const {chromium}=require('playwright-core')
+const {url,newPage,run}=require("./smoke-browser.cjs")
 const assert=require('node:assert/strict')
-const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname+'/index.html').href
-;(async()=>{
- const b=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
- try{
- const p=await b.newPage({viewport:{width:1100,height:720}})
+
+async function cafe(browser){
+ const p=await newPage(browser,{width:1100,height:720})
  const errors=[]
  p.on('pageerror',e=>{errors.push(e);console.log(String(e),e.stack?.slice(0,480))})
  p.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.text().slice(0,150))})
@@ -134,13 +132,14 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
  assert.equal(await p.locator('#animals button').count(),15)
  await p.waitForSelector("#view canvas")
  await p.evaluate(()=>{s.sky='golden';render()})
- const fallback=await b.newPage()
- await fallback.addInitScript(()=>{
-   const original=HTMLCanvasElement.prototype.getContext
-   HTMLCanvasElement.prototype.getContext=function(name,...args){
-     return name==='webgl2'?null:original.call(this,name,...args)
-   }
- })
+ assert.deepEqual(errors,[])
+ console.log("3D smoke passed")
+}
+
+async function cafe2D(browser){
+ const errors=[]
+ const fallback=await newPage(browser,undefined,true)
+ fallback.on("pageerror",e=>errors.push(e))
  await fallback.goto(url)
  await fallback.waitForSelector('#animals .pet')
  await fallback.evaluate(()=>{
@@ -157,8 +156,9 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
  assert.equal(await fallback.locator("#awardBanner button").count(),0)
  await fallback.click("#trophies")
  await fallback.waitForSelector(".cabinet")
- console.log("2D fallback passed")
  assert.deepEqual(errors,[])
- console.log('3D smoke passed')
- }finally{await b.close()}
-})().catch(e=>{console.error(e);process.exitCode=1})
+ console.log("2D fallback passed")
+}
+
+module.exports={cafe,cafe2D}
+if(require.main===module)run(Object.values(module.exports))
