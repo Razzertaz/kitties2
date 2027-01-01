@@ -15,6 +15,14 @@ Select Pip, click **Feed**, then hold the pet button until all three hearts fill
 
 Progress belongs to this browser and location. Use **Settings → Export Save** before moving the folder, changing browsers or clearing site data. Use **Import Save** to continue from a Kitties JSON export. The new save key is separate from the original game.
 
+## Living Cats
+
+Tap a cat’s name to see its personality, friendships and special tricks. Each cat gets one of seven random personalities. This works for existing saves too. Personalities stay the same after renaming, moving and reloading. Kittens never inherit them. Each special coat adds its own signature gesture.
+
+Choose **Say hello** on a profile to introduce two nearby cats, or let them meet by themselves. After three successful meetings they become best friends. You can still pet or call a cat during a greeting. Reduced Motion keeps manual greetings in place.
+
+Turn on **Settings → Cat sounds** to hear meows and purrs without music. The music button also enables cat sounds unless you have set them separately for this session.
+
 ## Café games
 
 Choose an awake cat. Tap the toy in the café or open its game in the top-left menu.

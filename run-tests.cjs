@@ -144,6 +144,19 @@ poseTest("Body markings differ from the face, keep points pale and reserve white
 });
 
 
+const {livingPose}=require("./pose.mjs");
+poseTest("Living Cats poses stay finite and keep sleeping cats still",()=>{
+  for(const kind of ["wash","knead","look","pounce","peek","yawn","stretch","stars","sing","wish","pride","drift","glint","twirl","petal","spark","sway"]){
+    for(let ms=0;ms<=4400;ms+=50){
+      const pose=livingPose(ms,2,1,{type:"moment",kind,start:0});
+      assert.ok(Object.values(pose).every(v=>typeof v==="boolean"||Number.isFinite(v)));
+      assert.ok(pose.jump>=0&&pose.blink>=0&&pose.blink<=1);
+    }
+  }
+  const still=livingPose(0,1,2,null,true);
+  assert.deepEqual(livingPose(3000,2,4,{type:"sleep"}),still);
+  assert.deepEqual(livingPose(1700,2,3,{type:"moment",kind:"spark",start:0},true),still);
+});
 for (const result of results) {
   console.log(result.ok ? "PASS " + result.name : "FAIL " + result.name + ": " + result.error);
 }

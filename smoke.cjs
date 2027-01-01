@@ -72,7 +72,12 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
  await click(name)
  await p.waitForSelector('dialog[open]')
  if(name==='album'){
- await p.locator('[data-action^="photo "]').first().click()
+ // Starter coats vary. Navigate to a collected photo even if page one is empty.
+ const photo=await p.evaluate(()=>Number(Object.keys(s.album)[0]))
+ const [coat,point]=await p.evaluate(id=>[parts(id)[0],parts(id)[5]],photo)
+ await click("coatType "+point)
+ await click("color "+coat)
+ await click("photo "+photo)
  await p.waitForSelector('#detail[open]')
  await p.keyboard.press('Escape')
  }

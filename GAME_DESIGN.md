@@ -120,3 +120,10 @@ The optional Rose Garden unlocks at 120 coat photos for 5,000 coins. Garden Expa
 An active round lasts 30 seconds. Time advances in the visible café or garden, including the nursery, while the roster has at least two cats and the café has space. The timer stops during menus, fishing trips, petting gestures, manual pause and background time. Reloading starts a new round. Each ready adult can participate once per round. Eligible pairs rotate and roll in order until the first success. A success uses the same inheritance, care costs, rest, album and achievement rules as a single manual birth. A large basket cannot increase an automatic litter.
 
 Garden assignments and nursery entries refer to existing cat IDs and reserve their normal café seats. No extra capacity is created. Garden newborns never join the roster without explicit release and invitation as adults. Adoption removes references and preserves the total number born in the garden. Neither the nursery nor the garden adopts cats out automatically. The guest list, nursery, birth count and pause switch persist in an optional version 5 save extension. The locked gate shows photo progress and cost without loading the garden. Buying the garden opens the gate once. Players can skip the animation, and reduced motion bypasses it.
+
+
+## Living Cats
+
+A seeded draw from the café seed and cat ID selects a stable personality for every cat. It is independent of family, coat, name and breeding odds. Shiny cats also have a coat-specific gesture. Friendships are optional V6 records linking two living cat IDs with a level from one to three. A shared moment advances the relationship once, two thirds of the way through the encounter. Adoption removes only the departing cat’s links. Relationships never affect breeding eligibility or the wallet.
+
+The room animation clock drives greetings, grooming, napping, tag and solo gestures. Care and calls can interrupt the choreography. Reduced Motion supports stationary introductions. Cat voices and purring are synthesized locally and can be enabled separately from the music for the current session.

@@ -1,7 +1,45 @@
 // A slow, generative waltz. Schedule against the audio clock instead of the render loop.
 const jukebox=(()=>{
   let ctx,bus,timer,next,beat=0,on=false;
-  let waves=null;
+  let waves=null,voices=false,customVoices=false,lastCall=-Infinity,lastPurr=-Infinity;
+  function enableAudio(){
+    if(!ctx){
+      ctx=new AudioContext();bus=ctx.createGain();bus.connect(ctx.destination);
+    }
+    if((on||voices)&&!document.hidden)ctx.resume();
+    else ctx.suspend();
+  }
+  // Voiced harmonics, a changing vowel and a soft, breath-modulated trill.
+  function voice(c,purr=false){
+    if(!voices||!c||document.hidden)return;
+    const t=ctx.currentTime;
+    if(t-(purr?lastPurr:lastCall)<(purr?1.6:1.15))return;
+    if(purr)lastPurr=t;else lastCall=t;
+    const color=(c.id*37%17)/17;
+    const length=purr?2.45:.36+.19*color;
+    const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*length),ctx.sampleRate);
+    const data=buffer.getChannelData(0),tau=Math.PI*2;
+    const pitch=(adult(c,Date.now())?384:566)+color*94;
+    let phase=0;
+    for(let i=0;i<data.length;i++){
+      const sec=i/ctx.sampleRate,x=sec/length;
+      const envelope=Math.min(1,x*12)*Math.sin(Math.PI*x)**.72;
+      if(purr){
+        const air=.68+.32*Math.sin(sec*5.2);
+        phase+=tau*(24+2*color+.84*air)/ctx.sampleRate;
+        const buzz=.56*Math.sin(phase*4)+.3*Math.sin(phase*6)+.14*(Math.random()*2-1);
+        data[i]=.115*air*envelope*buzz*(.21+.79*Math.max(0,Math.sin(phase)));
+      }else{
+        const arch=Math.sin(Math.PI*x**.63);
+        phase+=tau*pitch*(.85+.43*arch-.17*x+.013*Math.sin(sec*42))/ctx.sampleRate;
+        const vowel=.49*Math.sin(phase)+(.13+.22*arch)*Math.sin(phase*2)+
+          .18*(1-x)*Math.sin(phase*3)+.09*arch*Math.sin(phase*5);
+        data[i]=.102*envelope*vowel;
+      }
+    }
+    const source=ctx.createBufferSource();
+    source.buffer=buffer;source.connect(bus);source.start();
+  }
   const seaChords=[[50,57,65,69,76],[46,53,62,69,72],[48,55,64,67,74],[45,52,60,67,71]];
   const roseChords=[[53,60,64,69,72],[52,60,67,71,76],[50,57,65,69,74],[43,55,62,69,71]];
   const chords=[[48,55,64,71,74],[45,52,60,67,71],[41,48,57,64,67],[43,50,59,62,69]];
@@ -29,12 +67,13 @@ const jukebox=(()=>{
     }
   }
   document.addEventListener("visibilitychange",()=>{
-    if(!on)return;
+    if(!on&&!voices)return;
     if(document.hidden)ctx.suspend();
     else ctx.resume();
   });
   return {
-    active:()=>on,
+    active:()=>on,voice,voices:()=>voices,
+    toggleCats(){customVoices=true;voices=!voices;enableAudio();},
     shore(enter){
       if(!on)return;
       if(waves){
@@ -56,15 +95,12 @@ const jukebox=(()=>{
       source.start();mod.start();waves={source,gain,mod};
     },
     toggle(){
-      if(!ctx){
-        ctx=new AudioContext();bus=ctx.createGain();bus.connect(ctx.destination);
-      }
-      on=!on;
+      on=!on;if(!customVoices)voices=on;enableAudio();
       clearInterval(timer);
       if(on){
         ctx.resume();next=ctx.currentTime+.04;
         queueNotes();timer=setInterval(queueNotes,220);
-      }else ctx.suspend();
+      }
     },
     cue(type){
       if(!on)return;

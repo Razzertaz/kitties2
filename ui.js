@@ -184,6 +184,18 @@ function profile() {
     ${btn("breed",icon("love"),"match",false,'aria-label="Breeding" title="Breeding"')}`;
   syncCareControls(Date.now());
 }
+function characterCard(c){
+  const [name,about]=temperaments[natureOf(s,c)];
+  const friends=(s.friendships||[]).filter(([a,b])=>a===c.id||b===c.id)
+    .map(([a,b,n])=>[byId(s,a===c.id?b:a),n]).filter(([other])=>other).sort((a,b)=>b[1]-a[1]);
+  return `<section class="character"><strong>${name}</strong>
+    ${c.special?`<span>✦ ${signatures[c.special][0]}</span>`:""}
+    <p>${about}</p>
+    ${friends.length?`<details><summary>${friends.length===1?"Friend":"Friends · "+friends.length} · ${label(friends[0][0])}</summary>${friends.map(([other,n])=>`<div><b>${label(other)}</b><span>${["","Acquaintances","Friends","Best friends"][n]} ${"♥".repeat(n)}</span></div>`).join("")}</details>`:""}
+    ${roomOf(c)===s.currentRoom&&roomCats(s).length>1?btn("hello","Say hello"):""}
+    ${!s.reduced&&c.special?btn("signature","Show "+signatures[c.special][0]):""}
+  </section>`;
+}
 function passport(){
   const c=byId(s,selected);
   if(!c)return heading("Empty room",btn("cats","My Cats"));
@@ -193,10 +205,11 @@ function passport(){
     <div class="portrait">${portrait(c,true)}<span class="coatNumber">№ ${String(coat+1).padStart(3,"0")}</span></div>
     <p>${sex(c)} · ${ageTag(c)} · ${roomName(roomOf(c))}</p>
     <strong>${description(coat)}</strong>
+    ${characterCard(c)}
     ${btn("explainGenes",'<span>Coat genes</span>'+geneRow(c)+"<b>›</b>","geneButton",false,'aria-label="Explain genes"')}
     ${status(c)}
     ${btn("bay","Visit Lantern Bay · "+(s.bay?.bonds[c.id]||0)+" catches","bayLink")}
-    <p class="habit">${canBoost(c,Date.now())?"A snack cuts growth time by 30 seconds.":!adult(c,Date.now())?"Growing up 30 seconds sooner.":habits[c.id%3][0]}</p>
+    ${adult(c,Date.now())?"":`<p class="habit">${canBoost(c,Date.now())?"A snack cuts growth time by 30 seconds.":"Growing up 30 seconds sooner."}</p>`}
     ${wardrobe.length?`<label>Accessory <select id="wear"><option value="">None</option>${wardrobe.map(k=>`<option value="${k}" ${k===c.wear?"selected":""}>${items[k][0]}</option>`).join("")}</select></label>`:""}
     ${options?`<select id="move" aria-label="Move to Room"><option value="">Move to Room</option>${options}</select>`:""}
     ${btn("renameCat "+c.id,"Rename")}
@@ -221,7 +234,10 @@ function syncCareControls(now) {
   }
   if(status && current){
     const ready=!missingCare(current)&&!busy;
-    const msg=activityLabel[busy] || rest(current) || (!adult(current,now)?age(current):ready?"Cared for ✓":current.food?"Needs pets":current.love?"Needs food":"View profile ›");
+    const action=activity.actions.get(current.id);
+    const buddy=action?.partner&&byId(s,action.partner);
+    const social=buddy?({nap:"Resting with ",groom:"Grooming with ",tag:"Playing with ",rub:"Greeting "}[action.kind]+buddy.name):"";
+    const msg=activityLabel[busy] || social || rest(current) || (!adult(current,now)?age(current):ready?"Cared for ✓":current.food?"Needs pets":current.love?"Needs food":"View profile ›");
     if(status.textContent!==msg)status.textContent=msg;
     if(status.classList.contains("complete")!==ready)status.classList.toggle("complete",ready);
     const match=$("profile").querySelector(".match");
@@ -739,6 +755,7 @@ function settings() {
     <p>Feed both parents and hold to pet each one. The heart opens Breeding. Choose Have a Kitten when both parents are ready.</p>
     <p>Select a cat, then open its profile from the bottom bar to view genes, move rooms or find a home.</p>
     ${window.harbor3D?"<p>Tap the floor to call your cat. Hold any cat to pet it. Tap your coins to open the shop. Drag on a narrow screen for a closer view. Tap Fit to see the whole café again. Drag in Portrait to rotate. The corner button hides the controls. Tap it again or press Escape to return.</p>":""}</details>
+    <div class="product"><strong>Cat sounds</strong>${btn("voices",jukebox.voices()?"On ✓":"Off")}</div>
     <div class="product"><strong>Reduced Motion</strong>${btn("motion",s.reduced?"On ✓":"Off")}</div>
     <div class="product"><strong>Breeding Hints</strong>${btn("hints",s.hints?"On ✓":"Off")}</div>
     <h3>Save your café</h3><div class="actions">${btn("export","Export Save")}${btn("import","Import Save")}
@@ -986,6 +1003,7 @@ function advancePet(now) {
 function startPet(input) {
   if(holding || !byId(s,selected) || !activity.beginCare(selected,["love"],Date.now(),true)) return;
   window.harbor3D?.follow();
+  jukebox.voice(byId(s,selected),true);
   const h=holding={id:selected,input,start:performance.now(),initial:petSteps.get(selected)||0,steps:0};
   $("petButton")?.style.setProperty("--elapsed",(-.6*h.initial)+"s");
   $("petButton")?.classList.toggle("petting",!s.owned.includes("brush")&&!byId(s,selected).love);
@@ -1119,6 +1137,23 @@ document.addEventListener("click",event=>{
     case "bayCoffee": BayUI.open("coffee");break;
     case "bayAction": BayUI.handle(key,extra);break;
     case "cast":case "pull":case "again":case "ashore":BayUI.seaAction(type,id);break;
+    case "voices":
+      jukebox.toggleCats();jukebox.voice(byId(s,selected));renderPanel();break;
+    case "hello":case "signature":{
+      const c=byId(s,selected),now=Date.now();
+      if(!c||s.reduced&&type==="signature")break;
+      if(type==="hello"){
+        if(!activity.meet(s,now,c)){
+          notify("Two nearby cats need to be awake, free and on the floor.");break;
+        }
+      }else{
+        if(!c.special||activity.busy(c.id,now)||activity.actions.has(c.id)&&activity.actions.get(c.id).type!=="moment"){
+          notify("Try again when your cat is free.");break;
+        }
+        activity.actions.set(c.id,{type:"moment",kind:signatures[c.special][1],start:activity.time,until:activity.time+4400});
+      }
+      panel.close();window.harbor3D?.closeup(false);if(type==="hello")jukebox.voice(c);break;
+    }
     case "passport": openPanel("passport");break;
     case "music": jukebox.toggle();renderRoomNav();break;
     case "zoom": harbor3D.closeup(!$("scene").classList.contains("closeup")); break;

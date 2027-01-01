@@ -2,7 +2,7 @@ import {gardenBeat,gardenSeats,gardenPath} from './garden-pose.mjs'
 import {paintFur,specialFur} from './coats.mjs'
 import {cafeFrame,gardenFrame,floorDepth,floorRow} from './framing.mjs'
 import * as T from 'three'
-import {advancePose,headAngles,pawStep} from './pose.mjs'
+import {advancePose,headAngles,pawStep,livingPose} from './pose.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -591,6 +591,17 @@ function kitten(c){
     }else box(collar,cloth,.22,.64,.572,.21,.56,.11,.053).rotation.z=.34
   }
   bake(head);bake(collar)
+  const jaw=group(head,0,-.282,.678)
+  oval(jaw,'#501f38',0,0,0,.097,.122,.042)
+  oval(jaw,'#ff93a1',0,-.067,.026,.067,.041,.022)
+  bake(jaw);jaw.visible=false
+  const motes=group(root)
+  motes.visible=false
+  if(palette)for(let i=0;i<5;i++){
+    const spark=group(motes)
+    if(c.special==='sakura')oval(spark,basic('#ffb0ca'),0,0,0,.058,.094,.018)
+    else for(const d of [0,1])shape(spark,new T.OctahedronGeometry(.093),basic(palette[2]),0,0,0,.32,1,.32).rotation.z=d*PI/2
+  }
   if(palette){
     const light=palette[2]
     halo(head,0,.1,-.28,3.2,light)
@@ -628,7 +639,7 @@ function kitten(c){
   const ring=shape(root,new T.TorusGeometry(.98,.023,7,72),basic('#fff2ae'),0,.036,0)
   ring.rotation.x=PI/2
   lightModel(root)
-  return {root,body,trunk,shade,collar,curl,side,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,special:c.special,wear:c.wear}
+  return {root,body,trunk,jaw,motes,shade,collar,curl,side,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,special:c.special,wear:c.wear}
 }
 
 // Two segments join a shoulder or hip to a planted paw. Knees and
@@ -638,16 +649,18 @@ function segment(mesh,x,y,z,endY,endZ,r){
   mesh.rotation.x=Math.atan2(z-endZ,y-endY)
   mesh.scale.set(r,Math.hypot(y-endY,z-endZ)/2+r*.66,r)
 }
-function poseLegs(m,play,bob,lift=0){
+function poseLegs(m,play,bob,lift=0,life){
   const {walk,nap,cycle}=m
   for(const {d,front,thigh,shin,paw} of m.feet){
     const step=pawStep(cycle,front,d>0)
     const swat=front&&d<0?(play?.29:.38*lift):0
+    const raise=front&&life?(d<0?life.left:life.right):0
+    const stretch=life?.stretch||0
     const px=d*(front?.24+.035*walk:.495-.185*walk)
-    const pz=(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat
-    const py=.145+walk*step.lift+swat
+    const pz=(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat+.24*raise+(front?.52:-.14)*stretch
+    const py=.145+walk*step.lift+swat+raise*(.24+.52*(life?.wash||0))
     const az=front?.35+.105*walk:-.063-.442*walk
-    const ay=(front?.68:.46)+(front?.26:.48)*walk+bob
+    const ay=(front?.68:.46)+(front?.26:.48)*walk+bob+(front?-.29:.41)*stretch-(front?.19:.09)*(life?.bow||0)
     const ky=(ay+py)*.5
     const kz=(az+pz)*.5+(front?-1:1)*(.05+.095*walk)
     segment(thigh,px,ay,az,ky,kz,front?.175:.28-.066*walk)
@@ -660,7 +673,7 @@ function poseLegs(m,play,bob,lift=0){
   }
 }
 
-function poseBody(m,q,sleep,eat,love,play,reduced,garden=null){
+function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
   const {walk,nap,cycle,side}=m
   const bob=.033*walk*Math.cos(cycle*2*tau)
   const breath=.016*Math.sin(q*(sleep?1.8:2.68))
@@ -683,7 +696,44 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null){
   m.eyes.forEach(e=>{e.visible=!closed;e.scale.y=blink})
   m.lids.forEach(e=>{e.visible=closed;e.scale.y=sleep?-1:1})
   m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.22*nap+(sleep?0:.26*Math.pow(Math.max(0,sin(q*3+i)),16))))
-  poseLegs(m,play,bob,garden?.reach)
+  poseLegs(m,play,bob,garden?.reach,life)
+  if(life){
+    const {bow,stretch,tilt,twist,blink:slow,lean,wag,jump,pitch,look,twitch,mouth,face}=life
+    m.trunk.rotation.set(.58*stretch,twist,twist*.31)
+    m.trunk.position.y+=.076*stretch-.15*bow
+    m.trunk.position.z+=.08*stretch
+    m.trunk.scale.z+=.27*stretch
+    m.tail.position.y+=.48*stretch
+    m.tail.rotation.z+=wag
+    m.tail.rotation.y+=twist
+    m.head.position.x+=lean
+    m.head.position.y-=.49*stretch+.29*bow
+    m.head.position.z+=.49*stretch+.17*bow
+    m.collar.position.y-=.33*stretch+.22*bow
+    m.collar.position.z+=.31*stretch
+    m.head.rotation.x+=pitch
+    m.head.rotation.z+=tilt
+    m.head.rotation.y=m.head.rotation.y*(1-face)+look
+    m.ears[0].rotation.z+=twitch
+    m.ears[1].rotation.z-=.64*twitch
+    m.jaw.visible=mouth>.08
+    m.jaw.scale.y=mouth
+    m.jaw.position.y=-.259-mouth*.056
+    m.motes.visible=life.spark>0
+    if(m.motes.visible)m.motes.children.forEach((star,i)=>{
+      const phase=(q*.62+i*.2)%1
+      star.position.set(1.33*sin(i*3.8+q*.7),1+phase*1.72,.72*cos(i*2+q))
+      star.rotation.set(.4*sin(q),q,phase*5)
+      star.scale.setScalar(life.spark*sin(PI*phase))
+    })
+    m.body.position.y=jump
+    m.shade.position.y=-jump
+    if(slow>0&&!closed)m.eyes.forEach((e,i)=>{
+      e.scale.y=Math.min(blink,1-slow)
+      e.visible=e.scale.y>.21
+      m.lids[i].visible=!e.visible
+    })
+  }
 }
 
 const models=new Map()
@@ -721,6 +771,8 @@ function callCat(ev){
   if(activity.stroll(s,cat,Date.now(),roomX(hit.x,inset)/.136+50,floorRow(hit.z,framing.depth))){
     const [u,v]=activity.actions.get(cat.id).target
     ripple.position.set(mapX(worldX(u),inset),.085,worldZ(v))
+    activity.chirp={x:u,id:cat.id,at:activity.time}
+    jukebox.voice(cat)
     calledAt=activity.time
     calledRoom=s.currentRoom
     nextWalk=activity.time+11000
@@ -775,11 +827,14 @@ function frame(s,cats,selected,activity,now){
     ripple.scale.setScalar(.15+.65*Math.sqrt(wave))
     ripple.material.opacity=(1-wave)**2
   }
+  const fitInset=insetFor(cats,activity.compact)
+  const boardScale=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)
+  activity.fitPair=(mid,u)=>roomX(mapX(worldX(mid),fitInset)+(u-mid)*.136*boardScale,fitInset)/.136+50
   if(activity.time>=nextWalk && !focus && !s.reduced && !drag && !activity.run){
     nextWalk=activity.time+8500+Math.random()*8000
     const free=cats.filter(c=>!activity.actions.has(c.id)&&c.seat%15<13)
     if(free.length && cats.length<=7){
-      const c=free[Math.floor(Math.random()*free.length)]
+      const c=free.find(c=>natureOf(s,c)===0&&Math.random()<.54)||free[Math.floor(Math.random()*free.length)]
       const [sx]=activity.position(c,now)
       activity.stroll(s,c,now,sx+(sx<50?1:-1)*(8+Math.random()*14),88+Math.random()*14)
     }
@@ -816,24 +871,44 @@ function frame(s,cats,selected,activity,now){
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
     const sizeBoost=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)*(1-lift)
     const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)*sizeBoost
+    const nature=natureOf(s,c)
+    const life=livingPose(activity.time,c.id,nature,a,s.reduced)
     const asleep=type==='sleep'
-    const sleep=asleep && (a.seat===undefined || a.instant ||
+    const sleep=life.nap||asleep && (a.seat===undefined || a.instant ||
       activity.time-a.start>=900 && a.until-activity.time>=900)
-    advancePose(m,x,z,activity.time,scale,sleep,s.reduced)
+    const meeting=life.face>0&&type==='together'
+    advancePose(m,x,z,activity.time,scale,sleep,s.reduced,meeting?{yaw:life.turn,step:0}:null)
+    if(nature===0&&!a&&!play&&!s.reduced)life.look=limit((cursor-x)*.065,.19)
+    const chirp=activity.chirp
+    if(chirp&&!s.reduced&&!sleep&&!play&&(!a||type==='stroll')){
+      const since=(activity.time-chirp.at)/1000
+      if(since<1.1){
+        const beat=sin(PI*since/1.1)**2
+        if(c.id===chirp.id)life.mouth=.52*Math.max(0,sin(PI*Math.min(1,since/.48)))
+        else{
+          life.look+=limit((chirp.x-u)*.026,.46)*beat
+          life.twitch+=.29*beat
+        }
+      }
+    }
+    if(!adult(c,now)&&!s.reduced){
+      life.tilt+=.09*m.walk*sin(m.cycle*tau)
+      life.jump+=.085*m.walk*Math.abs(sin(m.cycle*tau))
+    }
     const love=type==='love',eat=type==='food' && m.walk<.25
     const q=t+c.id*2.7
     const leap=play&&!s.reduced?.21*Math.max(0,sin(t*8))*m.walk:0
     m.root.position.set(x,.072+leap+lift*(activity.run?.spoon && activity.run.id===c.id?1.32:perch),Math.max(-2.87,z))
     m.root.scale.setScalar(scale)
-    poseBody(m,q,sleep,eat,love,play,s.reduced)
+    poseBody(m,q,sleep,eat,love,play,s.reduced,null,life)
     m.meal.visible=eat && (v<92||u>4||a.instant)
     m.ring.visible=selected===c.id&&!focus&&!document.body.classList.contains('quiet')
-    m.hearts.visible=love
-    if(love)m.hearts.children.forEach((heart,i)=>{
+    m.hearts.visible=love||life.joy>.15
+    if(m.hearts.visible)m.hearts.children.forEach((heart,i)=>{
       const r=s.reduced?.45:((t*1.1+i/3)%1)
       heart.position.set((i-1)*.52+.08*sin(r*6),2.2+r*.95,.3)
       heart.rotation.x=-.3
-      heart.scale.setScalar(Math.sin(r*PI))
+      heart.scale.setScalar(Math.sin(r*PI)*(love?1:life.joy*.65))
     })
     const tag=$('pet'+c.id)
     if(tag){

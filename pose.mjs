@@ -36,3 +36,101 @@ export function headAngles(asleep,nap,walk,cursor,x,q,eat,love,reduced){
     (love?.27*Math.sin(q*5):.069*Math.cos(q))*alert-.18*nap
   ]
 }
+
+// All clips fade back to the same neutral skeleton, with time in seconds.
+const unit=x=>Math.min(1,Math.max(0,x))
+const smooth=x=>unit(x)**2*(3-2*unit(x))
+const bell=(t,a,b,c,d)=>smooth((t-a)/(b-a))*smooth((d-t)/(d-c))
+export function livingPose(time,id,nature,a,reduced=false){
+  const v={look:0,tilt:0,pitch:0,bow:0,stretch:0,left:0,right:0,wash:0,blink:0,
+    mouth:0,twitch:0,wag:0,jump:0,twist:0,lean:0,turn:0,face:0,nap:false,spark:0,joy:0}
+  if(reduced||a?.type==='sleep')return v
+  const t=time/1000,q=t+id*1.713
+  const idle=!a||['sit','habit','moment'].includes(a.type)
+  v.wag=[.22,.14,.3,.05,.33,.09,.11][nature]*Math.sin(q*(nature===3?.89:2.16))
+  v.twitch=idle?.24*Math.max(0,Math.sin(q*1.43))**32*Math.sin(32*q):0
+  if(idle){
+    v.blink=bell(q%11,6,6.34,6.72,7.19)
+    v.pitch=nature===6?-.12:nature===3?.085:0
+    v.tilt=(nature===0?.14:.05)*Math.sin(q*.86)
+  }
+  if(a?.type==='love'){
+    v.tilt=.18*Math.sin(q*5)
+    v.pitch=-.13
+    v.wag=.28*Math.sin(q*4)
+  }
+  if(a?.type==='together'){
+    const u=(time-a.start-a.out)/1000,side=a.side
+    const end=a.hold/1000,w=bell(u,-.28,.6,end-.55,end+.23)
+    v.face=w
+    v.turn=side*w*(a.kind==='nap'?.22:a.kind==='tag'?1.06:.68)
+    v.look=side*w*.32
+    v.wag*=1-w*.7
+    if(a.kind==='nap'){
+      v.nap=u>.6&&u<end-.88
+      v.blink=bell(u,.18,.61,end-.87,end-.39)
+      v.tilt=-side*.16*w
+    }else if(a.kind==='tag'){
+      const phase=u-(side===1?0:1.9)
+      v.bow=bell(phase,-.12,.18,.35,.64)
+      v.jump=.37*bell(phase,.36,.78,.81,1.14)
+      v.left=bell(phase,.42,.71,.81,1.23)
+      v.twist=.16*v.bow*Math.sin(phase*26)
+      v.right=bell(u-(side===1?1.9:0),.46,.86,.92,1.22)
+    }else{
+      const rub=a.kind==='rub'
+      const stroke=bell(u,.4,1.26,end-1.42,end-.39)
+      v.lean=side*stroke*(rub?.11:.08)
+      v.tilt=side*stroke*(.18+.09*Math.sin(u*4))
+      v.blink=stroke
+      v.joy=stroke
+      if(rub)v.pitch=.14*stroke*Math.sin(u*3.1)
+      else if(side===1){
+        v.pitch=stroke*(.05+.19*Math.sin(u*6.4))
+        v.mouth=stroke*Math.max(0,Math.sin(u*6.4))
+        v.right=.62*stroke
+      }else v.bow=stroke*.47
+      v.bow+=Math.max(0,a.height)*stroke*.76
+      v.pitch+=a.height*.18*stroke
+    }
+    return v
+  }
+  if(a?.type!=='moment')return v
+  const u=(time-a.start)/1000,w=bell(u,0,.68,3.54,4.4)
+  const rock=Math.sin(u*3.4),beat=Math.sin(u*6.25)
+  v.face=w
+  switch(a.kind){
+    case 'wash':
+      v.left=w;v.wash=w;v.look=-.29*w
+      v.pitch=w*(.34+.14*beat);v.mouth=w*Math.max(0,beat)
+      v.tilt=-.18*w;v.blink=w*.88;break
+    case 'knead':
+      v.left=w*(1+beat)*.35;v.right=w*(1-beat)*.35
+      v.bow=.42*w;v.tilt=.12*w*beat;v.blink=w;break
+    case 'yawn':case 'sing':
+      v.mouth=bell(u,.65,1.46,2.38,3.28)
+      v.pitch=-.52*v.mouth;v.blink=v.mouth
+      v.stretch=a.kind==='yawn'?.34*bell(u,2.4,3.14,3.36,4.4):0;break
+    case 'stretch':
+      v.stretch=bell(u,.08,1.4,2.8,4.25);v.blink=v.stretch
+      v.pitch=.21*v.stretch;v.wag=.3*w;break
+    case 'pounce':case 'spark':
+      v.bow=bell(u,.2,.81,1.58,1.93)+.6*bell(u,2.32,2.56,2.7,3.17)
+      v.twist=.16*v.bow*Math.sin(u*24)
+      v.jump=bell(u,1.72,2.08,2.1,2.52)*(a.kind==='spark'?.68:.43)
+      v.left=v.right=v.jump;v.tilt=.18*bell(u,2.6,3,3.5,4.4);break
+    case 'peek':v.bow=.49*w;v.look=.52*w*rock;v.twitch+=.18*w;break
+    case 'pride':v.pitch=-.28*w;v.blink=.84*w;v.tilt=.14*w;break
+    case 'stars':case 'wish':
+      v.pitch=-.54*w;v.look=.44*w*Math.sin(2*u);v.left=a.kind==='wish'?w:0;break
+    case 'petal':case 'drift':case 'glint':
+      v.pitch=-.25*w;v.look=.5*w*rock;v.left=w*Math.max(0,-rock);v.right=w*Math.max(0,rock)
+      v.jump=a.kind==='glint'?.3*v.left:0;v.tilt=a.kind==='drift'?.28*w:0;break
+    case 'twirl':case 'sway':
+      v.twist=w*rock*.34;v.tilt=-.28*w*rock;v.wag=w*rock*.55
+      v.jump=a.kind==='twirl'?.18*w*Math.abs(rock):0;break
+    default:v.pitch=-.19*w;v.look=.47*w*Math.sin(u*2);v.tilt=.24*w*rock
+  }
+  if(!['look','stretch','peek','pounce','wash','knead','yawn'].includes(a.kind))v.spark=w
+  return v
+}

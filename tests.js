@@ -2337,6 +2337,64 @@ test("Play records are optional, bounded and preserved on save",()=>{
   }
 });
 
+test("Personality is random per cat, independent of genes, parents and special coats",()=>{
+  const s=fresh(),seen=new Set();
+  for(let i=1;i<=200;i++){
+    const c={id:i},nature=natureOf(s,c);
+    seen.add(nature);
+    equal(natureOf(s,{id:i,name:"New name",special:"cosmic",parents:s.cats,g:s.cats[0].g}),nature);
+  }
+  equal(seen.size,7);
+  equal(Object.keys(signatures).sort(),specialVariants.map(v=>v.id).sort());
+  equal(new Set(Object.values(signatures).map(v=>v[1])).size,10);
+});
+test("Both cats walk home after each social activity and remember three meetings",()=>{
+  const s=fresh(),room=new RoomActivity(()=>.33);
+  for(const [i,kind] of ["rub","tag","nap","groom"].entries()){
+    room.clear();room.nextMoment=room.nextSocial=Infinity;
+    expect(room.meet(s,clock,null,kind));
+    const a=room.actions.get(1);
+    equal(room.position(s.cats[0],clock),a.from);
+    room.frame(s,clock,a.out+a.hold*.72);
+    equal(friendLevel(s,2,1),Math.min(3,i+1));
+    expect(room.position(s.cats[0],clock)[0]<room.position(s.cats[1],clock)[0]);
+    room.frame(s,clock,a.until-room.time);
+    for(const c of s.cats)equal(room.position(c,clock),home(c,clock,false));
+  }
+  equal(decode(JSON.stringify(s),clock).friendships,[[1,2,3]]);
+});
+test("Petting interrupts a greeting in place and releases the partner",()=>{
+  const s=fresh(),room=new RoomActivity(),[a,b]=s.cats;
+  room.meet(s,clock,a);
+  room.frame(s,clock,1900);
+  const x=room.position(a,clock),y=room.position(b,clock);
+  room.beginCare(a.id,["love"],clock,true);room.syncCare(s,clock);
+  equal(room.position(a,clock),x);equal(room.position(b,clock),y);
+  equal(room.actions.get(b.id).type,"stroll");
+  room.frame(s,clock+2500,2500);
+  equal(room.position(b,clock),home(b,clock,false));
+  equal(friendLevel(s,1,2),0);
+});
+test("Reduced motion allows a stationary greeting, excluding sleeping or busy cats",()=>{
+  const s=fresh(),room=new RoomActivity(),[a,b]=s.cats;s.reduced=true;
+  room.sit(b,1,0,true,true);
+  expect(!room.meet(s,clock,a));room.wake(b);
+  expect(room.meet(s,clock,a));
+  room.frame(s,clock,1600);
+  equal(room.position(a,clock),home(a,clock,false));equal(friendLevel(s,1,2),1);
+});
+test("Invalid and duplicate friendships are rejected, and adoption removes only the departing cat's ties",()=>{
+  const s=fresh();
+  for(const records of [[[2,1,1]],[[1,1,2]],[[1,2,4]],[[1,3,1]],[[1,2,2],[1,2,3]],null]){
+    s.friendships=records;expect(!validGame(s,clock));
+  }
+  const t=fresh();feedPair(t);action(t,"breed",{a:1,b:2,n:1});
+  makeFriends(t,1,2);makeFriends(t,1,3);
+  expect(action(t,"adopt",{id:3,guest:null,step:null}));
+  equal(t.friendships,[[1,2,1]]);
+  expect(validGame(t,clock));
+});
+
 function runTests() {
   return testCases.map(({name,run})=>{
     try { run(); return {name,ok:true}; }

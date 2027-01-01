@@ -1,0 +1,67 @@
+const {chromium}=require("playwright-core")
+const assert=require("node:assert/strict")
+const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname+"/index.html").href
+;(async()=>{
+ const b=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]})
+ try{
+  const p=await b.newPage({viewport:{width:720,height:520}})
+  const errors=[]
+  p.on('pageerror',e=>{errors.push(e);console.log(String(e),e.stack?.slice(0,320))})
+  await p.goto(url)
+  await p.waitForSelector("#view canvas")
+  await p.evaluate(()=>{stopScene();openPanel("passport")})
+  const nature=await p.locator(".character strong").innerText()
+  await p.click('[data-action="hello"]')
+  await p.waitForFunction(()=>activity.actions.get(1)?.type==="together")
+  for(const kind of ["rub","nap","tag","groom","wash","stretch","yawn"]){
+   await p.evaluate(kind=>{
+    cancelAnimationFrame(frameId);frameId=null
+    activity.clear()
+    const moment=["wash","stretch","yawn"].includes(kind)
+    if(moment)activity.actions.set(1,{type:"moment",kind,start:activity.time,until:activity.time+4400})
+    else if(!activity.meet(s,Date.now(),null,kind))throw Error("No partners")
+    const a=activity.actions.get(1)
+    activity.time+=(a.out||0)+(kind==="tag"?775:1975)
+    for(let i=0;i<6;i++){activity.time+=45;paintScene()}
+   },kind)
+  }
+  await p.evaluate(()=>{
+    activity.clear()
+    activity.meet(s,Date.now(),null,"rub")
+    activity.time+=activity.actions.get(1).out+3660
+    startScene()
+  })
+  await p.waitForFunction(()=>s.friendships?.length===1)
+  await p.reload()
+  await p.evaluate(()=>openPanel("passport"))
+  assert.equal(await p.locator(".character strong").innerText(),nature)
+  assert((await p.locator(".character summary").innerText()).includes("Friend"))
+  await p.setViewportSize({width:320,height:680})
+  assert(await p.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1))
+  await p.evaluate(()=>openPanel("settings"))
+  await p.click('[data-action="voices"]')
+  assert(await p.evaluate(()=>jukebox.voices()))
+  await p.evaluate(()=>{jukebox.voice(s.cats[0],true);panel.close()})
+  await p.evaluate(()=>{
+    stopScene()
+    for(const c of s.cats)c.food=c.love=true
+    const c=breed(s,s.cats[0],s.cats[1],1,Date.now(),()=>.25,()=>.75,()=>.008).babies[0].cat
+    selected=c.id;render();openPanel("passport")
+  })
+  assert.match(await p.locator(".character").innerText(),/Stargazer/)
+  await p.click('[data-action="signature"]')
+  await p.waitForFunction(()=>activity.actions.get(selected)?.kind==="stars")
+  await p.evaluate(()=>{
+    cancelAnimationFrame(frameId);frameId=null
+    activity.time+=1700;paintScene()
+    activity.clear()
+    activity.meet(s,Date.now(),s.cats[2],"rub")
+    const action=activity.actions.get(selected)
+    if(!action)throw Error("Kitten could not greet either adult")
+    activity.time+=action.out+2000;paintScene()
+    for(const c of s.cats)if(!activity.position(c,Date.now()).every(Number.isFinite))throw Error("Invalid position")
+  })
+  assert.deepEqual(errors,[])
+  console.log("Living Cats interactions, voices, profile, narrow layout and reload passed")
+ }finally{await b.close()}
+})()
