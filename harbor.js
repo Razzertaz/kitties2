@@ -1051,7 +1051,7 @@ if(renderer){
   })
   area.addEventListener('pointerleave',()=>cursor=0)
   document.body.classList.add('engine')
-  window.harbor3D={playStage,frame,drawGarden,leaveGarden,drawCoast,leaveCoast,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
+  window.harbor3D={preview,playStage,frame,drawGarden,leaveGarden,drawCoast,leaveCoast,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
 }
 
 // The pier shares the café renderer and cat rig. The horizon stays high so that
@@ -1714,4 +1714,87 @@ function playStage(host,cat,kind,color){
     $('view').replaceChildren(canvas)
     w=h=0
   }}
+}
+
+// Small product studies share the café's WebGL context. Only one off-screen
+// target is needed, and no animation loop runs behind an open catalogue.
+const studies=new Map()
+let studyTarget
+function preview(canvas,cat,key,angle){
+  const n=288
+  const stamp=JSON.stringify([key,angle,cat&&field(cat.g,cat.sex),cat?.special,cat?.wear,cat?.id%2])
+  let pixels=studies.get(stamp)
+  if(!pixels){
+    const studio=new T.Scene(),lens=new T.OrthographicCamera(-1.68,1.68,1.68,-1.68,.1,45)
+    studio.add(sky.clone(),keyLight.clone())
+    const light=sun.clone();light.castShadow=false;studio.add(light)
+    const display=group(studio)
+    let height=.78,tilt=.34
+    if(cat){
+      const m=kitten(cat)
+      display.add(m.root)
+      m.meal.visible=m.hearts.visible=m.ring.visible=false
+      advancePose(m,0,0,0,1,false,true)
+      poseBody(m,0,false,false,false,false,true,{gaze:0})
+      m.head.rotation.set(-.05,0,0)
+      height=1.27;tilt=.19
+    }else if(key==='plant'){
+      pot(display,0,0,0,1.48);height=1.22
+    }else if(key==='rug'){
+      rug(display,0,0,1.56,1.18,'#f39c38');height=0;tilt=.96
+    }else if(key==='cozy'){
+      oval(display,rose,0,.4,0,1.5,.51,1.04)
+      oval(display,ivory,0,.78,0,1.38,.19,.95)
+      height=.5;tilt=.57
+    }else if(key==='ball'){
+      oval(display,rose,0,1,0,1)
+      for(let i=0;i<10;i++)shape(display,new T.TorusGeometry(1,.038,7,48),i%3?rose:ivory,0,1,0).rotation.set(i*.24,.6*i,0)
+      height=1
+    }else if(key==='tray'||key==='kit'){
+      box(display,oak,0,.13,0,2.85,.22,1.65,.1)
+      const bowls=group(display,0,.24,0)
+      dish(bowls,-.48,0,0,rose);dish(bowls,.48,0,0,teal)
+      bowls.scale.setScalar(1.48);height=.44;tilt=.57
+    }else if(key==='bench'){
+      box(display,oak,0,.8,0,2.9,.28,1.25,.1)
+      for(const d of [-1,1])box(display,wood,d*1.07,.35,0,.21,.7,.85,.06)
+      height=.54
+    }else if(key==='brush'){
+      box(display,oak,0,.62,0,2.65,.28,.46,.12)
+      box(display,teal,-.47,.65,0,1.76,.36,1.04,.16)
+      for(let i=0;i<6;i++)for(let j=0;j<4;j++)drum(display,ivory,-1.12+i*.26,1.04,-.35+j*.23,.068,.43)
+      tilt=.56
+    }else if(key==='basket'){
+      drum(display,oak,0,.53,0,1.27,1,1)
+      for(let i=0;i<5;i++)shape(display,new T.TorusGeometry(1.05+i*.055,.07,8,48),gold,0,.18+i*.21,0).rotation.x=PI/2
+      oval(display,rose,0,1.04,0,1.16,.22,1.16)
+      shape(display,new T.TorusGeometry(1.21,.087,8,48,PI),wood,0,.91,0);height=1.06
+    }else{
+      const mug=group(display)
+      cup(mug,0,0,0,key==='coffee2'?teal:rose)
+      mug.scale.setScalar(3.55)
+      drum(display,ivory,0,.04,0,1.17,.085)
+    }
+    display.rotation.y=angle
+    lens.position.set(0,height+10*sin(tilt),10*cos(tilt));lens.lookAt(0,height,0)
+    studyTarget??=new T.WebGLRenderTarget(n,n,{samples:4})
+    studyTarget.texture.colorSpace=T.SRGBColorSpace
+    const before=renderer.getRenderTarget()
+    const oldColor=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
+    try{
+      renderer.setRenderTarget(studyTarget)
+      renderer.setClearColor(0,0)
+      renderer.render(studio,lens)
+      const data=new Uint8Array(n*n*4)
+      renderer.readRenderTargetPixels(studyTarget,0,0,n,n,data)
+      pixels=new ImageData(new Uint8ClampedArray(data.buffer),n,n)
+      if(studies.size>=32)studies.delete(studies.keys().next().value)
+      studies.set(stamp,pixels)
+    }finally{
+      renderer.setRenderTarget(before);renderer.setClearColor(oldColor,alpha)
+      discard(display)
+    }
+  }
+  canvas.width=canvas.height=n
+  canvas.getContext('2d').putImageData(pixels,0,0)
 }

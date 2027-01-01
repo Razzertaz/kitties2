@@ -24,6 +24,7 @@ let {state:s,blocked,damaged}=loadGame(storage);
 let selected=roomCats(s)[0]?.id, pair=[], wanted=1;
 let screen="",color=0,onlyMissing=false,showColorpoint=false,showSpecial=false,showCarriers=false,guestTab=0,birth=[],birthIndex=0;
 let confirmAction,lastBuy=null,nextDeadline=Infinity,shopTab="shop",archivePage=0,guestPageIndex=0;
+let sortCats="seat",albumPage=0,awardGroup=0,showAllGenes=false;
 let forecastKey="",forecastPage=0;
 let catPage=0,filters=emptyFilters(),expanded=false,selectedSex={},bestCache=null;
 let movingCats=false,moveRoom=0;
@@ -91,7 +92,11 @@ function nextNotice() {
     title.textContent="★ Achievement Unlocked";
     name.textContent=entry.message;
     box.append(title,name);
-  } else box.textContent=entry?.message||"";
+  } else if(entry){
+    const symbol=document.createElement("span"),text=document.createElement("span");
+    symbol.innerHTML=entry.message.includes("coins")?icon("coin"):entry.message.includes("coat")?icon("album"):paw("#ffdda1");
+    symbol.setAttribute("aria-hidden","true");text.textContent=entry.message;box.append(symbol,text);
+  }
   noticeTimer=entry?setTimeout(nextNotice,entry.achievement?4500:2200):null;
 }
 function save() {
@@ -146,8 +151,9 @@ function showGenes(key) {
   const c=key?{name:key,g:shopGenes(s,key),sex:selectedSex[key]||suggestedSex(s)}:byId(s,selected);
   const g=genesForSex(c.g,c.sex);
   showDialog(detail,heading(catLabel(c)+" · "+sex(c),`<p>${coatDescription(field(g),true)}</p>
+    <div class="geneKey"><b>A</b> Uppercase allele <b>a</b> Lowercase allele <span>Mixed pairs can pass either allele.</span></div>
     <table class="geneDetails"><thead><tr><th>Gene</th><th>Pair</th><th>What it means</th></tr></thead>
-    <tbody>${geneDetails(g).map((text,i)=>`<tr><th scope="row">${geneNames[i]}</th><td><code>${g[i]}</code></td><td>${text}</td></tr>`).join("")}</tbody></table>`,"detailTitle"));
+    <tbody>${geneDetails(g).map((text,i)=>`<tr><th scope="row">${geneNames[i]}</th><td><code class="alleles">${[...g[i]].map(v=>`<b class="${v==="-"?"absent":v===v.toLowerCase()?"lower":"upper"}">${v==="-"?"–":v}</b>`).join("")}</code></td><td>${text}</td></tr>`).join("")}</tbody></table>`,"detailTitle"));
 }
 function petContents(c) {
   const steps=c.love?3:petSteps.get(c.id)||0;
@@ -335,7 +341,11 @@ function showDialog(dialog,html) {
   const scroll=dialog.scrollTop;
   const focus=dialog.contains(document.activeElement)?document.activeElement:null;
   if(dialog.contains($("notice"))) document.body.append($("notice"));
+  const compareOpen=dialog.open&&dialog.querySelector(".compareGenes[open]");
+  dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el));
   dialog.innerHTML=html;
+  if(compareOpen)dialog.querySelector(".compareGenes")?.setAttribute("open","");
+  dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.observe(el));
   if(!dialog.open) {
     cancelPet();
     stopScene();
@@ -344,7 +354,8 @@ function showDialog(dialog,html) {
     dialog.scrollTop=scroll;
     if(focus) {
       const current=Array.from(dialog.querySelectorAll("button,select,input")).find(el=>focus.id?el.id===focus.id:
-        focus.dataset.parent!==undefined?el.dataset.parent===focus.dataset.parent:el.dataset.action===focus.dataset.action);
+        focus.dataset.parent!==undefined?el.dataset.parent===focus.dataset.parent:
+        focus.dataset.sex?el.dataset.sex===focus.dataset.sex:el.dataset.action===focus.dataset.action);
       current?.focus({preventScroll:true});
       if(current?.id==="search") current.setSelectionRange(focus.selectionStart,focus.selectionEnd);
     }
@@ -354,6 +365,15 @@ function showDialog(dialog,html) {
 function openPanel(key) {
   screen=key;
   if(key==="breed" && pair.some(id=>!byId(s,id))) ensurePair();
+  if(key==="album"){
+    albumPage=-1;
+    if(s.target===null&&!showSpecial&&!onlyMissing){
+      const ids=Object.keys(s.album).map(Number);
+      if(!ids.some(id=>parts(id)[0]===color&&!!parts(id)[5]===showColorpoint)){
+        const first=parts(ids[0]);color=first[0];showColorpoint=!!first[5];
+      }
+    }
+  }
   if(key==="album" && s.target!==null) {
     const target=parts(s.target);
     color=target[0];
@@ -380,7 +400,11 @@ function selectFilter(key,options) {
   return `<select id="${key}" aria-label="${key}">${options.map(([value,name])=>`<option value="${value}" ${filters[key]==value?"selected":""}>${name}</option>`).join("")}</select>`;
 }
 function catList() {
-  const list=filterCats(s,filters,Date.now());
+  const list=[...filterCats(s,filters,Date.now())];
+  const order={name:(a,b)=>a.name.localeCompare(b.name),new:(a,b)=>b.id-a.id,
+    care:(a,b)=>Number(missingCare(b))-Number(missingCare(a)),
+    special:(a,b)=>Number(!!b.special)-Number(!!a.special),seat:(a,b)=>a.seat-b.seat};
+  list.sort(order[sortCats]);
   catPage=Math.min(catPage,Math.max(0,Math.ceil(list.length/12)-1));
   const filtersText=filters.genes.flat().join(" · ");
   for(const id of moveSelection) if(!byId(s,id)) moveSelection.delete(id);
@@ -406,14 +430,19 @@ function catList() {
     ${selectFilter("room",[[0,"All rooms"],...rooms.slice(0,s.roomCount).map((r,i)=>[i+1,roomName(i+1)])]).replace('id="room"','id="filterRoom"')}
     ${selectFilter("age",[["","All ages"],["adult","Adult"],["kitten","Kitten"]])}
     ${selectFilter("sex",[["","All sexes"],["male","Male"],["female","Female"]])}
-    ${btn("genes","Gene Filters","",false,'aria-expanded="'+expanded+'"')}${btn("clearGenes","Clear genes")}${btn("clearAll","Clear all")}</div>
-    ${expanded?geneControls:""}<p>${list.length} of ${s.cats.length} cats${filtersText?" · "+filtersText:""}</p>
+    <select id="sortCats" aria-label="Sort cats">${[["seat","By room"],["name","Name A–Z"],["new","Newest first"],["care","Needs care first"],["special","Special first"]].map(([value,label])=>`<option value="${value}" ${value===sortCats?"selected":""}>${label}</option>`).join("")}</select>
+    ${btn("genes","Gene Filters","",false,'aria-expanded="'+expanded+'"')}${filtersText?btn("clearGenes","Clear genes"):""}${btn("clearAll","Reset")}</div>
+    ${expanded?geneControls:""}<div class="listMeta"><strong>${list.length} of ${s.cats.length} cats${filtersText?" · "+filtersText:""}</strong>${btn("catGenes",showAllGenes?"Simple cards":"Show genes")}</div>
     ${moveControls}
     ${pages("catPage",catPage,list.length)}
     <div class="grid cats">${list.slice(catPage*12,catPage*12+12).map(c=>{
       const checked=moveSelection.has(c.id);
       return btn((movingCats?"selectMove ":"cat ")+c.id,
-        (movingCats?`<span class="move-check" aria-hidden="true">${checked?"✓":" "}</span>`:"")+portrait(c,true)+`<strong>${c.locked?"🔒 ":""}${label(c)} · ${roomName(roomOf(c))}</strong>${specialTag(c)}<span>${sex(c)} · ${ageTag(c)}</span><span>${description(field(c.g,c.sex))}${parts(field(c.g,c.sex))[5]?"":" · No colorpoint"}</span>`+geneRow(c,true)+status(c),
+        (movingCats?`<span class="move-check" aria-hidden="true">${checked?"✓":" "}</span>`:"")+`<span class="catStamp">${portrait(c,true)}</span>
+        <strong>${c.locked?"🔒 ":""}${label(c)}</strong>${specialTag(c)}
+        <small>${sex(c)} · ${ageTag(c)}</small><small>${roomName(roomOf(c))}</small>
+        <span class="coatCaption">${description(field(c.g,c.sex))}</span>`+
+        (showAllGenes||filtersText?geneRow(c,true):"")+status(c),
         "tile"+(movingCats?" move-tile"+(checked?" marked":""):""),false,movingCats?'aria-pressed="'+checked+'"':"");
     }).join("")}</div>
     ${list.length?"":"No cats match these filters."}`);
@@ -438,22 +467,36 @@ function album() {
       if(!c) return '<div class="tile locked secret-slot"><div class="secret-blank" aria-hidden="true">?</div><strong>Undiscovered</strong><span>Secret coat</span></div>';
       return btn("specialPhoto "+v.id,`<small>Discovered</small><div>${portrait(c)}</div><strong>${v.name}</strong><span>${description(field(c.g,c.sex))}</span>`,"tile");
     }).join("");
-    return heading("Album · "+total(s)+"/"+fields.length+" photos",tabs+`<p>Special cats · ${Object.keys(s.specialCats).length}/${specialVariants.length} discovered. Each kitten has a ${specialChanceTotal/100}% chance of a special coat, including repeats.</p><div class="grid photos">${slots}</div>`);
+    return heading("Album · "+total(s)+"/"+fields.length,tabs+`<p>Special cats · ${Object.keys(s.specialCats).length}/${specialVariants.length} discovered. Each kitten has a ${specialChanceTotal/100}% chance of a special coat, including repeats.</p><div class="grid photos albumBook secrets">${slots}</div>`);
   }
   const offset=showColorpoint?baseFieldCount:0;
   const start=offset+color*pageSize;
   const list=fields.slice(start,start+pageSize).filter(id=>!onlyMissing || !s.album[id]);
-  return heading("Album · "+total(s)+"/"+fields.length+" photos",tabs+`
-    <div class="tabs">${traits[0].map((name,i)=>{
+  const size=8,last=Math.max(0,Math.ceil(list.length/size)-1);
+  if(albumPage<0){
+    const focus=list.includes(s.target)?s.target:list.find(id=>s.album[id]);
+    albumPage=Math.max(0,Math.floor(list.indexOf(focus)/size));
+  }
+  albumPage=Math.min(last,albumPage);
+  const spread=list.slice(albumPage*size,(albumPage+1)*size);
+  const swatches=["#493d48","#915841","#81899f","#b8a2ba","#d87743","#f3d09e"];
+  return heading("Album · "+total(s)+"/"+fields.length,tabs+`
+    <div class="tabs swatches"><select id="albumColor" aria-label="Album color">${traits[0].map((name,i)=>`<option value="${i}" ${i===color?"selected":""}>${name} · ${colors[i]}/${pageSize}</option>`).join("")}</select>${traits[0].map((name,i)=>{
       const count=colors[i];
-      return btn("color "+i,name+" "+count+"/"+pageSize+(count===pageSize?" ✓":""),i===color?"primary":"");
-    }).join("")}${btn("missing","Missing"+(onlyMissing?" ✓":""),onlyMissing?"primary":"")}</div>
+      const paint=i<6?swatches[i]:"linear-gradient(125deg,"+swatches[i-6]+" 50%,"+swatches[i<8?4:5]+" 50%)";
+      return btn("color "+i,`<i style="background:${paint}"></i>${name} <small>${count}/${pageSize}</small>`,i===color?"primary":"",false,'aria-pressed="'+(i===color)+'"');
+    }).join("")}${btn("missing","Missing only"+(onlyMissing?" ✓":""),onlyMissing?"primary":"",false,'aria-pressed="'+onlyMissing+'"')}</div>
     ${s.target!==null?`<div class="actions"><strong>Breeding Goal #${s.target+1}</strong>${btn("clearTarget","Clear Breeding Goal")}</div>`:""}
-    <div class="grid photos">${list.map(id=>{
+    <div class="pageTurn">${btn("albumPage "+(albumPage-1),"‹","",!albumPage,'aria-label="Previous album page"')}
+      <strong>${traits[0][color]} · ${albumPage+1} / ${last+1}</strong>
+      ${btn("albumPage "+(albumPage+1),"›","",albumPage>=last,'aria-label="Next album page"')}</div>
+    ${spread.some(id=>!s.album[id])?'<p class="albumGuide">Choose a silhouette to set your breeding goal.</p>':""}
+    <div class="grid photos albumBook">${spread.map(id=>{
       const c=s.album[id];
       return btn((c?"photo ":"target ")+id,`<small>#${id+1} · ${c?"Collected":inShop.includes(id)?"In Shop":"Undiscovered"}</small>
-        <div class="${c?"":"silhouette"}">${cat(id)}</div><strong>${c?label(c):s.target===id?"Clear Breeding Goal":"Set Breeding Goal"}</strong>
-        <span>${description(id)}</span>`, "tile "+(s.target===id?"marked":""));
+        <div class="${c?"":"silhouette"}">${cat(id)}</div><strong>${c?label(c):s.target===id?"Clear goal":traits[2][parts(id)[2]]||"Solid"}</strong>
+        <span>${c?(traits[2][parts(id)[2]]||"Solid")+" · ":""}${traits[3][parts(id)[3]]} · ${traits[4][parts(id)[4]]}</span>`, "tile "+(s.target===id?"marked":""),false,
+        'aria-label="'+(c?"View photo of "+label(c):s.target===id?"Clear breeding goal":"Set breeding goal")+' · '+description(id)+'"');
     }).join("")||"<p>All photos on this page are collected.</p>"}</div>`);
 }
 
@@ -531,6 +574,18 @@ function orangeForecast(a,b) {
     <small>Sons get their orange allele from their mother. Daughters get one from each parent.</small>
   </section>`;
 }
+function compareGenes(a,b){
+  return `<details class="compareGenes"><summary>Compare parent genes</summary>
+    <div class="inheritance"><strong>${label(a)}</strong><span>Trait</span><strong>${label(b)}</strong>
+    ${geneNames.map((name,i)=>{
+      const outcomes=rolls(a.g,b.g,i);
+      const chances=[...new Set(outcomes)].map(g=>[g,100*outcomes.filter(x=>x===g).length/outcomes.length]);
+      return `<b>${a.g[i]}</b><span>${name}</span><b>${b.g[i]}</b>
+        ${s.hints?`<div class="geneOdds" aria-label="Kitten gene chances">${chances.map(([g,p])=>`<span style="flex:${p}">${g} · ${p}%</span>`).join("")}</div>`:""}`;
+    }).join("")}</div>
+    ${s.hints?"<small>Each bar shows the possible gene pairs for one kitten. A dash marks the missing second orange allele in males.</small>":""}
+  </details>`;
+}
 function breeding() {
   const now=Date.now(),grown=breedingCandidates(s,now);
   const [a,b]=pair.map(id=>byId(s,id));
@@ -541,7 +596,7 @@ function breeding() {
     const c=byId(s,id);
     return `<div class="parent"><select data-parent="${i}" aria-label="${i===0?"Male parent":"Female parent"}"><option value="">Choose a ${i===0?"male":"female"} cat</option>
       ${grown.filter(p=>p.sex===(i===0?"male":"female")).map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${catLabel(p)} · ${sex(p)} · Room ${roomOf(p)}</option>`).join("")}</select>
-      ${c?portrait(c,true)+specialTag(c)+sex(c)+" · "+ageTag(c)+" · "+description(field(c.g,c.sex))+(parts(field(c.g,c.sex))[5]?"":" · No colorpoint")+geneRow(c)+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
+      ${c?study("cat-"+c.id,i?-.38:.38)+specialTag(c)+`<span class="lineage">${description(field(c.g,c.sex))}</span>`+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
   }).join("");
   let forecast="";
   if(s.hints && valid) {
@@ -553,11 +608,12 @@ function breeding() {
     const page=result.slice(forecastPage*12,forecastPage*12+12);
     const fresh=result.reduce((sum,id)=>sum+(s.album[id]?0:counts[id]),0);
     const blocker=goal?targetCount(a.g,b.g,s.target).checks.indexOf(false):-1;
-    forecast=`<h3>Chance of a new discovery · ${percent(fresh)} per kitten</h3>
+    forecast=`<div class="forecastStats"><div><strong>${percent(fresh)}</strong>New coat</div><div><strong>${percent(pointChance)}</strong>Colorpoint</div><div><strong>${specialChanceTotal/100}%</strong>Special</div></div>
+      <small>Chance per kitten · ${result.length} possible coats</small>
       ${goal?`<p>Goal per kitten · ${percent(counts[s.target])} · At least one match in this litter · ${percent(counts[s.target],n)}</p>`:""}
       ${blocker>=0?"<p>First barrier for this pair · "+geneNames[blocker]+"</p>":""}
       ${orangeForecast(a,b)}
-      <p>Special · ${specialChanceTotal/100}% per kitten · Colorpoint · ${percent(pointChance)} per kitten · ${result.length} possible coats</p>
+
       ${pages("forecastPage",forecastPage,result.length)}
       <div class="grid outcomes">${page.map(id=>`<div class="tile ${s.target===id?"marked":""}"><div class="${s.album[id]?"":"silhouette"}">${cat(id)}</div>
         <strong>${percent(counts[id])} ${s.album[id]?"":"· Missing"}</strong><span>#${id+1} · ${description(id)}</span></div>`).join("")}</div>`;
@@ -565,7 +621,8 @@ function breeding() {
   return heading("Breeding",`${goal?`<h3>Breeding Goal #${s.target+1} · ${description(s.target)}</h3>${s.targetSticky?"<p>Repeat goal · stays selected until you clear it or choose another.</p>":""}
     <div class="actions">${btn("clearTarget","Clear Breeding Goal")}</div>${guide()}`:""}
     ${s.hints&&!goal?btn("discover","Find best pair for new coats","findPair"):""}
-    <div class="parents">${parents}</div>
+    <div class="parents pairing">${parents}<span class="pairHeart" aria-hidden="true">${icon("love")}</span></div>
+    ${valid?compareGenes(a,b):""}
     <div class="actions litterActions">
       ${s.owned.includes("tray")?btn("pairCare","Care for Pair","",!!pairActivityError(now)||!valid||!missingCare(a)&&!missingCare(b)):""}
       ${s.owned.includes("basket")?`<select id="litter" aria-label="Litter size"><option value="1">One kitten</option>
@@ -630,7 +687,9 @@ function product(key) {
     if(key==="night" || key==="golden") action=btn("sky "+key,s.sky===key?"Selected ✓":"Select",s.sky===key?"primary":"");
   }
   const guestSlot=regularUpgrades.indexOf(key);
-  return `<div class="product">${projects.includes(key)?projectArt(key):guestSlot>=0?visitorPortrait(activeGuests(s)[guestSlot]):""}<div><strong>${name}</strong>
+  const art=["ball","brush","tray","coffee1","coffee2","bench","basket","bow","scarf","rug","plant","cozy","kit"].includes(key)?study(key,.27):
+    projects.includes(key)?projectArt(key):guestSlot>=0?visitorPortrait(activeGuests(s)[guestSlot]):"";
+  return `<div class="product">${art}<div><strong>${name}</strong>
     <small>${desc}</small><small>${photos?photos+" photos · ":""}${number(cost)} coins ${!owned && reason?"· "+reason:""}</small></div>${action}</div>`;
 }
 function yarnColors() {
@@ -656,9 +715,10 @@ function cosmetics() {
   return heading("Cosmetics",content||`<p>Buy decorations or cosmetic projects in the Shop to customize your café.</p>${btn("shop","Visit Shop","primary")}`);
 }
 function shop() {
-  const tabs=`<div class="tabs">${btn("shopTab shop","Shop",shopTab==="shop"?"primary":"")}${btn("shopTab projects","Harbor Projects",shopTab==="projects"?"primary":"")}
-    ${btn("shopTab garden","Rose Garden",shopTab==="garden"?"primary":"")}
-    ${price(s.coins)} coins · ${total(s)} photos</div>`;
+  const tabs=`<div class="counterBar"><span>${price(s.coins)} coins</span><span>${total(s)} photos</span><span>${free(s)} free spaces</span></div>
+    <div class="tabs shopNav">${[["shop","Cats"],["care","Care & Play"],["decor","Décor"],["projects","Harbor Projects"],["garden","Rose Garden"]].map(([key,title])=>
+      btn("shopTab "+key,title,shopTab===key?"primary":"",false,'aria-pressed="'+(shopTab===key)+'"')).join("")}</div>`;
+  if(shopTab==="decor")return heading("Shop",tabs+'<div class="stock">'+["bow","scarf","rug","plant"].map(product).join("")+'</div>');
   if(shopTab==="garden")return heading("Rose Garden",tabs+GardenUI.shop());
   if(shopTab==="projects") {
     const next=projects.find(k=>!s.owned.includes(k));
@@ -669,7 +729,7 @@ function shop() {
     const {cost,reason}=purchase(s,key);
     const pick=selectedSex[key]||suggestedSex(s);
     const g=genesForSex(shopGenes(s,key),pick);
-    return `<div class="tile">${cat(field(g))}<strong>${key}</strong><span>${coatDescription(field(g),true)}</span>
+    return `<div class="tile">${study(key,.27)}<strong>${key}</strong><span>${coatDescription(field(g),true)}</span>
       ${btn("explainGenes "+key,geneRow({g}),"shopGenePairs geneButton",false,'aria-label="Explain '+key+' genes"')}
       <select data-sex="${key}" aria-label="${key} sex">${Object.keys(sexNames).map(v=>`<option value="${v}" ${pick===v?"selected":""}>${sex({sex:v})}</option>`).join("")}</select>
       ${btn("buy "+key,"Buy "+price(cost),"primary",!!reason)}</div>`;
@@ -686,12 +746,13 @@ function shop() {
         ${btn("buy room "+room,"Add a Room","primary",!!reason)}</div>`;
     }
   }
-  const colors=yarnColors();
-  return heading("Shop",tabs+`<p>${free(s)?free(s)+" free spaces":fullMessage}</p>
-    <p>Select a cat’s genes for details. Green tiles show mixed pairs. Each purchase rotates the offers. Breed for long hair (ll), dilution (dd), spotted tabby (pp), colorpoint (cc) or a white blaze (SS).</p><div class="grid bases">${cats}</div><h3>Care and Play</h3>
-    ${product("brush")}${product("ball")}<div class="tabs">${colors}</div><small>Unlock colors after 5, 15, and 30 completed guest stories.</small>
-    ${product("tray")}${regularUpgrades.map(product).join("")}${product("coffee1")}${product("coffee2")}${product("bench")}${expansion}${product("basket")}<h3>Accessories and Décor</h3>
-    ${["bow","scarf","rug","plant"].map(product).join("")}`);
+  if(shopTab==="care")return heading("Shop",tabs+`<div class="stock">${product("brush")}${product("ball")}
+    ${product("tray")}${product("basket")}</div>
+    <details class="shopNotes"><summary>Yarn colors · ${ballColors[s.ballColor]}</summary><div class="tabs">${yarnColors()}</div><small>Unlock colors after 5, 15, and 30 completed guest stories.</small></details>
+    <h3>Café upgrades</h3>${regularUpgrades.map(product).join("")}${product("coffee1")}${product("coffee2")}${product("bench")}${expansion}`);
+  return heading("Shop",tabs+`<p class="shopIntro">${free(s)?"Each purchase rotates the offers. Tap a gene pair for details.":fullMessage}</p>
+    <div class="grid bases">${cats}</div>
+    <details class="shopNotes"><summary>Coat guide</summary>Green tiles show mixed pairs. Breed for long hair (ll), dilution (dd), spotted tabby (pp), colorpoint (cc) or a white blaze (SS).</details>`);
 }
 function postcard(card) {
   return `<article class="postcard">${portrait(card)}<div><strong>${label(card)}</strong><p>${escapeText(card.text)}</p>
@@ -738,11 +799,14 @@ function awardPage() {
     return `<div class="tile ${earned?"":"locked"}"><div class="badge" style="--medal:${["#f1a674","#73bba7","#c4a4ca","#f5c765"][i%4]}">
       ${icon(["paw","love","cats","album","award","guests","shop","mad"][i%8])}<span>${awardId(i)}</span></div>
       <strong>${secret?"???":name}</strong><span>${secret?"Discover a hidden special cat.":i===16 && s.v3WonAt!==undefined && s.wonAt===null?"Completed the original 240-photo album.":desc}</span>
+      ${amount&&!earned&&!secret?`<progress value="${Math.min(...amount)}" max="${amount[1]}" aria-label="${name}"></progress>`:""}
       <small>${secret?"Secret":earned?"Earned · "+new Date(at).toLocaleDateString("en-US"):amount?Math.min(...amount)+"/"+amount[1]:"Locked"}</small></div>`;
   }).join("");
   return heading("Achievements · "+awardCount(s)+"/"+achievements.length,`
     ${allAchievementsEarned(s)?'<div class="achievement-complete-summary">'+icon("medal")+'<strong>All achievements earned!</strong></div>':""}
-    ${achievementGroups.map(([title,indices])=>`<section class="achievement-group"><h3>${title}</h3><div class="grid awards">${cards(indices)}</div></section>`).join("")}`);
+    <div class="trophyBar">${icon("medal")}<div><strong>Trophy cabinet</strong><progress value="${awardCount(s)}" max="${achievements.length}" aria-label="Achievements earned"></progress></div></div>
+    <div class="tabs awardNav">${achievementGroups.map(([title,indices],i)=>btn("awardsTab "+i,title+" <small>"+indices.filter(j=>earnedAward(s,j)).length+"/"+indices.length+"</small>",i===awardGroup?"primary":"",false,'aria-pressed="'+(i===awardGroup)+'"')).join("")}</div>
+    <div class="grid awards cabinet">${cards(achievementGroups[awardGroup][1])}</div>`);
 }
 function win() {
   return heading("You completed the album!",`<div class="center win">${paw("#d9a033")}
@@ -918,7 +982,8 @@ function replaceGame(data) {
   pair=[];
   ensurePair();
   wanted=1;
-  color=guestTab=catPage=archivePage=guestPageIndex=0;
+  sortCats="seat";showAllGenes=false;
+  albumPage=awardGroup=color=guestTab=catPage=archivePage=guestPageIndex=0;
   forecastKey="";
   onlyMissing=showColorpoint=showSpecial=showCarriers=expanded=false;
   filters=emptyFilters();
@@ -1090,6 +1155,8 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const input=e.target;
+  if(input.id==="albumColor"){color=Number(input.value);albumPage=-1;renderPanel();}
+  if(input.id==="sortCats"){sortCats=input.value;catPage=0;renderPanel();}
   if(input.id==="bulkRoom") {moveRoom=Number(input.value);renderPanel();}
   if(input.id==="wear") dispatch({type:"wear",id:selected,key:input.value});
   if(input.id==="room" || input.id==="move"){
@@ -1100,8 +1167,7 @@ document.addEventListener("change",e=>{
   }
   if(input.dataset.sex) {
     selectedSex[input.dataset.sex]=input.value;
-    const g=genesForSex(shopGenes(s,input.dataset.sex),input.value);
-    input.closest(".tile").querySelector(".shopGenePairs").innerHTML=geneRow({g});
+    renderPanel();
   }
   if(input.id==="litter") wanted=Number(input.value);
   if(input.dataset.parent!==undefined){
@@ -1186,9 +1252,9 @@ document.addEventListener("click",event=>{
       dispatch({type:type==="breedNow"?"breed":type,a:pair[0],b:pair[1],n:wanted});
       break;
     case "recall": pair=orderPair(s.journal[id]);renderPanel();break;
-    case "color": color=id;renderPanel();break;
-    case "missing": onlyMissing=!onlyMissing;renderPanel();break;
-    case "coatType": showColorpoint=id===1;showSpecial=id===2;color=0;onlyMissing=false;renderPanel();break;
+    case "color": albumPage=-1;color=id;renderPanel();break;
+    case "missing": albumPage=0;onlyMissing=!onlyMissing;renderPanel();break;
+    case "coatType": albumPage=-1;showColorpoint=id===1;showSpecial=id===2;color=0;onlyMissing=false;renderPanel();break;
     case "photo": showPhoto(id);break;
     case "specialPhoto": showSpecialPhoto(key);break;
     case "buyAlbum":
@@ -1252,14 +1318,23 @@ document.addEventListener("click",event=>{
       break;
     }
     case "genes": expanded=!expanded;renderPanel();break;
-    case "clearAll": filters=emptyFilters();catPage=0;renderPanel();break;
+    case "catGenes": showAllGenes=!showAllGenes;renderPanel();break;
+    case "clearAll": sortCats="seat";filters=emptyFilters();catPage=0;renderPanel();break;
     case "clearGenes": filters.genes=variants.map(()=>[]);catPage=0;renderPanel();break;
     case "gene": {
       const row=filters.genes[id];
       filters.genes[id]=row.includes(extra)?row.filter(p=>p!==extra):[...row,extra];
       catPage=0;renderPanel();break;
     }
-    case "shopTab": shopTab=key;renderPanel();break;
+    case "shopTab": shopTab=key;renderPanel();panel.scrollTop=0;break;
+    case "study": inspectStudy(key);break;
+    case "spin": {
+      const canvas=detail.querySelector("[data-study]");
+      if(canvas){canvas.dataset.angle=id?(Number(canvas.dataset.angle)+id*Math.PI/6)%(Math.PI*2):0;drawStudy(canvas);}
+      break;
+    }
+    case "awardsTab": awardGroup=id;renderPanel();panel.scrollTop=0;break;
+    case "albumPage": albumPage=id;renderPanel();panel.scrollTop=0;break;
     case "buy":
       if(lastBuy?.key===key && performance.now()-lastBuy.time<350) break;
       lastBuy={key,time:performance.now()};
@@ -1270,9 +1345,7 @@ document.addEventListener("click",event=>{
     case "renameCat": {
       const c=byId(s,id);
       if(!c) break;
-      const name=prompt("Choose a new name for "+c.name+":",c.name);
-      if(name===null || name.trim()===c.name) break;
-      if(!dispatch({type:"renameCat",id,name})) notify("Name must be 1–40 characters and unique.");
+      askName(c);
       break;
     }
     case "motion": case "hints": case "decorate": case "ball": case "ballColor": case "kit": case "sky":
@@ -1325,6 +1398,73 @@ document.addEventListener("visibilitychange",()=>{
   if(!document.hidden) tick();
   else window.GardenUI?.tick();
 });
+// A small illustration remains available while the 3D study loads and in
+// browsers without WebGL. Shop previews never mutate the selected cat.
+function studyCat(key){
+  if(key.startsWith("cat-"))return byId(s,Number(key.slice(4)));
+  if(Object.hasOwn(bases,key)){
+    const sex=selectedSex[key]||suggestedSex(s);
+    return {name:key,sex,g:genesForSex(shopGenes(s,key),sex),id:1};
+  }
+  if(key==="bow"||key==="scarf"){
+    const model=byId(s,selected)||s.cats[0];
+    if(model)return {...model,wear:key};
+  }
+}
+function study(key,angle=0,large=false){
+  const c=studyCat(key),title=key.startsWith("cat-")?c.name:items[key]?.[0]||key;
+  const image=c?portrait(c,true):key==="ball"?yarn(0):icon(["tray","kit"].includes(key)?"mad":"shop");
+  const art=`<span class="studyArt">${image}${window.harbor3D?`<canvas aria-hidden="true" data-study="${key}" data-angle="${angle}"></canvas>`:""}</span>`;
+  if(large||!window.harbor3D)return art;
+  return btn("study "+key,art+'<span class="enlarge" aria-hidden="true">⤢</span>',"study",false,'aria-label="Preview '+escapeText(title)+' in 3D"');
+}
+const studyObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    const canvas=entry.target;
+    if(!entry.isIntersecting||!canvas.isConnected)continue;
+    studyObserver.unobserve(canvas);
+    drawStudy(canvas);
+  }
+},{rootMargin:"50px"});
+function drawStudy(canvas){
+  const key=canvas.dataset.study;
+  try{
+    harbor3D.preview(canvas,studyCat(key),key,Number(canvas.dataset.angle));
+    canvas.parentElement.classList.add("loaded");
+  }catch(e){console.warn("Using illustrated preview",e);}
+}
+function inspectStudy(key){
+  const c=studyCat(key),product=items[key];
+  const title=product?product[0]:c.name;
+  showDialog(detail,heading(escapeText(title),`<div class="turntable">
+    ${study(key,0,true)}
+    <div class="actions">${btn("spin -1","↶","",false,'aria-label="Turn left"')}${btn("spin 0","Front")}${btn("spin 1","↷","",false,'aria-label="Turn right"')}</div>
+    <p>${product?product[2]:description(field(c.g,c.sex))}</p>
+    ${product?price(product[1]):geneRow(c)}</div>`,"detailTitle"));
+}
+function askName(c){
+  showDialog(detail,heading("Rename cat",`<form id="nameTagForm" data-cat="${c.id}">
+    ${portrait(c,true)}<label for="newName">Name tag</label>
+    <input id="newName" required maxlength="40" autocomplete="off" value="${escapeText(c.name.split(" · ")[0])}" aria-describedby="nameHint">
+    <small id="nameHint" role="status">Choose a unique name, up to 40 characters.</small>
+    <div class="actions">${btn("close","Cancel")}<button class="primary" type="submit">Save name</button></div>
+  </form>`,"detailTitle"));
+  $("newName").select();
+}
+detail.addEventListener("submit",e=>{
+  if(e.target.id!=="nameTagForm")return;
+  e.preventDefault();
+  const id=Number(e.target.dataset.cat),name=$("newName").value.trim();
+  if(!name||name.includes(" · ")||!dispatch({type:"renameCat",id,name})){
+    $("nameHint").textContent="Use a different name without the · separator.";
+    $("newName").setAttribute("aria-invalid","true");$("newName").focus();return;
+  }
+  detail.close();notify("Name tag updated · "+name);
+});
+for(const dialog of [panel,detail]){
+  dialog.addEventListener("close",()=>dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el)));
+}
+
 render();
 startScene();
 

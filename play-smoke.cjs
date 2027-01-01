@@ -43,6 +43,16 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
      await p.click("#playSound")
      assert.equal(await p.locator("#playSound").getAttribute("aria-pressed"),"true")
     }
+    // Record short flashes as they happen, even on a busy software renderer.
+    if(game==="spoon")await p.evaluate(()=>{
+      window.flashes=[]
+      const observer=new MutationObserver(()=>{
+        const lit=document.querySelector("#playCups .lit")
+        if(lit)window.flashes.push(lit.innerText)
+        if(window.flashes.length===2)observer.disconnect()
+      })
+      observer.observe(document.querySelector("#playCups"),{subtree:true,attributes:true,attributeFilter:["class"]})
+    })
     await p.click("#playStart")
     if(game==="roll"){
      const rect=await p.locator("#playBoard").boundingBox()
@@ -50,13 +60,9 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
      await p.keyboard.press("ArrowLeft")
      await p.waitForFunction(()=>document.querySelector("#playLives").textContent.includes("♡")||s.playBest?.ball>0)
     }else{
-     const sequence=[]
-     for(let i=0;i<2;i++){
-      await p.waitForSelector("#playCups .lit")
-      sequence.push(await p.locator("#playCups .lit").innerText())
-      await p.waitForSelector("#playCups .lit",{state:"hidden"})
-     }
      await p.waitForSelector("#playCups button:enabled")
+     const sequence=await p.evaluate(()=>window.flashes)
+     assert.equal(sequence.length,2)
      await p.keyboard.press(sequence[0])
      await p.waitForFunction(()=>document.querySelector("#playHint").textContent.includes("●"))
      await p.click("#playCups button:nth-child("+sequence[1]+")")

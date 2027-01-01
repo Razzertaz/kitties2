@@ -10,6 +10,9 @@ Select Pip, click **Feed**, then hold the pet button until all three hearts fill
 
 - Tap the name in the bottom bar to manage a cat. Use the arrows to switch cats.
 - Open the top-left menu for the album, shop, room controls, music and settings. Tap the coin balance to jump straight to the shop.
+- Use **My Cats** to sort by name, arrival, care needs or special coat. Open a cat’s profile to edit its name tag.
+- In **Breeding**, expand **Compare parent genes** to see how each trait passes to a kitten. Enable hints to see the odds.
+- Tap a 3D preview in **Breeding** or the **Shop** to turn it around. Browse the **Album** by color and tap a missing photo to set a breeding goal.
 - In the 3D room, tap the floor to call a cat, hold any cat to select and pet it, or drag to look closer on a narrow screen. Tap **Fit** to see the whole room again.
 - Open **Portrait** to rotate the camera and save a 1920 × 1140 PNG. The corner button hides the controls. Tap it again or press Escape to bring them back.
 
