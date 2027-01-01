@@ -948,15 +948,17 @@ function frame(s,cats,selected,activity,now){
     let x=mapX(worldX(u),fitInset),z=worldZ(v)
     const run=activity.run,pass=play&&activity.swat(c.id)
     const table=play&&run.spoon&&run.id===c.id
+    const stance=play&&activity.spoonStance(c.id)
     const elapsed=play?activity.time-run.at:0
     const ms=elapsed-(table?spoonTap:pass?.at||0)
-    const beat=table||pass?toyBeat(ms):null
+    const beat=table||pass?toyBeat(ms):stance?toyBeat(-Infinity):null
     let origin=null
-    if(beat){
+    if(stance)origin=stance.returning?home(c,now,activity.compact):stance.from
+    else if(beat){
       if(ms<0)origin=table?run.start:pass.start
-      else origin=pass&&run.spoon?pass.start:home(c,now,activity.compact)
+      else origin=home(c,now,activity.compact)
     }
-    const travel=table?smoothToy(Math.min(elapsed,run.duration-elapsed)/725):beat?.plant||0
+    const travel=table?smoothToy(Math.min(elapsed,run.duration-elapsed)/725):stance?.travel??beat?.plant??0
     const lift=Math.max(0,Math.min(1,(49-(origin?.[1]??v))/9))*(1-travel)
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
     const sizeBoost=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)*(1-lift)
@@ -977,12 +979,13 @@ function frame(s,cats,selected,activity,now){
       gait=pairGait(activity.time,a,life.turn,heading)
     }
     let facing=0,aimYaw=0
-    if(table||pass){
-      const dir=table?(run.spoon.home[0]>480?-1:1):pass.dir
+    if(beat){
+      const target=stance?.target??pass?.from
+      const dir=table?(run.spoon.home[0]>480?-1:1):stance?.dir??pass.dir
       const bat=batPose(beat,dir,!!run.spoon,table,scale)
       const sx=mapX(worldX(origin[0]),fitInset),sz=worldZ(origin[1])
-      const spotX=worldX(table?run.spoon.home[0]/9.6:pass.from[0])
-      const spotZ=table?-2.04:worldZ(pass.from[1])-(run.spoon?0:.72)
+      const spotX=worldX(table?run.spoon.home[0]/9.6:target[0])
+      const spotZ=table?-2.04:worldZ(target[1])-(run.spoon?0:.72)
       if(table){
         // Approach the edge, spring to the teaspoon, then land beside the table.
         const watching=travel
@@ -996,21 +999,31 @@ function frame(s,cats,selected,activity,now){
         life.pitch+=follow*.35
         life.face=watching
       }else{
-        // Solve once from the starting point to the paw target. In particular
-        // never interpret the illustrated cat's hop as a change of floor depth.
-        x=lerp(sx,spotX-bat.dx,beat.plant)
-        z=lerp(sz,spotZ-bat.dz,beat.plant)
-        life.pitch+=.33*beat.focus
-        life.face=beat.focus
+        const dx=spotX-bat.dx-sx,dz=spotZ-bat.dz-sz
+        x=sx+dx*travel
+        z=sz+dz*travel
+        // A small weight shift should not trigger a running stride and
+        // a full turn away from the toy as the cat settles back.
+        const distance=Math.hypot(dx,dz)/scale
+        if(distance<1.6){
+          gait={yaw:lerp(-sx*.035,bat.yaw,travel),step:smoothToy(distance-.55)*sin(PI*travel)}
+        }
+        if(stance){
+          // Hold hips and hind paws still. The eyes follow the passing spoon.
+          const away=limit((run.spoon.x/9.6-target[0])*dir/20,1)
+          life.look+=travel*dir*.24*away
+          life.pitch+=travel*(.32-.14*away)
+        }else life.pitch+=.28*beat.focus
+        life.face=travel
       }
-      facing=beat.focus;aimYaw=bat.yaw
+      facing=stance?smoothToy((travel-.42)/.58):beat.focus;aimYaw=bat.yaw
       if(beat.raise||beat.reach||beat.follow)life.bat=bat
-      life.bow+=.42*beat.crouch+.22*beat.reach
+      life.bow+=.19*beat.crouch+.11*beat.reach
       life.wag+=dir*(.37*beat.crouch-.3*beat.follow)
       life.tilt+=dir*(.09*beat.raise-.06*beat.follow)
-      life.shift+=.08*beat.reach-.06*beat.crouch
+      life.shift+=.044*beat.reach-.03*beat.crouch
       life.twitch+=.14*beat.follow
-      if(facing)gait={yaw:aimYaw,step:1-facing}
+      if(facing&&!gait)gait={yaw:aimYaw,step:1-facing}
     }
     advancePose(m,x,z,activity.time,scale,sleep,s.reduced,gait)
     if(nature===0&&!a&&!play&&!s.reduced)life.look=limit((cursor-x)*.065,.19)

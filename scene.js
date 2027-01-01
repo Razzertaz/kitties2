@@ -230,12 +230,14 @@ class RoomActivity {
     if(chosen && !ready.includes(chosen) || !ready.length) return false;
     const kittens=ready.filter(c=>!adult(c,now));
     const pool=kittens.length?kittens:ready;
-    const cat=chosen||pool[Math.floor(this.random()*pool.length)];
+    const cat=chosen||(withBall?pool.reduce((a,b)=>
+      walkDistance(this.position(a,now),this.ball)<=walkDistance(this.position(b,now),this.ball)?a:b
+    ):pool[Math.floor(this.random()*pool.length)]);
     const start=cat?this.position(cat,now):null;
     if(cat) this.actions.delete(cat.id);
     const fast=cat && !adult(cat,now);
     const duration=reduced?650:fast?2600:2200;
-    const dir=withBall?(this.ball[0]>50?-1:1):(start?.[0]>50?-1:1);
+    const dir=withBall?(start[0]>this.ball[0]?-1:1):(start?.[0]>50?-1:1);
     const distance=fast?30:cat?17:24;
     this.run={id:cat?.id,start,at:this.time,duration,withBall,origin:[...this.ball],dir,distance,reduced,contact:cat?650:0};
     this.lastPlay=this.time;
@@ -262,16 +264,25 @@ class RoomActivity {
     // Each swat is both the end of one roll and the start of the next.
     do {
       const relay=remaining.length && r.passes.length+1<limit;
-      const to=relay?[50+dir*(18+this.random()*15),89+this.random()*18]:[50+dir*this.random()*20,115];
+      // Send the ball to a paw's reach in front of the receiver's seat.
+      // Choose the next player before placing the ball to avoid a cross-room dash.
+      let next,to;
+      if(relay){
+        const ideal=[50+dir*24,92];
+        remaining.sort((a,b)=>walkDistance(home(a,now,this.compact),ideal)-walkDistance(home(b,now,this.compact),ideal));
+        next=remaining.shift();
+        const [rx,ry]=home(next,now,this.compact);
+        const tx=rx-dir*widthFor(next,now,this.compact)*.45;
+        const across=dir>0?Math.max(from[0]+10,tx):Math.min(from[0]-10,tx);
+        to=[Math.max(14,Math.min(86,across)),Math.max(76,Math.min(110,ry+10))];
+      }else to=[50+dir*this.random()*20,115];
       const duration=relay?800+this.random()*250:1150;
       const start=player===first?r.start:home(player,now,this.compact);
       if(player) this.actions.delete(player.id);
       r.passes.push({id:player?.id,start,at,dir,from,to,duration,hop:player && !adult(player,now)?11:5});
       at+=duration;
       if(!relay) break;
-      // Prefer a receiver near the landing spot. Each cat gets one turn.
-      remaining.sort((a,b)=>Math.abs(home(a,now,this.compact)[0]-to[0])-Math.abs(home(b,now,this.compact)[0]-to[0]));
-      player=remaining.shift();
+      player=next;
       from=to;
       dir=-dir;
     } while(player);
@@ -288,16 +299,21 @@ class RoomActivity {
     const [x,y]=spoonHome(count);
     const start=this.position(leader,now);
     const spoonRow=this.spoonRow??73;
-    const positions=players.map((c,i)=>({id:c.id,from:this.position(c,now),spot:[i?68:32,spoonRow-4]}));
+    // Keep the same two contact points and the same stance for the entire rally.
+    players.sort((a,b)=>this.position(a,now)[0]-this.position(b,now)[0]);
+    const ends=[[40,spoonRow],[60,spoonRow]];
+    const positions=players.map((c,i)=>{
+      const from=this.position(c,now);
+      const side=players.length===1&&from[0]>50?1:i;
+      const dir=side?-1:1,reach=widthFor(c,now,this.compact)*.45;
+      return {id:c.id,from,dir,target:ends[side],to:ends[1-side],
+        spot:[ends[side][0]-dir*reach,spoonRow-reach]};
+    });
     for(const c of [leader,...players]) this.actions.delete(c.id);
     const passes=[];
-    let from=[x/9.6,spoonRow];
     for(let i=0;i<(players.length===2?4:players.length);i++) {
-      const side=i%2;
-      const to=[side?38:62,spoonRow+(side?0:2)];
-      passes.push({id:players[side].id,start:positions[side].spot,
-        from,to,dir:side?-1:1,at:spoonLand+550+i*900,duration:900,hop:2});
-      from=to;
+      const {id,dir,target,to}=positions[i%2];
+      passes.push({id,from:target,to,dir,at:spoonLand+550+i*900,duration:900});
     }
     this.run={id:leader.id,start,at:this.time,duration:(passes.at(-1)?.at??spoonLand)+1550,passes,
       spoon:{home:[x,y],row:spoonRow,x,y,angle:-8,lift:0,positions}};
@@ -309,7 +325,7 @@ class RoomActivity {
     const [x,y]=spoon.home;
     const fall=clamp((elapsed-spoonTap)/(spoonLand-spoonTap));
     if(!passes.length || elapsed<passes[0].at) {
-      spoon.x=x;
+      spoon.x=passes.length?lerp(x,passes[0].from[0]*9.6,ease((elapsed-spoonTap)/(passes[0].at-spoonTap))):x;
       spoon.lift=toyBounce((elapsed-spoonLand)/800)*.115;
       spoon.y=lerp(y,spoon.row*5.7,fall**2);
       spoon.angle=-8+fall*188;
@@ -321,6 +337,13 @@ class RoomActivity {
     spoon.y=lerp(pass.from[1],pass.to[1],ease(t))*5.7;
     spoon.lift=toyBounce(t)*.045;
     spoon.angle=172+(passes.indexOf(pass)%2?1-ease(t):ease(t))*150;
+  }
+  spoonStance(id) {
+    const run=this.run,player=run?.spoon?.positions.find(p=>p.id===id);
+    if(!player)return null;
+    const elapsed=this.time-run.at,remaining=run.duration-elapsed;
+    return {...player,returning:remaining<850,
+      travel:smoothToy(Math.min(elapsed-spoonTap,remaining)/850)};
   }
   swat(id) {
     const r=this.run;
@@ -432,21 +455,19 @@ class RoomActivity {
       const [spoonX]=run.spoon.home;
       return [lerp(sx,(spoonX+22)/9.6,t),lerp(sy,27,t)-Math.sin(t*Math.PI)*10];
     }
+    const stance=this.spoonStance(c.id);
+    if(stance){
+      const [sx,sy]=stance.returning?[x,y]:stance.from;
+      return [lerp(sx,stance.spot[0],stance.travel),lerp(sy,stance.spot[1],stance.travel)];
+    }
     const pass=this.swat(c.id);
     if(pass) {
       const ms=this.time-run.at-pass.at;
       const t=toyBeat(ms).plant;
       const reach=widthFor(c,now,this.compact)*.45;
-      const origin=ms<0 || run.spoon?pass.start:[x,y];
+      const origin=ms<0?pass.start:[x,y];
       return [lerp(origin[0],pass.from[0]-pass.dir*reach,t),
-        lerp(origin[1],pass.from[1]-reach,t)-Math.sin(t*Math.PI)*(pass.hop+3)];
-    }
-    const player=run?.spoon?.positions.find(p=>p.id===c.id);
-    if(player) {
-      const elapsed=this.time-run.at;
-      const t=smoothToy(Math.min(elapsed-spoonTap,run.duration-elapsed)/500);
-      const [sx,sy]=elapsed<spoonLand?player.from:[x,y];
-      return [lerp(sx,player.spot[0],t),lerp(sy,player.spot[1],t)-Math.sin(t*Math.PI)*5];
+        lerp(origin[1],pass.from[1]-reach,t)];
     }
     if(run?.id===c.id && !run.reduced && !run.passes) {
       const elapsed=this.time-run.at;
@@ -711,7 +732,7 @@ function paintScene() {
         <span class="reaction">${icon(type==="food"?"mad":"love")}</span></span><span class="nameTag"><span>${label(c)}</span>${c.special?`<strong class="special-name">★ ${escapeText(specialVariants.find(v=>v.id===c.special)?.name||"Special cat")}</strong>`:""}</span>`;
     }
     const watching=run?.spoon && run.id===c.id;
-    const player=run?.spoon?.positions.find(p=>p.id===c.id);
+    const player=activity.spoonStance(c.id);
     const contact=pass || (sprint?run:null);
     const elapsed=contact?activity.time-run.at-(pass?.at??run.contact):0;
     let pose=contact?(run.reduced || Math.abs(elapsed)<140?"pawing":elapsed< -470?"crouch":"running"):type;
@@ -719,10 +740,13 @@ function paintScene() {
       const ms=activity.time-run.at;
       pose=ms<800 || ms>run.duration-800?"running":ms<spoonTap-170?"crouch":ms<spoonTap+160?"pawing":"watching";
       pet.style.setProperty("--gaze",Math.max(-1,Math.min(1,(run.spoon.x-run.spoon.home[0]-22)/90)));
-    } else if(player && !pass) {
-      const ms=activity.time-run.at;
-      if(ms>=spoonTap && ms<run.duration-500) pose=ms<spoonTap+500?"running":"crouch";
-      else if(ms>=run.duration-500) pose="running";
+    } else if(player){
+      pose=player.travel===1?"watching":player.travel>0?"running":type;
+      pet.style.setProperty("--gaze",clamp((run.spoon.x/9.6-player.target[0])*player.dir/20)*.4);
+    }
+    if(pass&&!player&&walkDistance(pass.start,pass.from)<15){
+      pose="watching";
+      pet.style.setProperty("--gaze","0");
     }
     if(!s.reduced&&(pass||watching)){
       const beat=toyBeat(watching?activity.time-run.at-spoonTap:elapsed);
