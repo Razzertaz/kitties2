@@ -155,8 +155,14 @@ async function cafe2D(browser){
  await fallback.click("#awardBanner button")
  await fallback.waitForFunction(()=>s.pendingTrophies.length===1)
  assert.equal(await fallback.locator("#trophies svg g").count(),1)
- await fallback.evaluate(()=>{s.reduced=true})
+ await fallback.evaluate(()=>{
+  $("prizeFlight").showPopover=undefined
+  $("prizeFlight").animate=undefined
+ })
  await fallback.click("#awardBanner button")
+ await fallback.waitForSelector("#prizeFlight .flyingCup",{timeout:3000})
+ assert.equal(await fallback.locator("#trophies .prizeCup").count(),0)
+ await fallback.waitForFunction(()=>s.pendingTrophies.length===0)
  assert.equal(await fallback.locator("#trophies .prizeCup").count(),1)
  assert.equal(await fallback.locator("#awardBanner button").count(),0)
  await fallback.click("#trophies")

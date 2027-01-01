@@ -485,7 +485,7 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 :is(#panel,#confirm,#detail) #awardBanner:not(:empty){position:sticky;top:auto;bottom:0;left:auto;transform:none;
   max-width:100%;margin:12px auto 0}
 #greenhouse #awardBanner:not(:empty){top:50%;transform:translate(-50%,-50%)}
-#prizeFlight{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;
+#prizeFlight{position:fixed;z-index:10000;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;
   pointer-events:none;padding:0;border:none;margin:0;background:transparent}
 #prizeFlight>.flyingCup{position:absolute;will-change:transform;left:0;top:0;width:64px;height:64px;filter:drop-shadow(0 5px 5px #4f321955)}
 .flyingCup>.prizeCup{width:100%;height:100%}

@@ -1104,7 +1104,8 @@ function landingPoint(index,layer){
   const target=window.harbor3D?harbor3D.trophyPoint(index):[r.left+r.width*x/163,r.top+r.height*y/190];
   // Mirror the same cabinet when a dialog, garden or camera angle hides the wall.
   if(r.width && target[0]>8 && target[0]<innerWidth-8 && target[1]>8 && target[1]<innerHeight-8 &&
-    !document.querySelector("dialog[open],#drawer:popover-open") && document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest("#trophies"))return target;
+    !document.querySelector("dialog[open]") && !($("drawer").showPopover && $("drawer").matches(":popover-open")) &&
+    document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest("#trophies"))return target;
   const preview=document.createElement("div");
   preview.className="prizeCabinet";
   preview.innerHTML=cabinetArt(placedTrophies(s),true);
@@ -1113,17 +1114,17 @@ function landingPoint(index,layer){
   return [rect.left+rect.width*x/163,rect.top+rect.height*(y+26)/216];
 }
 // Advance only on painted frames. A slow WebGL frame must not consume the whole flight.
-async function flyPrize(flight,cup,x,y,tx,ty,grand){
+async function flyPrize(flight,cup,x,y,tx,ty,grand,reduced){
   let elapsed=0,previous;
-  const duration=1050;
+  const duration=reduced?1100:1500;
   const draw=t=>{
     const u=t*t*(3-2*t);
-    const arc=Math.sin(Math.PI*u);
+    const arc=reduced?0:Math.sin(Math.PI*u);
     const cx=x+(tx-x)*u;
     const cy=y+(ty-y)*u-Math.min(120,innerHeight*.19,Math.max(0,Math.min(y,ty)-44))*arc;
     const shrink=Math.max(0,(u-.55)/.45);
     const scale=1+.28*arc-(grand?.56:.78)*shrink;
-    cup.style.transform=`translate3d(${cx-32}px,${cy-32}px,0) rotate(${-14*Math.sin(2*Math.PI*u)}deg) scale(${scale})`;
+    cup.style.transform=`translate3d(${cx-32}px,${cy-32}px,0) rotate(${reduced?0:-14*Math.sin(2*Math.PI*u)}deg) scale(${scale})`;
   };
   draw(0);
   while(elapsed<duration){
@@ -1144,37 +1145,53 @@ async function placePrize(button){
   const reduced=s.reduced||matchMedia("(prefers-reduced-motion: reduce)").matches;
   button.disabled=true;
   const flight=prizeFlight={};
+  let landed=false,popover=false;
   try{
-    if(!reduced && layer.showPopover && layer.animate){
-      layer.showPopover();
-      const [tx,ty]=landingPoint(index,layer);
-      const cup=document.createElement("div");
-      cup.className="flyingCup";
-      cup.append(button.firstElementChild.cloneNode(true));
-      layer.append(cup);
-      banner.classList.add("placing");
-      await flyPrize(flight,cup,x,y,tx,ty,trophySlots[index].row<0);
-      if(flight.cancelled)return;
-      const preview=layer.querySelector(".prizeCabinet");
-      if(preview){
-        cup.remove();
-        preview.innerHTML=cabinetArt([...placedTrophies(s),{index,...trophySlots[index],...awardTheme(index)}],true);
-      }
+    // A top-layer popover keeps the cup above dialogs, but is optional.
+    if(layer.showPopover){
+      try{layer.showPopover();popover=layer.matches(":popover-open")}catch{}
+    }
+    if(!popover){
+      layer.removeAttribute("popover");
+      (button.closest("dialog[open]")||document.body).append(layer);
+    }
+    const [tx,ty]=landingPoint(index,layer);
+    const cup=document.createElement("div");
+    cup.className="flyingCup";
+    cup.append(button.firstElementChild.cloneNode(true));
+    layer.append(cup);
+    banner.classList.add("placing");
+    await flyPrize(flight,cup,x,y,tx,ty,trophySlots[index].row<0,reduced);
+    if(flight.cancelled||!cup.isConnected)return;
+    landed=true;
+    const preview=layer.querySelector(".prizeCabinet");
+    if(preview){
+      cup.remove();
+      preview.innerHTML=cabinetArt([...placedTrophies(s),{index,...trophySlots[index],...awardTheme(index)}],true);
+    }
+    if(!reduced && layer.animate){
       const flash=document.createElement("i");
       flash.style.left=tx+"px";flash.style.top=ty+"px";
       layer.append(flash);
       flight.animation=flash.animate([{opacity:1,transform:"scale(.5)"},{opacity:0,transform:"scale(1.7)"}],preview?350:200);
       await flight.animation.finished;
+    }else if(preview){
+      await new Promise(resolve=>setTimeout(resolve,350));
     }
   }catch(error){
     if(error.name!=="AbortError")console.warn("Trophy animation unavailable",error);
   }finally{
     if(flight===prizeFlight){
       prizeFlight=null;
-      if(layer.matches(":popover-open"))layer.hidePopover();
+      if(popover)layer.hidePopover();
+      else{
+        layer.setAttribute("popover","manual");
+        document.body.append(layer);
+      }
+      button.disabled=false;
       layer.replaceChildren();
       banner.classList.remove("placing");
-      if(s===state && s.pendingTrophies?.[0]===id){
+      if(landed && !flight.cancelled && s===state && s.pendingTrophies?.[0]===id){
         s.pendingTrophies.shift();
         save();
         renderCabinet();
