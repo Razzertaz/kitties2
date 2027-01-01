@@ -2,7 +2,7 @@ import {gardenBeat,gardenSeats,gardenPath} from './garden-pose.mjs'
 import {paintFur,specialFur} from './coats.mjs'
 import {cafeFrame,gardenFrame,floorDepth,floorRow} from './framing.mjs'
 import * as T from 'three'
-import {advancePose,headAngles,pawStep,livingPose} from './pose.mjs'
+import {advancePose,headAngles,pawStep,livingPose,pairGait} from './pose.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -649,19 +649,21 @@ function segment(mesh,x,y,z,endY,endZ,r){
   mesh.rotation.x=Math.atan2(z-endZ,y-endY)
   mesh.scale.set(r,Math.hypot(y-endY,z-endZ)/2+r*.66,r)
 }
-function poseLegs(m,play,bob,lift=0,life){
+function poseLegs(m,strike,bob,lift=0,life){
   const {walk,nap,cycle}=m
   for(const {d,front,thigh,shin,paw} of m.feet){
     const step=pawStep(cycle,front,d>0)
-    const swat=front&&d<0?(play?.29:.38*lift):0
+    const swat=front&&d<0?(strike ? .29*strike : .38*lift):0
+    const guard=front&&life?Math.max(0,d*life.guard):0
+    const tap=guard?life.tap:0
     const raise=front&&life?(d<0?life.left:life.right):0
     const stretch=life?.stretch||0
     const px=d*(front?.24+.035*walk:.495-.185*walk)
-    const pz=(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat+.24*raise+(front?.52:-.14)*stretch
-    const py=.145+walk*step.lift+swat+raise*(.24+.52*(life?.wash||0))
-    const az=front?.35+.105*walk:-.063-.442*walk
+    const pz=.1*guard+.49*tap+(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat+.24*raise+(front?.52:-.14)*stretch
+    const py=.145+guard*(.34-.095*(life?.height||0))+.05*(guard-tap)+walk*step.lift+swat+raise*(.24+.52*(life?.wash||0))
+    const az=front?.35+.105*walk+.12*tap:-.063-.442*walk
     const ay=(front?.68:.46)+(front?.26:.48)*walk+bob+(front?-.29:.41)*stretch-(front?.19:.09)*(life?.bow||0)
-    const ky=(ay+py)*.5
+    const ky=(ay+py)*.5-.105*guard+.05*tap
     const kz=(az+pz)*.5+(front?-1:1)*(.05+.095*walk)
     segment(thigh,px,ay,az,ky,kz,front?.175:.28-.066*walk)
     segment(shin,px,ky,kz,py,pz,.165-.023*walk)
@@ -669,6 +671,7 @@ function poseLegs(m,play,bob,lift=0,life){
       part.position.y*=1-.56*nap
       part.scale.multiplyScalar(1-.48*nap)
     }
+    paw.rotation.x=-.58*guard+.41*tap
     paw.position.set(px+(front?-.31:.24)*nap,py,pz+nap*(front?.24:-.25))
   }
 }
@@ -708,7 +711,9 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
     m.tail.rotation.y+=twist
     m.head.position.x+=lean
     m.head.position.y-=.49*stretch+.29*bow
-    m.head.position.z+=.49*stretch+.17*bow
+    m.head.position.z+=.49*stretch+.17*bow+life.shift
+    m.trunk.position.z+=life.shift*.62
+    m.collar.position.z+=life.shift*.8
     m.collar.position.y-=.33*stretch+.22*bow
     m.collar.position.z+=.31*stretch
     m.head.rotation.x+=pitch
@@ -872,12 +877,21 @@ function frame(s,cats,selected,activity,now){
     const sizeBoost=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)*(1-lift)
     const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)*sizeBoost
     const nature=natureOf(s,c)
-    const life=livingPose(activity.time,c.id,nature,a,s.reduced)
+    const together=type==='together'&&!s.reduced
+    const exchange=together&&a.kind==='tag'?pawExchange(activity.time,a):null
+    const life=livingPose(activity.time,c.id,nature,a,s.reduced,exchange)
+    life.height=a?.height||0
     const asleep=type==='sleep'
     const sleep=life.nap||asleep && (a.seat===undefined || a.instant ||
       activity.time-a.start>=900 && a.until-activity.time>=900)
-    const meeting=life.face>0&&type==='together'
-    advancePose(m,x,z,activity.time,scale,sleep,s.reduced,meeting?{yaw:life.turn,step:0}:null)
+    let gait=null
+    if(together){
+      const startX=mapX(worldX(a.from[0]),fitInset)
+      const endX=mapX(worldX(a.target[0]+a.side*a.span),fitInset)-a.side*a.span*.136*boardScale
+      const heading=Math.atan2(endX-startX,worldZ(a.target[1])-worldZ(a.from[1]))
+      gait=pairGait(activity.time,a,life.turn,heading)
+    }
+    advancePose(m,x,z,activity.time,scale,sleep,s.reduced,gait)
     if(nature===0&&!a&&!play&&!s.reduced)life.look=limit((cursor-x)*.065,.19)
     const chirp=activity.chirp
     if(chirp&&!s.reduced&&!sleep&&!play&&(!a||type==='stroll')){
@@ -897,10 +911,15 @@ function frame(s,cats,selected,activity,now){
     }
     const love=type==='love',eat=type==='food' && m.walk<.25
     const q=t+c.id*2.7
-    const leap=play&&!s.reduced?.21*Math.max(0,sin(t*8))*m.walk:0
+    // Only the active striker lifts a paw. The other cats wait on all fours.
+    const run=activity.run,pass=play&&activity.swat(c.id)
+    const contact=pass?pass.at:run?.id===c.id?(run.spoon?spoonTap:run.contact):null
+    const strike=play&&!s.reduced&&contact!=null?Math.max(0,1-Math.abs(activity.time-run.at-contact)/245):0
+    const swat=strike*strike*(3-2*strike)
+    const leap=swat*.14*m.walk
     m.root.position.set(x,.072+leap+lift*(activity.run?.spoon && activity.run.id===c.id?1.32:perch),Math.max(-2.87,z))
     m.root.scale.setScalar(scale)
-    poseBody(m,q,sleep,eat,love,play,s.reduced,null,life)
+    poseBody(m,q,sleep,eat,love,swat,s.reduced,null,life)
     m.meal.visible=eat && (v<92||u>4||a.instant)
     m.ring.visible=selected===c.id&&!focus&&!document.body.classList.contains('quiet')
     m.hearts.visible=love||life.joy>.15

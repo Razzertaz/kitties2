@@ -2395,6 +2395,20 @@ test("Invalid and duplicate friendships are rejected, and adoption removes only 
   expect(validGame(t,clock));
 });
 
+test("Play partners stay at their meeting points during all three taps",()=>{
+  const s=fresh(),room=new RoomActivity();
+  expect(room.meet(s,clock,null,"tag"));
+  for(const c of s.cats){
+    const a=room.actions.get(c.id);
+    room.time=a.start+a.out;
+    const planted=room.position(c,clock);
+    for(let ms=0;ms<a.hold;ms+=25){
+      room.time=a.start+a.out+ms;
+      equal(room.position(c,clock),planted);
+    }
+  }
+});
+
 function runTests() {
   return testCases.map(({name,run})=>{
     try { run(); return {name,ok:true}; }

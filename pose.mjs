@@ -41,9 +41,9 @@ export function headAngles(asleep,nap,walk,cursor,x,q,eat,love,reduced){
 const unit=x=>Math.min(1,Math.max(0,x))
 const smooth=x=>unit(x)**2*(3-2*unit(x))
 const bell=(t,a,b,c,d)=>smooth((t-a)/(b-a))*smooth((d-t)/(d-c))
-export function livingPose(time,id,nature,a,reduced=false){
+export function livingPose(time,id,nature,a,reduced=false,exchange=null){
   const v={look:0,tilt:0,pitch:0,bow:0,stretch:0,left:0,right:0,wash:0,blink:0,
-    mouth:0,twitch:0,wag:0,jump:0,twist:0,lean:0,turn:0,face:0,nap:false,spark:0,joy:0}
+    mouth:0,twitch:0,wag:0,jump:0,twist:0,lean:0,turn:0,face:0,nap:false,spark:0,joy:0,tap:0,guard:0,shift:0}
   if(reduced||a?.type==='sleep')return v
   const t=time/1000,q=t+id*1.713
   const idle=!a||['sit','habit','moment'].includes(a.type)
@@ -63,7 +63,7 @@ export function livingPose(time,id,nature,a,reduced=false){
     const u=(time-a.start-a.out)/1000,side=a.side
     const end=a.hold/1000,w=bell(u,-.28,.6,end-.55,end+.23)
     v.face=w
-    v.turn=side*w*(a.kind==='nap'?.22:a.kind==='tag'?1.06:.68)
+    v.turn=side*(a.kind==='nap'?.22:a.kind==='tag'?1.12+.13*a.height:.68)
     v.look=side*w*.32
     v.wag*=1-w*.7
     if(a.kind==='nap'){
@@ -71,12 +71,18 @@ export function livingPose(time,id,nature,a,reduced=false){
       v.blink=bell(u,.18,.61,end-.87,end-.39)
       v.tilt=-side*.16*w
     }else if(a.kind==='tag'){
-      const phase=u-(side===1?0:1.9)
-      v.bow=bell(phase,-.12,.18,.35,.64)
-      v.jump=.37*bell(phase,.36,.78,.81,1.14)
-      v.left=bell(phase,.42,.71,.81,1.23)
-      v.twist=.16*v.bow*Math.sin(phase*26)
-      v.right=bell(u-(side===1?1.9:0),.46,.86,.92,1.22)
+      if(exchange){
+        const {raise,reach,coil,duck,flick}=exchange
+        v.guard=-side*raise
+        v.tap=reach
+        v.shift=.105*reach-.075*coil-.14*duck
+        v.bow=.51*coil+.26*reach+.32*duck
+        v.pitch=(.24+.12*a.height)*w+.14*reach-.17*duck
+        v.tilt=side*(.11*coil-.18*duck+.075*flick)
+        v.twitch=.25*flick
+        v.wag+=.21*side*(coil-flick)
+        v.blink=.69*duck
+      }
     }else{
       const rub=a.kind==='rub'
       const stroke=bell(u,.4,1.26,end-1.42,end-.39)
@@ -133,4 +139,19 @@ export function livingPose(time,id,nature,a,reduced=false){
   }
   if(!['look','stretch','peek','pounce','wash','knead','yawn'].includes(a.kind))v.spark=w
   return v
+}
+
+// Pivot through the front before walking away. Blend into the stance only
+// once the walk has slowed, so a moving cat never slides in a sitting pose.
+export function pairGait(time,a,turn,heading){
+  const u=time-a.start-a.out,end=a.hold
+  const settle=smooth((u+250)/450)
+  const depart=smooth((u-end+620)/560)
+  const back=heading>0?heading-Math.PI:heading+Math.PI
+  const delta=turn-heading
+  const arrival=heading+Math.atan2(Math.sin(delta),Math.cos(delta))*settle
+  const departure=turn+Math.atan2(Math.sin(back-turn),Math.cos(back-turn))*depart
+  const yaw=depart>0?departure:arrival
+  const step=Math.max(1-smooth((u+200)/230),smooth((u-end+35)/210))
+  return {yaw,step}
 }
