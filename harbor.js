@@ -257,7 +257,7 @@ function watchCats(cats,activity,t,dt,reduced){
     eyes.scale.y=reduced?1:1-.92*Math.max(sip,Math.max(0,1-Math.abs(q%4.7-2.9)/.135))
   }
 }
-let mat,room,boat,yarn,yarnShade,spoon,key,particles,glints,steam,beacon,lanterns
+let mat,bed,room,boat,yarn,yarnShade,spoon,key,particles,glints,steam,beacon,lanterns
 // Decoration is deterministic and never consumes the game's random draws.
 function timber(p,night,dusk){
   const floor=painted(p,60,48.95,0,.001,19.93,ctx=>{
@@ -619,9 +619,12 @@ function harbor(s){
   pot(p,8.48,0,-2.39,1.14)
   mat=rug(p,0,1.75,4.94,3.41,s.active.includes('rug')?'#f39c38':s.currentRoom===1?'#459f96':theme.right[1])
   if(s.owned.includes('bench'))box(p,oak,0,.82,-3.76,3.67,.31,1.28,.11)
-  if(s.active.includes('cozy')){
-    oval(p,rose,0,.29,-2.22,1.42,.41,.81)
-    oval(p,s.active.includes('blanket')?teal:ivory,0,.62,-2.22,1.28,.15,.75)
+  bed=s.active.includes('cozy')?group(p,worldX(cozyCorner[0])):null
+  if(bed){
+    shadow(bed,0,0,1.48,.88)
+    oval(bed,rose,0,.29,0,1.42,.41,.81)
+    oval(bed,s.active.includes('blanket')?teal:ivory,0,.62,0,1.28,.15,.75)
+    bake(bed)
   }
   diners.length=0
   const visitors=regularCount(s)
@@ -1051,6 +1054,7 @@ function frame(s,cats,selected,activity,now){
   mat.position.z=1.75+framing.depth*.46
   mat.scale.z=1+framing.depth*.146
   mat.userData.motif.scale.z=1/mat.scale.z
+  if(bed)bed.position.z=worldZ(cozyCorner[1])
   const t=s.reduced?0:activity.time/1000,dt=Math.min(.1,(now-previous)/1000)
   previous=now
   const wave=(activity.time-calledAt)/660
@@ -1114,8 +1118,10 @@ function frame(s,cats,selected,activity,now){
       else origin=home(c,now,activity.compact)
     }
     const travel=table?smoothToy(Math.min(elapsed,run.duration-elapsed)/725):stance?.travel??beat?.plant??0
-    const lift=Math.max(0,Math.min(1,(49-(origin?.[1]??v))/9))*(1-travel)
-    const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
+    // The bed moves with the floor on tall screens. Step up near its rim.
+    const onBed=bed && a?.seat===2?smoothToy(1.7-Math.hypot((x-bed.position.x)*.65,z-bed.position.z)):0
+    const lift=Math.max(onBed,clamp((49-(origin?.[1]??v))/9)*(1-travel))
+    const perch=onBed?.69:a?.seat===3?.9:1.04
     const sizeBoost=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)*(1-lift)
     const scale=(adult(c,now)?1:.67)*(activity.compact?.83:cats.length<4?1.12:1)*sizeBoost
     const nature=natureOf(s,c)

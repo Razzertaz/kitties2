@@ -17,17 +17,29 @@ async function layout(browser){
     s.ballOut=true
     render()
   })
-  for(const area of ["café","garden"]){
+  for(const area of ["café","Cozy Corner","garden"]){
+    if(area==="Cozy Corner")await p.evaluate(()=>{
+      s.owned.push("cozy")
+      s.active.push("cozy","blanket")
+      activity.clear()
+      activity.sit(s.cats[0],s.currentRoom,2,true,true)
+      render()
+    })
     if(area==="garden")await p.evaluate(()=>GardenUI.open())
     for(const [width,height] of sizes){
       await p.setViewportSize({width,height})
       const bad=await p.evaluate(area=>{
-        if(area==="café")paintScene()
-        if(area==="garden")GardenUI.frame(performance.now())
-        const selector={"café":".hit,.tipBubble,#serveCoffee,#careKitButton,#trophies,#tapYarn,#tapSpoon","garden":".roseTag"}[area]
+        const garden=area==="garden"
+        if(garden)GardenUI.frame(performance.now())
+        else paintScene()
+        const selector=garden?".roseTag":".hit,.tipBubble,#serveCoffee,#careKitButton,#trophies,#tapYarn,#tapSpoon"
         const buttons=[...document.querySelectorAll(selector)]
         const bad=[]
-        if(buttons.length!==({"café":23,"garden":12})[area])bad.push("count "+buttons.length)
+        if(buttons.length!==(garden?12:23))bad.push("count "+buttons.length)
+        if(area==="Cozy Corner"){
+          const cat=$("pet"+s.cats[0].id),r=cat.getBoundingClientRect()
+          if(r.x+r.width/2>=innerWidth*.35 || r.y+r.height/2<=innerHeight*.45)bad.push("sleeper outside the front left corner")
+        }
         for(const el of buttons){
           const r=el.getBoundingClientRect()
           const other=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("button")

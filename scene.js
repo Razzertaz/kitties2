@@ -3,6 +3,8 @@
 // Four cats in front, five in the middle, four behind and two on the furniture.
 const slots=[[30,76],[70,76],[40,102],[20,102],[80,102],[50,76],[8,76],[92,76],
   [24,53],[76,53],[60,102],[-3,50],[103,50]];
+// Empty spot beside the front row, in the same coordinates as the cats.
+const cozyCorner=[0,102];
 const localSeat=c=>c.seat%roomSize;
 function home(c,now,compact) {
   const seat=localSeat(c);
@@ -173,6 +175,9 @@ class RoomActivity {
     const plans=targets.map(c=>[c.id,["food","love"].filter(k=>!c[k])]);
     const result=type==="gardenBirth"?Garden.attempt(state,now,busy,action.turn):act(state,action,now);
     if(!result) return null;
+    if(type==="decorate" && key==="cozy" && !state.active.includes("cozy")){
+      for(const [id,a] of this.actions) if(a.seat===2)this.release(id);
+    }
     if(type==="care" && !petHold) this.beginCare(id,[key],now,false,false,null,roomOf(byId(state,id)));
     if(result.visit) {
       const {cat,slot,fed,petted}=result.visit;
@@ -200,8 +205,8 @@ class RoomActivity {
   sit(c,room,seat,asleep=false,instant=false) {
     this.room=room;
     if(this.reserved.has(seat) || [...this.actions.values()].some(a=>a.seat===seat) || this.actions.has(c.id)) return false;
-    const target=seat===3?{x:475,y:260}:roomSeats(room)[seat];
-    if(!target) return false;
+    if(seat===2 && !asleep) return false;
+    if(seat!==2 && seat!==3 && !roomSeats(room)[seat]) return false;
     this.actions.set(c.id,{type:asleep?"sleep":"sit",seat,start:this.time,until:this.time+this.interval(asleep?30:20,asleep?80:60),instant});
     return true;
   }
@@ -508,10 +513,14 @@ class RoomActivity {
     }
     if(a.type==="startled") return [x,y-Math.sin(elapsed/760*Math.PI)*4];
     if(a.seat===undefined) return [x,y];
-    const target=a.seat===2?{x:475,y:324}:a.seat===3?{x:475,y:260}:roomSeats(this.room)[a.seat];
-    const px=target.x/9.6,py=target.y/5.7-widthFor(c,now,this.compact)*.45*960/570;
-    if(a.instant) return [px,py];
-    const t=clamp(Math.min(elapsed,a.until-this.time)/900);
+    let [px,py]=cozyCorner;
+    if(a.seat!==2){
+      const target=a.seat===3?{x:475,y:260}:roomSeats(this.room)[a.seat];
+      px=target.x/9.6;
+      py=target.y/5.7-widthFor(c,now,this.compact)*.45*960/570;
+    }
+    const t=a.instant?1:clamp(Math.min(elapsed,a.until-this.time)/900);
+    if(t===1)return [px,py];
     return [lerp(x,px,t),lerp(y,py,t)-Math.sin(t*Math.PI)*9];
   }
   frame(state,now,delta) {
@@ -599,10 +608,10 @@ class RoomActivity {
         if(a) {
           a.type="sleep";
           a.until=this.time+this.interval(30,80);
-        } else if(state.active.includes("cozy") && ![...this.actions.values()].some(a=>a.seat===2)) {
-          this.actions.set(c.id,{type:"sleep",seat:2,instant:state.reduced,start:this.time,until:this.time+this.interval(30,80)});
-        } else if(!this.sit(c,this.room,0,true,state.reduced) && !this.sit(c,this.room,1,true,state.reduced)) {
-          this.actions.set(c.id,{type:"sleep",start:this.time,until:this.time+this.interval(30,80)});
+        } else {
+          const seats=state.active.includes("cozy")?[2,0,1]:[0,1];
+          if(!seats.some(seat=>this.sit(c,this.room,seat,true,state.reduced)))
+            this.actions.set(c.id,{type:"sleep",start:this.time,until:this.time+this.interval(30,80)});
         }
       }
     }

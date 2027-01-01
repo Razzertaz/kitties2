@@ -1185,6 +1185,31 @@ test("Teaspoon play requires guests, two available cats and full motion",()=>{
   expect(!room.run);
   equal(room.busy(kitten.id,clock+3000),"");
 });
+test("Cozy Corner keeps its own front-row spot and releases the sleeper when hidden",()=>{
+  for(const n of [2,15]){
+    const s=bigCafe(n),room=new RoomActivity(()=>.6);
+    photos(s,80);
+    if(n===15)for(const key of regularUpgrades)expect(action(s,"buy",{key}));
+    expect(action(s,"buy",{key:"cozy"}));
+    room.arrange(s.cats,!!regularCount(s));
+    room.nextQuiet=room.nextSocial=room.nextMoment=Infinity;
+    room.nextSleep=0;
+    room.frame(s,clock,0);
+    const [id,a]=[...room.actions].find(([,a])=>a.seat===2);
+    const c=byId(s,id),other=s.cats.find(cat=>cat!==c);
+    equal(a.type,"sleep");
+    expect(!room.sit(other,1,2,true));
+    equal(room.position(c,clock),home(c,clock,room.compact));
+    room.frame(s,clock+900,900);
+    equal(room.position(c,clock+900),cozyCorner);
+    expect(cozyCorner[0]<10 && cozyCorner[1]>=95);
+    for(const cat of s.cats)expect(walkDistance(home(cat,clock,room.compact),cozyCorner)>18);
+    expect(room.perform(s,{type:"decorate",key:"blanket"},clock+900));
+    equal(room.position(c,clock+900),cozyCorner);
+    expect(room.perform(s,{type:"decorate",key:"cozy"},clock+900));
+    expect(!room.actions.has(id));
+  }
+});
 test("Sleep schedule, resting poses and wake-up",()=>{
   const s=bigCafe(),room=new RoomActivity(()=>.6);
   room.frame(s,clock,40000);
