@@ -101,6 +101,11 @@ async function cafe(browser){
  }
  for(const width of [1024,390,350,320]){
  await p.setViewportSize({width,height:800})
+ // CSS resizes immediately. Let the next 3D frame update the camera before dragging.
+ await p.waitForFunction(()=>{
+   const canvas=document.querySelector('#view canvas')
+   return Math.abs(canvas.width/canvas.height-canvas.clientWidth/canvas.clientHeight)<.005
+ })
  console.log(await layout())
  assert(await p.evaluate(()=>{
    const bar=document.querySelector('#profile')
