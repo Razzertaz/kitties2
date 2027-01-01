@@ -607,7 +607,7 @@ function poseLegs(m,play,bob,lift=0){
   const {walk,nap,cycle}=m
   for(const {d,front,thigh,shin,paw} of m.feet){
     const step=pawStep(cycle,front,d>0)
-    const swat=play&&front&&d<0?.29:0
+    const swat=front&&d<0?(play?.29:.38*lift):0
     const px=d*(front?.24+.035*walk:.495-.185*walk)
     const pz=(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat
     const py=.145+walk*step.lift+swat
@@ -648,7 +648,7 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null){
   m.eyes.forEach(e=>{e.visible=!closed;e.scale.y=blink})
   m.lids.forEach(e=>{e.visible=closed;e.scale.y=sleep?-1:1})
   m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.22*nap+(sleep?0:.26*Math.pow(Math.max(0,sin(q*3+i)),16))))
-  poseLegs(m,play,bob,garden?.paw)
+  poseLegs(m,play,bob,garden?.reach)
 }
 
 const models=new Map()
@@ -922,7 +922,7 @@ if(renderer){
   })
   area.addEventListener('pointerleave',()=>cursor=0)
   document.body.classList.add('engine')
-  window.harbor3D={frame,drawGarden,leaveGarden,drawCoast,leaveCoast,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
+  window.harbor3D={playStage,frame,drawGarden,leaveGarden,drawCoast,leaveCoast,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
 }
 
 // The pier shares the café renderer and cat rig. The horizon stays high so that
@@ -1477,4 +1477,112 @@ function leaveGarden(){
   glasshouse=null
   $('view').replaceChildren(canvas)
   w=h=0
+}
+
+// Ten world units across the board correspond to its full pointer range.
+function playStage(host,cat,kind,color){
+  const world=new T.Scene(),cam=new T.OrthographicCamera(-5,5,4,-4,.1,60)
+  cam.position.set(0,16,12);cam.lookAt(0,0,0)
+  world.add(sky.clone(),keyLight.clone())
+  const lamp=sun.clone();lamp.castShadow=false;world.add(lamp)
+  const ball=kind==='ball',base=group(world),felt=ball?'#216565':'#703955'
+  box(base,wood,0,-.36,0,11,.4,11)
+  for(let i=0;i<9;i++)box(base,i%2?oak:'#c87947',0,-.2,1.25*(i-4),11,.22,1.235,.035)
+  for(const [i,c] of [dark,gold,ivory,felt].entries())
+    box(base,c,0,-.13+i*.027,0,9.76-i*.17,.1,9.84-i*.17,.05)
+  for(const d of [-1,1]){
+    for(let i=-9;i<=9;i++){
+      box(base,'#efbc81',4.41*d,.014,i*.46,.035,.01,.23)
+      box(base,'#efbc81',i*.46,.014,d*4.44,.22,.01,.035)
+    }
+    for(const z of [-3.88,3.88])pawPrint(base,d*3.93,.017,z,.19,ball?'#43807b':'#9e5970')
+  }
+  if(ball){
+    for(let i=-8;i<=8;i++)box(base,'#61978a',i*.51,.013,.88,.25,.012,.04)
+    shape(base,new T.TorusGeometry(1.05,.026,6,64),'#61978a',0,.02,.88).rotation.x=PI/2
+    pawPrint(base,0,.02,1.04,.34,'#57958a')
+  }else{
+    for(let i=0;i<16;i++){
+      const x=3.78*cos(tau*i/16),z=3.72*sin(tau*i/16)
+      box(base,'#b57380',x,.03,z,.16,.02,.16).rotation.y=PI/4
+    }
+    rug(base,0,-1.7,2.1,1.8,'#c26065')
+  }
+  bake(base)
+  const m=kitten(cat)
+  world.add(m.root)
+  m.meal.visible=m.ring.visible=false
+  const toy=group(world),paw=group(world),cups=[]
+  if(ball){
+    const col=['#fc6255','#538fff','#ffad64','#eee2ff'][color]
+    oval(toy,col,0,0,0,.37)
+    for(let i=0;i<10;i++)shape(toy,new T.TorusGeometry(.366,.016,7,40),i%3?col:ivory,0,0,0).rotation.set(i*.24,.6*i,0)
+    box(paw,'#ffecce',0,.22,0,2.38,.42,.68,.19)
+    oval(paw,'#ed8271',0,.436,.06,.34,.045,.18)
+    for(let i=-1.5;i<2;i++)oval(paw,'#fb9278',i*.24,.437,-.165,.088,.039,.096)
+    bake(paw)
+  }else{
+    for(const [i,col] of [rose,gold,'#49b6a1'].entries()){
+      const pot=group(world,(i-1)*3,0,1.48)
+      drum(pot,ivory,0,.1,0,1.17,.12,1.08,56)
+      drum(pot,col,0,.18,0,1.06,.07,1.02,56)
+      const mug=group(pot,0,.21,0)
+      cup(mug,0,0,0,col);mug.scale.set(3.47,2.48,3.47)
+      shape(pot,new T.TorusGeometry(.705,.058,8,56),ivory,0,1.17,0).rotation.x=PI/2
+      pawPrint(pot,0,1.2,0,.225,'#ffe2ab')
+      bake(mug);bake(pot);cups.push(pot)
+    }
+    oval(toy,'#e5f4ed',0,0,0,.24,.065,.33)
+    box(toy,'#abcad5',0,0,-.91,.127,.09,1.52,.04)
+    oval(toy,gold,0,0,-1.65,.116,.065,.15)
+    bake(toy)
+  }
+  const shade=oval(world,shadowMat,0,.05,0,.39,.01,.37)
+  shade.visible=ball
+  let width,height,angle=0,previous=0
+  host.replaceChildren(canvas)
+  function draw(r){
+    if(width!==host.clientWidth||height!==host.clientHeight){
+      width=host.clientWidth;height=host.clientHeight
+      renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+      renderer.setSize(width,height,false)
+    }
+    const age=r.time-r.strike,t=r.slow?0:r.time
+    const pulse=r.slow?0:Math.max(0,1-age*3.3)**2
+    const won=r.score===r.goal
+    const hit=ball?r.effect==='swat':r.effect==='note'
+    const gaze=ball?limit((r.x-r.catX)*.18,.52):r.flash<0?0:(r.flash-1)*.52
+    const x=ball?r.catX:gaze*1.52,z=ball?-2.54:-1.64,size=ball?1.06:1.26
+    const beat={yaw:gaze*.4,step:0,gaze:gaze*.66,reach:hit?pulse:0}
+    advancePose(m,x,z,t*1000,size,false,r.slow,beat)
+    m.root.position.set(x,.075+(hit?pulse*.16:0),z)
+    m.root.scale.setScalar(size)
+    poseBody(m,t*2,false,false,won,false,r.slow,beat)
+    m.head.rotation.x+=-.46+(hit?pulse*.24:0)
+    m.hearts.visible=won
+    if(won)m.hearts.children.forEach((v,i)=>v.position.set(i-1,2.14+.09*sin(t*4+i),.35))
+    if(ball){
+      const pop=r.effect==='catch'?pulse:0
+      paw.position.set(r.paddle,.02+pop*.16,4.05)
+      paw.scale.z=1+pop*.35
+      shade.position.set(r.x,.05,r.z)
+      toy.position.set(r.x,.43+Math.max(pop,hit?pulse:0)*.35,r.z)
+      toy.rotation.set(r.slow?0:r.z*2,0,r.slow?0:-r.x*2)
+    }else{
+      const k=r.flash<0?0:r.flash-1
+      angle=r.slow?k:angle+(k-angle)*(1-Math.exp(-30*(t-previous)))
+      previous=t
+      const dx=angle*3-x+.3,dz=1.96,dy=.94-.48*Math.max(0,1-Math.abs(age-.14)*6)
+      toy.position.set(angle*3,.83+dy,1.04)
+      toy.rotation.set(-Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(dx,dz),.12,'YXZ')
+      toy.scale.z=Math.hypot(dx,dy,dz)/1.65
+      cups.forEach((c,i)=>c.rotation.z=i===r.flash?.13*pulse:0)
+    }
+    renderer.render(world,cam)
+  }
+  return {draw,close(){
+    discard(world)
+    $('view').replaceChildren(canvas)
+    w=h=0
+  }}
 }

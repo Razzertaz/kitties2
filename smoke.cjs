@@ -110,7 +110,9 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
  })
  assert.equal(await p.locator('#animals button').count(),15)
  await p.locator('#roll3').click({force:true})
- assert(await p.evaluate(()=>!!activity.run))
+ await p.waitForSelector("#playWorld canvas")
+ await p.click("#leavePlay")
+ await p.waitForSelector("#view canvas")
  await p.evaluate(()=>{s.sky='golden';render()})
  const fallback=await b.newPage()
  await fallback.addInitScript(()=>{

@@ -1956,6 +1956,51 @@ test("Invalid rosters, missing upgrades and forged nursery records fail import",
 });
 
 
+test("Yarn Rally wins ten returns, respects rails and banks a record once",()=>{
+  const r=new PlayRound("ball",false,()=>.83),s=fresh(),before=s.coins;
+  r.start();
+  for(let i=0;i<800&&r.phase!=="done";i++){
+    r.move(r.x-.43);r.step(.045);
+    expect(Math.abs(r.x)<=4.12);
+    r.bank(s);
+  }
+  equal([r.phase,r.score,r.lives,r.bank(s),s.coins],["done",10,3,0,before+20]);
+  expect(validGame(s,clock));
+});
+test("Missing three serves ends the rally even at reduced speed",()=>{
+  const r=new PlayRound("ball",true,()=>.76);
+  r.start();r.move(-5);
+  for(let i=0;i<140;i++)r.step(.1);
+  equal([r.phase,r.score,r.lives],["done",0,0]);
+});
+test("Teaspoon Tunes ignores early taps, repeats missed melodies and extends each success",()=>{
+  const r=new PlayRound("spoon",true,()=>.16),s=fresh();
+  r.start();r.tap(2);
+  const first=[...r.notes];
+  function listen(){
+    for(let i=0;i<100&&r.phase!=="echo";i++)r.step(.1);
+    equal(r.phase,"echo");
+  }
+  listen();r.tap(1);listen();
+  equal(r.notes,first);equal(r.lives,2);
+  for(let length=2;length<=5;length++){
+    listen();equal(r.notes.length,length);
+    for(const i of r.notes)r.tap(i);
+    equal(r.bank(s),5);equal(r.bank(s),0);
+  }
+  equal([r.phase,s.playBest.spoon],["done",4]);
+  r.tap(0);equal(r.score,4);
+});
+test("Play records are optional, bounded and preserved on save",()=>{
+  const s=fresh();
+  expect(validGame(s,clock));
+  s.playBest={ball:10,spoon:4};
+  expect(validGame(JSON.parse(JSON.stringify(s)),clock));
+  for(const record of [null,{ball:12,spoon:0},{ball:0,spoon:5},{ball:-1,spoon:3},{ball:1.2,spoon:0}]){
+    s.playBest=record;expect(!validGame(s,clock));
+  }
+});
+
 function runTests() {
   return testCases.map(({name,run})=>{
     try { run(); return {name,ok:true}; }

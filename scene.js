@@ -492,7 +492,7 @@ function renderScene() {
   spoonButton.hidden=!count;
   if(window.harbor3D){
     if(!cats.some(c=>c.id===selected)) harbor3D.closeup(false);
-    toy.innerHTML=s.ballOut?btn("roll","","",false,'id="roll3" aria-label="Roll yarn ball"'):"";
+    toy.innerHTML=s.ballOut?btn("roll","","",false,'id="roll3" aria-label="Start Yarn Rally"'):"";
     paintScene();
     return;
   }
@@ -504,12 +504,12 @@ function renderScene() {
   if(!s.ballOut) toy.replaceChildren();
   else if(!toy.firstChild || toy.dataset.color!==String(s.ballColor)) {
     toy.dataset.color=s.ballColor;
-    toy.innerHTML=btn("roll",yarn(s.ballColor),"yarn",false,'aria-label="Roll Yarn Ball"');
+    toy.innerHTML=btn("roll",yarn(s.ballColor),"yarn",false,'aria-label="Start Yarn Rally"');
   }
   paintScene();
 }
 function paintScene() {
-  if(window.BayUI?.active()||$("greenhouse").open)return;
+  if(window.BayUI?.active()||$("greenhouse").open||$("playTable").open)return;
   const now=Date.now();
   activity.syncCare(s,now);
   syncCareControls(now);
@@ -600,7 +600,10 @@ function paintScene() {
 }
 function animateScene(time) {
   frameId=null;
-  if($("greenhouse").open){
+  if($("playTable").open){
+    if(!document.hidden)playTableUI.frame(lastFrame===null?0:Math.min(.1,(time-lastFrame)/1000));
+    lastFrame=document.hidden?null:time;
+  }else if($("greenhouse").open){
     if(!document.hidden&&!panel.open&&!confirmBox.open)GardenUI.frame(time);
     lastFrame=null;
   }else if(window.BayUI?.active()){
@@ -615,4 +618,123 @@ function animateScene(time) {
 }
 function startScene() {
   if(frameId===null) frameId=requestAnimationFrame(animateScene);
+}
+
+// The play table runs on the café's animation clock. Neither game advances in a hidden tab.
+class PlayRound {
+  constructor(kind,slow=false,random=Math.random) {
+    this.kind=kind;
+    this.slow=slow;
+    this.random=random;
+    this.goal=kind==="ball"?10:4;
+    this.score=this.time=this.x=this.paddle=this.catX=this.index=0;
+    this.lives=3;
+    this.z=-1.24;
+    this.phase="ready";
+    this.notes=[];
+    this.flash=-1;
+    this.strike=-1;
+    this.effect="";
+    this.until=0;
+    this.beat=slow?.94:.72;
+    this.sounds=[];
+  }
+  signal(effect,note=-1) {
+    this.effect=effect;
+    this.flash=note;
+    this.strike=this.time;
+    this.sounds.push(note<0?effect:note);
+  }
+  start() {
+    if(this.phase!=="ready")return;
+    if(this.kind==="ball")this.serve();
+    else this.listen(true);
+  }
+  serve() {
+    this.phase="flight";
+    const speed=(3.75+this.score*.37)*(this.slow?.65:1);
+    this.vz=speed;
+    const target=this.x>1?-1:this.x< -1?1:this.random()<.5?-1:1;
+    this.vx=(target*(1.55+this.random()*2.35)-this.x)*speed/4.86;
+    this.signal("swat");
+  }
+  listen(extend=false) {
+    if(extend){
+      if(!this.notes.length)this.notes.push(Math.floor(this.random()*3));
+      const last=this.notes.at(-1);
+      this.notes.push((last+1+Math.floor(this.random()*2))%3);
+    }
+    this.phase="listen";
+    this.index=0;
+    this.until=this.time+.65;
+  }
+  tap(i) {
+    if(this.phase!=="echo"||![0,1,2].includes(i))return;
+    if(i!==this.notes[this.index])return this.miss();
+    this.signal("note",i);
+    if(++this.index===this.notes.length){
+      this.score++;
+      this.phase=this.score===this.goal?"done":"bravo";
+      this.until=this.time+.92;
+    }
+  }
+  miss() {
+    this.signal("miss");
+    this.phase=--this.lives?"retry":"done";
+    this.until=this.time+1.12;
+  }
+  move(x) {
+    this.paddle=Math.max(-3.42,Math.min(3.42,x));
+  }
+  step(dt) {
+    if(this.phase==="ready"||this.phase==="done")return;
+    this.time+=dt;
+    if(this.phase==="retry"&&this.time>=this.until){
+      if(this.kind==="ball"){
+        this.x=this.catX=0;this.z=-1.24;
+        this.serve();
+      }else this.listen();
+    }
+    if(this.phase==="bravo"&&this.time>=this.until)this.listen(true);
+    if(this.phase==="listen"&&this.time>=this.until){
+      if(this.index===this.notes.length){
+        this.index=0;this.phase="echo";
+      }else{
+        this.signal("note",this.notes[this.index++]);
+        this.until=this.time+this.beat;
+      }
+    }
+    if(this.phase!=="flight")return;
+    // Small steps keep the collision plane stable on slower GPUs.
+    while(dt>0&&this.phase==="flight"){
+      const slice=Math.min(.008,dt);dt-=slice;
+      this.x+=this.vx*slice;this.z+=this.vz*slice;
+      if(Math.abs(this.x)>4.12){
+        this.x=Math.sign(this.x)*(8.24-Math.abs(this.x));
+        this.vx*=-1;
+      }
+      if(this.vz<0){
+        this.catX+=(this.x*.88-this.catX)*Math.min(1,slice*(this.z<0?35:10));
+        if(this.z<=-1.24){this.z=-1.24;this.serve();}
+      }else if(this.z>=3.62){
+        this.z=3.62;
+        const offset=this.x-this.paddle;
+        if(Math.abs(offset)>1.43){this.miss();break;}
+        this.signal("catch");
+        if(++this.score===this.goal){this.phase="done";break;}
+        this.vz*=-1;
+        this.vx=offset*Math.abs(this.vz)*.78;
+      }
+    }
+  }
+  bank(state) {
+    if(!this.score)return 0;
+    const best=state.playBest??={ball:0,spoon:0};
+    const gain=Math.max(0,this.score-best[this.kind])*(this.kind==="ball"?2:5);
+    if(gain){
+      best[this.kind]=this.score;
+      state.coins+=gain;
+    }
+    return gain;
+  }
 }

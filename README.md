@@ -15,6 +15,15 @@ Select Miso, click **Feed**, then hold the pet button until all three hearts fil
 
 Progress belongs to this browser and location. Use **Settings → Export Save** before moving the folder, changing browsers or clearing site data. Use **Import Save** to continue from a Kitties JSON export. The new save key is separate from the original game.
 
+## Café games
+
+Choose an awake cat. Tap the toy in the café or open its game in the top-left menu.
+
+- **Yarn Rally** unlocks when you bring out the Yarn Ball. Slide the paw with a finger, mouse or arrow keys. Catch ten returns before you miss three. Hitting the yarn off-centre changes the return angle.
+- **Teaspoon Tunes** unlocks with Café Regulars. Repeat the cat’s growing pattern by tapping the cups or pressing 1, 2 and 3. Turn on ♫ to hear the notes. The cups also light up for silent play.
+
+New personal bests pay two coins per return or five per tune, up to 20 coins per game in total. Records travel with your save. Reduced Motion slows the games.
+
 ## Lantern Bay
 
 Choose **☰ → Lantern Bay** or tap the sailboat in the 3D café. Take a cat to Gull Pier, pick a ripple and wait for a bite. Reel when the needle reaches the striped band. Use **1 / 2 / 3** to cast, **Space** to reel and **Escape** to head back. Turn on **Calm fishing** to skip the timing challenge.
