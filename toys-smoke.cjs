@@ -28,17 +28,44 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     activity.arrange(roomCats(s),true)
     paintScene()
    })
-   for(const spoon of [false,true,false]){
+   for(const spoon of [false,true,false,true]){
+    if(spoon&&!flat&&p.viewportSize().width!==390){
+      await p.setViewportSize({width:390,height:800})
+      await p.evaluate(()=>{
+        addBase(s,"Mist","female",Date.now())
+        render()
+        cancelAnimationFrame(frameId);frameId=null
+        activity.clear();activity.arrange(roomCats(s),true);paintScene()
+      })
+    }
     await p.click(spoon?"#tapSpoon":"#tapYarn",{timeout:8000})
     const result=await p.evaluate(()=>{
       const r=activity.run
       if(!r)return null
       const now=Date.now()
       const frame=ms=>{activity.frame(s,now,ms);paintScene()}
-      frame(r.spoon?spoonTap:r.contact)
-      if(r.spoon)frame(r.passes[0].at-spoonTap)
-      frame(220)
-      const moved=r.spoon?r.spoon.y>300:activity.ball[0]!==r.origin[0]
+      const until=t=>frame(t-(activity.time-r.at))
+      if(r.spoon){
+        until(spoonTap-120);until(spoonTap);until(spoonLand+100)
+        if(!(r.spoon.lift>0))throw Error("Missing spoon rebound")
+      }
+      const positions=()=>r.spoon.positions.map(({id})=>{
+        const {left,top}=document.getElementById("pet"+id).style
+        return [parseFloat(left),parseFloat(top)]
+      })
+      let planted
+      for(const pass of r.passes){
+        until(pass.at-110);until(pass.at);until(pass.at+120)
+        if(activity.swat(pass.id)!==pass)throw Error("Missing follow-through")
+        if(r.spoon){
+          planted??=positions()
+          until(pass.at+(pass===r.passes.at(-1)?410:770))
+          positions().forEach(([x,y],i)=>{
+            if(!(Math.hypot(x-planted[i][0],y-planted[i][1])<.01))throw Error("Spoon player drifted between taps")
+          })
+        }
+      }
+      const moved=r.spoon?r.spoon.y>300:activity.ballLift>0
       frame(r.duration-(activity.time-r.at)+1)
       return [!!r.spoon,moved,!activity.run,document.querySelectorAll("dialog[open]").length]
     })

@@ -155,3 +155,28 @@ export function pairGait(time,a,turn,heading){
   const step=Math.max(1-smooth((u+200)/230),smooth((u-end+35)/210))
   return {yaw,step}
 }
+
+// Local paw stroke. Raise before swinging, then sweep through at toy height.
+// The tabletop cat jumps from the side so the visitor's seat stays clear.
+export function batPose(beat,dir,spoon,table,scale){
+  const yaw=dir*(table?1.98:1.04)
+  const side=-dir
+  const forward=.424+.36*beat.reach+.107*beat.follow-.13*beat.raise
+  const high=table?.25:spoon?.145:Math.max(.18,Math.min(.43,.35/scale))
+  const height=.145+.35*beat.raise+(high-.145)*beat.reach+.09*beat.follow
+  const reach=.784*scale+(spoon?0:.32)
+  return {
+    side,yaw,forward,height,weight:beat.focus,
+    dx:Math.sin(yaw)*reach+Math.cos(yaw)*side*.24*scale,
+    dz:Math.cos(yaw)*reach-Math.sin(yaw)*side*.24*scale
+  }
+}
+export function tablePounce(ms,scale){
+  const rise=unit(1+ms/385),fall=unit(ms/395)
+  const air=(1-(1-rise)**2)*(1-fall**2)
+  return {
+    lift:air*((1.43-.072)/scale-.25),
+    reach:smooth(rise)*smooth(1-fall),
+    brace:bell(ms,-640,-455,-410,-285)+bell(ms,300,405,430,635)
+  }
+}

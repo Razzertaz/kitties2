@@ -126,4 +126,4 @@ Garden assignments and nursery entries refer to existing cat IDs and reserve the
 
 A seeded draw from the café seed and cat ID selects a stable personality for every cat. It is independent of family, coat, name and breeding odds. Shiny cats also have a coat-specific gesture.
 
-The room animation clock drives greetings, grooming, napping, tag and solo gestures. Care and calls can interrupt the choreography. Reduced Motion supports stationary introductions. Cat voices and purring are synthesized locally and can be enabled separately from the music for the current session.
+The room animation clock drives greetings, grooming, napping, tag and solo gestures. Care and calls can interrupt the choreography. Reduced Motion disables spontaneous greetings. Cat voices and purring are synthesized locally and can be enabled separately from the music for the current session.

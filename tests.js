@@ -1030,6 +1030,34 @@ test("Zoomies, skipped play, startle and cooldown",()=>{
   late.frame(s,clock+29000,3000);
   expect(!late.run);
 });
+test("Spoon players hold their ground through all four taps and return home once",()=>{
+  const s=bigCafe(3),room=new RoomActivity(()=>.33);
+  s.owned.push("regulars");room.arrange(roomCats(s),true);
+  room.tapToy(s,clock,"spoon");
+  const {passes,spoon,duration}=room.run;
+  equal(passes.length,4);
+  const at=t=>room.frame(s,clock+t,t-room.time);
+  for(let t=passes[0].at-200;t<=passes.at(-1).at+400;t+=25){
+    at(t);
+    for(const p of spoon.positions)equal(room.position(byId(s,p.id),clock+t),p.spot);
+    const tap=passes.find(p=>p.at===t);
+    if(tap)equal([spoon.x,spoon.y],[tap.from[0]*9.6,tap.from[1]*5.7]);
+  }
+  at(duration);
+  for(const p of spoon.positions)equal(room.position(byId(s,p.id),clock+duration),home(byId(s,p.id),clock+duration,true));
+});
+test("A yarn pass goes to the receiver’s side of the room",()=>{
+  const s=fresh();
+  for(const x of [36,64]){
+    const room=new RoomActivity(()=>.5);
+    room.ball=[x,115];
+    room.play(s.cats,clock,true);
+    const [first,second]=room.run.passes;
+    equal(first.id,x<50?1:2);
+    expect(Math.abs(second.start[0]-second.from[0])<9);
+    expect(Math.abs(second.start[1]-second.from[1])<=10);
+  }
+});
 test("A kitten knocks down a teaspoon and watches two cats pass it under the table",()=>{
   const s=bigCafe(4),room=new RoomActivity(()=>0);
   action(s,"buy",{key:"regulars"});
@@ -1481,10 +1509,12 @@ test("Yarn passes reach distinct awake cats and land without changing care",()=>
     equal(room.ball,p.from);
     equal(room.swat(p.id),p);
     room.frame(s,clock,200);
-    expect(room.ball[1]<Math.max(p.from[1],p.to[1]));
+    expect(room.ballLift>0);
+    expect(room.ball[1]>=Math.min(p.from[1],p.to[1])&&room.ball[1]<=Math.max(p.from[1],p.to[1]));
   }
   room.frame(s,clock,2000);
   equal(room.ball,passes.at(-1).to);
+  equal(room.ballLift,0);
   expect(!room.run);
   equal(JSON.stringify(s),original);
   room.play(s.cats,clock,true,false,null,true);

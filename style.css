@@ -345,13 +345,13 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 .pet.habit2 .prop {inset:83% 5% 1%;background:#65ac9e;border-radius:48%;border:2px solid #366962;z-index:-1}
 .pet.habit2.habit .foot+.foot {transform:translateY(-5px)}
 .pet.startled .eye {transform:scale(1.2);animation:none}
-.pet.pawing .foot+.foot {transform-origin:100px 137px;transform:rotate(-60deg)}
+.pet.pawing .foot+.foot {transform-origin:100px 137px;transform:rotate(var(--bat,-60deg))}
 .pet.watching {z-index:177!important}
 .pet.watching .cat {transform-origin:50% 90%;transform:rotate(calc(var(--gaze) * 7deg))}
 .pet.watching .eye {translate:calc(var(--gaze) * -3px) 4px}
 .pet.watching .tail {animation:proudTail .8s ease-in-out infinite alternate}
 .pet.spoon-kitten .nameTag {display:none}
-.pet.spoon-kitten.pawing .foot+.foot {transform:translate(8px,6px) rotate(-60deg)}
+.pet.spoon-kitten.pawing .foot+.foot {transform:translate(8px,6px) rotate(var(--bat,-60deg))}
 @keyframes proudTail {to {transform:rotate(-12deg)}}
 .pet.crouch .cat {transform-origin:50% 92%;transform:scale(1.09,.79)}
 .pet.running .cat {animation:bound .24s ease-in-out infinite alternate;transform-origin:50% 90%}
