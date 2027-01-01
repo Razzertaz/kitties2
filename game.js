@@ -500,6 +500,8 @@ function decode(raw,now=Date.now()) {
       data.bredGenes??=[...new Set(born.map(c=>c.g.join(" ")))];
     }
     if(data.bredGoals===undefined) data.bredGoals=[];
+    // Keep the v6 field for compatibility, but retire the old toggle on load and import.
+    if(data.reduced===true)data.reduced=false;
     return validGame(data,now)?data:null;
   } catch { return null; }
 }
@@ -968,7 +970,6 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specia
       if(!s.owned.includes("ball") || !natural(id) || id>=availableColors(s)) return null;
       s.ballColor=id;
       break;
-    case "motion": s.reduced=!s.reduced; break;
     case "hints": s.hints=!s.hints; break;
     default: return null;
   }

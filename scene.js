@@ -863,8 +863,33 @@ function paintScene() {
     }
   }
 }
+const graphicsProfiles={
+  Performance:{fps:30,pixels:1000000,shadow:0},
+  Balanced:{fps:60,pixels:2350000,shadow:1024},
+  High:{fps:Infinity,pixels:4150000,shadow:1536}
+};
+let graphics="Balanced",lastInput=0,nextSceneTime=0;
+function wakeScene(){
+  const now=performance.now();
+  if(now-lastInput>=15000)nextSceneTime=0;
+  lastInput=now;
+}
+function sceneRate(profile,idle){
+  return idle?30:graphicsProfiles[profile].fps;
+}
+// Carry fractional frame time forward on displays that don't divide evenly
+// into the target rate. Never replay a backlog after a stall.
+function nextSceneDeadline(time,deadline,fps){
+  const interval=1000/fps;
+  return (time-deadline<interval?deadline:time)+interval;
+}
 function animateScene(time) {
   frameId=null;
+  if(time+.5<nextSceneTime){
+    frameId=requestAnimationFrame(animateScene);
+    return;
+  }
+  nextSceneTime=nextSceneDeadline(time,nextSceneTime,sceneRate(graphics,time-lastInput>=15000));
   if(prizeFlight){
     // Keep the cabinet still and leave the frame budget to the trophy overlay.
     lastFrame=null;

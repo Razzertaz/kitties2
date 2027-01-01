@@ -1,10 +1,8 @@
-const {chromium}=require("playwright-core")
+const {url,newPage,run}=require("./smoke-browser.cjs")
 const assert=require("node:assert/strict")
-const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname+"/index.html").href
-;(async()=>{
- const b=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]})
- try{
-  const p=await b.newPage({viewport:{width:720,height:520}})
+
+async function living(browser){
+  const p=await newPage(browser,{width:720,height:520})
   const errors=[]
   p.on('pageerror',e=>{errors.push(e);console.log(String(e),e.stack?.slice(0,320))})
   await p.goto(url)
@@ -41,6 +39,15 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
   await p.setViewportSize({width:320,height:680})
   assert(await p.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1))
   await p.evaluate(()=>openPanel("settings"))
+  assert.equal(await p.locator('[data-action="motion"]').count(),0)
+  assert.equal(await p.inputValue("#graphics"),"Balanced")
+  await p.selectOption("#graphics","Performance")
+  assert(await p.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1))
+  await p.reload()
+  await p.evaluate(()=>openPanel("settings"))
+  assert.equal(await p.inputValue("#graphics"),"Performance")
+  await p.selectOption("#graphics","High")
+  await p.selectOption("#graphics","Balanced")
   await p.click('[data-action="voices"]')
   assert(await p.evaluate(()=>jukebox.voices()))
   await p.evaluate(()=>{jukebox.voice(s.cats[0],true);panel.close()})
@@ -65,5 +72,7 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
   })
   assert.deepEqual(errors,[])
   console.log("Living Cats interactions, voices, profile, narrow layout and reload passed")
- }finally{await b.close()}
-})()
+}
+
+module.exports={living}
+if(require.main===module)run(Object.values(module.exports))

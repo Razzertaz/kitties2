@@ -1,12 +1,10 @@
-// Verify projected hit areas in isolated Edge, including the crowded endgame layout.
-const {chromium}=require("playwright-core")
+// Verify projected hit areas in an isolated browser, including the crowded endgame layout.
+const {url,newPage,run}=require("./smoke-browser.cjs")
 const assert=require("node:assert/strict")
-const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname+"/index.html").href
 const sizes=[[320,800],[390,844],[560,770],[780,780],[1050,760],[844,390],[640,320],[1080,360],[1440,600]]
-;(async()=>{
- const b=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]})
- try{
-  const p=await b.newPage()
+
+async function layout(browser){
+  const p=await newPage(browser)
   const errors=[]
   p.on("pageerror",e=>errors.push(String(e)))
   await p.goto(url)
@@ -43,5 +41,7 @@ const sizes=[[320,800],[390,844],[560,770],[780,780],[1050,760],[844,390],[640,3
     console.log(area,JSON.stringify(errors))
   }
   assert.deepEqual(errors,[])
- }finally{await b.close()}
-})()
+}
+
+module.exports={layout}
+if(require.main===module)run(Object.values(module.exports))

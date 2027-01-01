@@ -21,8 +21,6 @@ scene.add(keyLight)
 if(renderer){
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
-  sun.castShadow=true
-  sun.shadow.mapSize.set(1536,1536)
   Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-9,top:9,near:.1,far:30})
   sun.shadow.normalBias=.018
   sun.shadow.bias=-.0002
@@ -961,6 +959,19 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
 
 const models=new Map()
 let zoom=0,spin=0,focus=false,previous=0,w=0,h=0
+let pixelBudget=2350000
+function setGraphics({pixels,shadow}){
+  pixelBudget=pixels
+  // Three.js allocates the shadow target lazily. Release the old size first.
+  sun.shadow.map?.dispose()
+  sun.shadow.map=null
+  sun.castShadow=shadow>0
+  if(shadow)sun.shadow.mapSize.set(shadow,shadow)
+  if(w&&h)sizeCanvas()
+}
+function sizeCanvas(){
+  renderer.setDrawingBufferSize(w,h,Math.min(2,devicePixelRatio,Math.sqrt(pixelBudget/(w*h))))
+}
 let manualX=null,drag=null,range=0,lastSelected=null,nextWalk=7600
 const floor=new T.Plane(new T.Vector3(0,1,0),-.07)
 const ray=new T.Raycaster()
@@ -1033,8 +1044,7 @@ function frame(s,cats,selected,activity,now){
   const resized=width!==w||height!==h||!framing||camera.right!==framing.right
   if(resized){
     w=width;h=height
-    renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2350000/(w*h))))
-    renderer.setSize(w,h,false)
+    sizeCanvas()
     setNear(false)
   }
   if(layoutChanged||barHeight!==$('profile').offsetHeight)layoutCafe(w,h)
@@ -1337,7 +1347,7 @@ if(renderer){
   })
   area.addEventListener('pointerleave',()=>cursor=0)
   document.body.classList.add('engine')
-  window.harbor3D={trophyPoint,preview,frame,drawGarden,leaveGarden,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
+  window.harbor3D={setGraphics,trophyPoint,preview,frame,drawGarden,leaveGarden,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
 }
 
 // Rose Garden. Reuse the café renderer, rigs and lighting materials.
@@ -1603,8 +1613,7 @@ function drawGarden(view,cats,pairs,nursery,s,time){
   if(canvas.parentElement!==view)view.replaceChildren(canvas)
   if(width!==w||height!==h){
     w=width;h=height
-    renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2350000/(w*h))))
-    renderer.setSize(w,h,false)
+    sizeCanvas()
   }
   glasshouse.draw(cats,pairs,s,time,w,h,layout)
 }

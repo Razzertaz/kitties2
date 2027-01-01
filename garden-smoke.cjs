@@ -1,16 +1,15 @@
 // Isolated endgame café. No browser profile or player saves are used.
-const {chromium}=require("playwright-core")
+const {url,newPage,run}=require("./smoke-browser.cjs")
 const assert=require("node:assert/strict")
-const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname+"/index.html").href
-;(async()=>{
-  const browser=await chromium.launch({channel:"msedge",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]})
-  try{
-    const p=await browser.newPage({viewport:{width:1080,height:720}})
+
+async function garden(browser){
+    const p=await newPage(browser,{width:1080,height:720})
     const errors=[]
     p.on("pageerror",e=>{errors.push(e);console.log(String(e))})
     p.on("console",m=>{if(m.type()==="error")errors.push(m.text())})
     const click=a=>p.locator('[data-action="'+a+'"]:visible').last().click()
     const fit=async()=>assert(await p.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1),await p.evaluate(()=>[panel.scrollWidth,panel.clientWidth].join("/")))
+    await p.clock.install()
     await p.goto(url)
     await click("shop")
     await click("shopTab garden")
@@ -56,7 +55,11 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
       render()
     })
     await click("rose pause")
-    await p.waitForFunction(()=>s.garden.born===1,null,{timeout:48000})
+    // Run every 500 ms game tick without drawing 30 seconds of idle frames.
+    await p.evaluate(()=>{cancelAnimationFrame(frameId);frameId=null})
+    await p.clock.runFor(31000)
+    assert.equal(await p.evaluate(()=>s.garden.born),1)
+    await p.evaluate(()=>startScene())
     await click("rose toggle")
     await p.waitForSelector("#roseCat3")
     await click("rose tab nursery")
@@ -75,5 +78,7 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     assert(await p.evaluate(()=>validGame(s)&&s.garden.nursery.length===0&&s.cats.length===3))
     assert.deepEqual(errors,[])
     console.log("Rose Garden unlock, upgrades, timer, nursery, mobile and save passed")
-  }finally{await browser.close()}
-})()
+}
+
+module.exports={garden}
+if(require.main===module)run(Object.values(module.exports))

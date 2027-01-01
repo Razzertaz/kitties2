@@ -12,6 +12,11 @@ function equal(actual,expected) {
   expect(JSON.stringify(actual)===JSON.stringify(expected),JSON.stringify(actual)+" ≠ "+JSON.stringify(expected));
 }
 function fresh() { return newGame(clock,77); }
+test("Loading a save retires the motion toggle without changing progress",()=>{
+  const s=fresh();
+  equal(decode(JSON.stringify({...s,reduced:true}),clock),s);
+  equal(decode(JSON.stringify({...s,reduced:"invalid"}),clock),null);
+});
 function action(s,type,options={},now=clock,random=()=>.75,sex=()=>.75,special=()=>.75) {
   return act(s,{type,...options},now,random,sex,special);
 }

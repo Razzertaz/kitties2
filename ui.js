@@ -20,6 +20,16 @@ const heading=(title,body,id="heading")=>`<div class="dialogHead"><h2 id="${id}"
 const panel=$("panel"),detail=$("detail"),confirmBox=$("confirm");
 let storage;
 try { storage=window.localStorage; } catch { storage=null; }
+const graphicsKey=cafeSaveKey+".graphics";
+try {
+  const saved=storage?.getItem(graphicsKey);
+  if(Object.hasOwn(graphicsProfiles,saved))graphics=saved;
+} catch { /* Use the default when storage is unavailable. */ }
+window.harbor3D?.setGraphics(graphicsProfiles[graphics]);
+wakeScene();
+for(const event of ["pointerdown","pointermove","keydown","wheel","visibilitychange"]){
+  document.addEventListener(event,wakeScene,{capture:true,passive:true});
+}
 let {state:s,blocked,damaged}=loadGame(storage);
 let selected=roomCats(s)[0]?.id, pair=[], wanted=1;
 let screen="",color=0,onlyMissing=false,showColorpoint=false,showSpecial=false,showCarriers=false,guestTab=0,birth=[],birthIndex=0;
@@ -970,7 +980,9 @@ function settings() {
     <p>Select a cat, then open its profile from the bottom bar to view genes, move rooms or find a home.</p>
     ${window.harbor3D?"<p>Tap the floor to call your cat. Hold any cat to pet it. Tap your coins to open the shop. Drag on a narrow screen for a closer view. Tap Fit to see the whole café again. Drag in Portrait to rotate. The corner button hides the controls. Tap it again or press Escape to return.</p>":""}</details>
     <div class="product"><strong>Cat sounds</strong>${btn("voices",jukebox.voices()?"On ✓":"Off")}</div>
-    <div class="product"><strong>Reduced Motion</strong>${btn("motion",s.reduced?"On ✓":"Off")}</div>
+    ${window.harbor3D?`<div class="product"><label for="graphics"><strong>Graphics</strong>
+      <small>30 FPS after 15s idle</small></label>
+      <select id="graphics">${Object.entries(graphicsProfiles).map(([name,{fps}])=>`<option value="${name}" ${name===graphics?"selected":""}>${name} · ${Number.isFinite(fps)?fps+" FPS":"Display rate"}</option>`).join("")}</select></div>`:""}
     <div class="product"><strong>Breeding Hints</strong>${btn("hints",s.hints?"On ✓":"Off")}</div>
     <h3>Save your café</h3><div class="actions">${btn("export","Export Save")}${btn("import","Import Save")}
     ${damaged!==undefined?btn("backup","Download original"):""}</div><h3>Start over</h3>${btn("reset","New Game","danger")}`);
@@ -1178,8 +1190,8 @@ function dispatch(action,petHold=false) {
   if(!result) return false;
   const {type,id,key,guest,step}=action;
   if(type==="care"||type==="breed") jukebox.cue(key||type);
-  if(!["room","move","moveCats","hints","motion","ball","ballColor","sky","decorate","journal","forget","rail"].includes(type)) bestCache=null;
-  if(["room","move","moveCats","adopt","motion","ball"].includes(type)) {
+  if(!["room","move","moveCats","hints","ball","ballColor","sky","decorate","journal","forget","rail"].includes(type)) bestCache=null;
+  if(["room","move","moveCats","adopt","ball"].includes(type)) {
     cancelPet();
     stopScene();
   }
@@ -1432,6 +1444,13 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const input=e.target;
+  if(input.id==="graphics"&&Object.hasOwn(graphicsProfiles,input.value)){
+    graphics=input.value;
+    harbor3D.setGraphics(graphicsProfiles[graphics]);
+    paintScene();
+    try { storage?.setItem(graphicsKey,graphics); } catch { /* Session only. */ }
+    return;
+  }
   if(input.id==="albumColor"){color=Number(input.value);albumPage=-1;renderPanel();}
   if(input.id==="sortCats"){sortCats=input.value;catPage=0;renderPanel();}
   if(input.id==="bulkRoom") {moveRoom=Number(input.value);renderPanel();}
@@ -1657,7 +1676,7 @@ document.addEventListener("click",event=>{
       askName(c);
       break;
     }
-    case "motion": case "hints": case "decorate": case "ball": case "ballColor": case "kit": case "sky":
+    case "hints": case "decorate": case "ball": case "ballColor": case "kit": case "sky":
     case "lockCat": case "forget": case "rail": dispatch({type,key,id});break;
     case "sell": {
       const c=byId(s,id);

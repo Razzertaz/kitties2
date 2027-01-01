@@ -18,6 +18,26 @@ function poseTest(name,check) {
   try { check(); results.push({name,ok:true}); }
   catch(error) { results.push({name,ok:false,error:error.message}); }
 }
+poseTest("Scene pacing follows graphics and idle settings without drift",()=>{
+  const rate=vm.runInContext("sceneRate",context);
+  const next=vm.runInContext("nextSceneDeadline",context);
+  assert.equal(rate("High",false),Infinity);
+  assert.equal(rate("High",true),30);
+  assert.equal(rate("Performance",false),30);
+  assert.equal(rate("Balanced",false),60);
+  assert.equal(rate("Balanced",true),30);
+  for(const hz of [60,90,144,175])for(const fps of [30,60]){
+    let deadline=0,count=0;
+    for(let i=0;i<5*hz;i++){
+      const time=i*1000/hz;
+      if(time+.5<deadline)continue;
+      deadline=next(time,deadline,fps);
+      count++;
+    }
+    assert.equal(count,5*fps);
+    assert.equal(next(9000,deadline,fps),9000+1000/fps);
+  }
+});
 poseTest("Sleeping heads ignore the pointer and idle animation",()=>{
   const angles=(sleep,x,t)=>headAngles(sleep,Number(sleep),0,x,0,t,false,false,false);
   assert.deepEqual(angles(true,-8,0),angles(true,8,7));

@@ -10,6 +10,7 @@ Select Pip, click **Feed**, then hold the pet button until all three hearts fill
 
 - Tap the name in the bottom bar to manage a cat. Use the arrows to switch cats.
 - Open the top-left menu for the album, shop, room controls, music and settings. Tap the coin balance to jump straight to the shop.
+- In **Settings → Graphics**, Balanced targets 60 FPS. Performance caps the scene at 30 FPS, lowers resolution and keeps only simple contact shadows. High follows the display refresh rate and uses sharper shadows. This preference stays in your browser. After 15 seconds without input the scene drops to 30 FPS until you interact again.
 - Buy Harbor Bunting, Brass Bell, Golden Guardian and Lantern Night in **Shop → Décor**. Select **Lantern Night** in **Cosmetics** to switch on the paper lanterns and evening sky together.
 - Unlock **Coat Finder** in **Shop → Café Helpers** for 300 coins after collecting 20 coat photos. In Breeding, turn on hints and clear any goal to use **Find best pair for new coats**.
 - Find coffee and the Café Care Kit in **Shop → Café Helpers**. The kit adds **Care for All** beside the coin balance and still counts toward Harbor Projects. Buy the Window Bench and additional rooms in **Shop → Rooms**.
@@ -38,7 +39,7 @@ Tap the cup in an achievement banner to place it in the wooden cabinet on the ri
 
 Café Regulars take turns. Each cat walks to the guest caring for it, eats and receives pets at that seat, then returns home. Three regulars take turns every 20 seconds, every 10 seconds with coffee or about every 3.3 seconds with espresso. Freshly Brewed Coffee opens the coffee bar and adds cups to the table and Double Espresso upgrades them to teal cups. The teaspoon is available as soon as the first regular arrives.
 
-Tap the **Yarn Ball** on the floor or the **teaspoon** on the Café Regulars’ table. Awake cats play right in the room. One cat can knock the spoon down, a second can bat it away and a third can return it. Reduced Motion uses a stationary paw gesture.
+Tap the **Yarn Ball** on the floor or the **teaspoon** on the Café Regulars’ table. Awake cats play right in the room. One cat can knock the spoon down, a second can bat it away and a third can return it.
 
 With **Breeding Hints** on, the café menu checks current shop cats for alleles missing from your entire café after the first litter or when you set a goal. A goal narrows suggestions to required alleles. Tap the shop shortcut to see the highlighted cat before buying.
 
@@ -70,7 +71,24 @@ Tap a name in the garden to care for a guest. The nursery keeps garden kittens s
 
 ## Development
 
-The runtime bundle and fonts are included under assets. Use Node.js 24 and npm ci for development. Run npm run build after editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs, npm test for game rules, npm run smoke for isolated headless Edge integration tests, npm run test:layout for viewport checks and node preview.cjs for the sample render. The separate tests.html page includes the illustrated coat catalog.
+The runtime bundle and fonts are included under assets. Use Node.js 24 and `npm ci` for development. Run `npm run build` after editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs. Use `node preview.cjs` with Edge for the sample render. The separate tests.html page includes the illustrated coat catalog.
+
+### Tests
+
+| Command | Coverage |
+| --- | --- |
+| `npm test` | Game rules, motion and framing in Node, without a browser |
+| `npm run smoke:2d` | Quick browser check of illustrated trophies, guest missions and toys with WebGL disabled |
+| `npm run smoke` | All integration checks, including 3D, the 2D cases above and the full-size PNG export |
+| `npm run test:layout` | Café and garden hit targets at nine viewport sizes |
+
+Playwright runs headless with one browser and a fresh context per case. Windows uses installed Edge. Other platforms use Playwright's Chromium headless shell. To install it on a supported Linux host after `npm ci`, run `npx playwright-core install --with-deps --only-shell chromium`. Installing system dependencies may require administrator access. Set `CAFE_TEST_BROWSER=chromium` to use the shell on Windows too, after running `npx playwright-core install --only-shell chromium`.
+
+The 3D checks use [SwiftShader](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md) on the CPU and need no dedicated GPU. By default they halve the scene's rendering width and height, disable WebGL antialiasing and pace the continuous scene loop to about three frames per second. CSS viewport sizes and explicit scene updates are unchanged. Windows also tries to restrict the test browser's GPU process to three logical processors. On Linux you can restrict the entire run with `taskset -c 0-2 npm run smoke` if CPUs 0–2 are available.
+
+Set `CAFE_TEST_FULL=1` for the original rendering quality and frame rate without the Windows processor limit. Set `CAFE_TEST_URL` only for a trusted build. The default is the local index.html.
+
+### Publishing
 
 GitHub Pages publishes the checked-in runtime from main after tests pass. Include the rebuilt assets/harbor.js when editing harbor.js, framing.mjs, coats.mjs, garden-pose.mjs or pose.mjs.
 
