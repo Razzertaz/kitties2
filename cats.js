@@ -372,8 +372,12 @@ function cafe(s) {
   if(s.active.includes("plant")) scene+=plant(890,96);
   scene+=plant(68,86);
   if(harborView(s)==="golden") scene+=path("M236 335L127 553H250L320 335ZM702 345L510 566H637L781 356Z","#74304a35");
-  if(s.active.includes("cozy")) scene+=oval(475,333,91,36,"#bd7368")+oval(475,326,81,27,"#fae2bc")+
-    (s.active.includes("blanket")?rect(422,318,108,33,"#79afa2",10):"");
+  if(s.active.includes("cozy")){
+    // The curled portrait rests in the lower half of its square.
+    const x=cozyCorner[0]*9.6,y=cozyCorner[1]*5.7+46;
+    scene+=oval(x,y+7,91,36,"#bd7368")+oval(x,y,81,27,"#fae2bc")+
+      (s.active.includes("blanket")?rect(x-54,y-8,108,33,"#79afa2",10):"");
+  }
   scene+=furniture(s.currentRoom);
   if(s.rail.length) {
     scene+=rect(351,18,256,7,"#754442",3);

@@ -54,7 +54,8 @@ const previewTools=previewId && (()=>{
     const options=choices.map(([key,name])=>`<option value="${key}">${escapeText(name)}</option>`).join("");
     showDialog(detail,heading("Developer tools",`
       <p>${previewId.toUpperCase()} · Using a shortcut makes this save preview-only. Export it first to keep a clean copy.</p>
-      <div class="actions">${price(s.coins)} · ${total(s)} / ${fields.length} photos · ${s.roomCount} / 10 rooms</div>
+      <div class="actions">${price(s.coins)} · ${total(s)} / ${fields.length} photos · ${s.roomCount} / 10 rooms
+        ${s.garden?" · Nursery "+s.garden.nursery.length+"/"+Garden.nurseryCapacity(s):""}</div>
       <h3>Unlock a feature</h3>
       <small>Includes required upgrades and photos. Keeps your coin balance.</small>
       <div class="actions">

@@ -27,7 +27,7 @@ async function garden(browser){
         if(total(s)>=120)break
         if(!s.album[id])s.album[id]={name:"Clover",at:Date.now(),g:targets[id].map((v,i)=>v?.[0]||variants[i][0])}
       }
-      s.coins=30000
+      s.coins=36000
       finish(s,Date.now());render()
       return validGame(s)
     }))
@@ -42,6 +42,12 @@ async function garden(browser){
     await click("rose tab shop")
     await fit()
     assert.match(await p.locator(".roseBanner").innerText(),/15%/)
+    assert.match(await p.locator(".roseBanner").innerText(),/0\/4 beds/)
+    assert(await p.locator('[data-action="buy nursery12"]').isDisabled())
+    await click("buy nursery8")
+    assert.match(await p.locator(".roseBanner").innerText(),/0\/8 beds/)
+    await click("buy nursery12")
+    assert.match(await p.locator(".roseBanner").innerText(),/0\/12 beds/)
     for(const key of ["extension","fountain","pavilion","matchmaker"])await click("buy "+key)
     assert.match(await p.locator(".roseBanner").innerText(),/12 adults[\s\S]*25%/)
     await p.keyboard.press("Escape")
@@ -64,8 +70,15 @@ async function garden(browser){
     await p.waitForSelector("#roseCat3")
     await click("rose tab nursery")
     await fit()
+    assert.match(await p.locator("#panel").innerText(),/Nursery 1\/12/)
+    assert.equal(await p.locator("#pet3").count(),0)
     await p.reload()
     assert.deepEqual(await p.evaluate(()=>[s.garden.members,s.garden.nursery,s.garden.born,s.coins]),[[1,2],[3],1,1500])
+    assert.equal(await p.locator("#pet3").count(),0)
+    await p.click("#openMenu")
+    await click("cats")
+    assert.match(await p.locator(".listMeta").innerText(),/2 of 2 cats/)
+    await p.keyboard.press("Escape")
     await p.click("#openMenu")
     assert.match(await p.locator("#gardenDoor").innerText(),/Rose Garden/)
     await p.click("#gardenDoor")
@@ -75,6 +88,7 @@ async function garden(browser){
     await p.keyboard.press("Escape")
     await click("rose home")
     await p.waitForSelector("#view canvas")
+    await p.waitForSelector("#pet3")
     assert(await p.evaluate(()=>validGame(s)&&s.garden.nursery.length===0&&s.cats.length===3))
     assert.deepEqual(errors,[])
     console.log("Rose Garden unlock, upgrades, timer, nursery, mobile and save passed")

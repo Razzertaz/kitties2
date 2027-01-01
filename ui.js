@@ -118,8 +118,8 @@ function renderHeader() {
     <button id="careKitButton" data-action="kit" aria-label="Care for all cats" title="Café Care Kit · Care for all cats" hidden disabled>${paw("#ffdd85")}<span>Care for All</span></button>`;
   const tipMenu=renderGuestTips();
   $("gardenDoor").hidden=!s.garden;
-  if(s.garden)$("gardenDoor").textContent="Rose Garden · "+s.garden.members.length+"/"+Garden.capacity(s)+(s.garden.nursery.length?" · Nursery "+s.garden.nursery.length:"");
-  const menu=[["cats","My Cats","cats",s.cats.length+" / "+capacity(s)],["breed","Breeding","love"],
+  if(s.garden)$("gardenDoor").textContent="Rose Garden · "+s.garden.members.length+"/"+Garden.capacity(s)+" · Nursery "+s.garden.nursery.length+"/"+Garden.nurseryCapacity(s);
+  const menu=[["cats","My Cats","cats",cafeCount(s)+" / "+capacity(s)],["breed","Breeding","love"],
     ["album","Album","album",count+" / "+fields.length],["guests","Guests","guests"],
     ["shop","Shop","shop"],["cosmetics","Cosmetics","cosmetics"],
     ["awards","Awards",complete?"medal":"award",Object.keys(s.awards).length+" / "+achievements.length],
@@ -319,12 +319,12 @@ function advice() {
       copy=escapeText(tip.text);
       action=tip.type==="brush"?btn("shop","View in Shop"):btn(tip.type==="won"?"album":"breed",tip.type==="won"?"Album":"Breeding ›");
   } else {
-    const queue=s.cats.filter(missingCare);
+    const queue=cafeCats(s).filter(missingCare);
     const next=queue.find(c=>c!==current && !activity.busy(c.id,now)) || queue.find(c=>c!==current);
     if(queue.length){
       title="Café care";
       copy=queue.length+" "+(queue.length===1?"cat needs":"cats need")+" care";
-      progress=`<progress aria-label="Cats cared for" value="${s.cats.length-queue.length}" max="${s.cats.length}"></progress>`;
+      progress=`<progress aria-label="Cats cared for" value="${cafeCount(s)-queue.length}" max="${cafeCount(s)}"></progress>`;
       if(next)action=btn("cat "+next.id,"Next cat ›");
     }else{
       title="All cats cared for";
@@ -474,7 +474,7 @@ function catList() {
     ${selectFilter("sex",[["","All sexes"],["male","Male"],["female","Female"]])}
     <select id="sortCats" aria-label="Sort cats">${[["seat","By room"],["name","Name A–Z"],["new","Newest first"],["price","Best offers first"],["care","Needs care first"],["special","Special first"]].map(([value,label])=>`<option value="${value}" ${value===sortCats?"selected":""}>${label}</option>`).join("")}</select>
     ${btn("genes","Gene Filters","",false,'aria-expanded="'+expanded+'"')}${filtersText?btn("clearGenes","Clear genes"):""}${btn("clearAll","Reset")}</div>
-    ${expanded?geneControls:""}<div class="listMeta"><strong>${list.length} of ${s.cats.length} cats${filtersText?" · "+filtersText:""}</strong>${btn("catGenes",showAllGenes?"Simple cards":"Show genes")}</div>
+    ${expanded?geneControls:""}<div class="listMeta"><strong>${list.length} of ${cafeCount(s)} cats${filtersText?" · "+filtersText:""}</strong>${btn("catGenes",showAllGenes?"Simple cards":"Show genes")}</div>
     ${moveControls}
     ${pages("catPage",catPage,list.length)}
     <div class="grid cats">${list.slice(catPage*12,catPage*12+12).map(c=>{
@@ -561,7 +561,7 @@ function showPhoto(id) {
 
 function recommendation() {
   if(!s.hints || s.target===null) return null;
-  if(!bestCache) bestCache=bestPair(s.cats,s.target);
+  if(!bestCache) bestCache=bestPair(cafeCats(s),s.target);
   return bestCache;
 }
 function orangeHint(id) {
@@ -580,7 +580,7 @@ function guide() {
     if(i===5) hint=`<p><strong>Orange inheritance</strong> · ${geneCopy(orangeHint(s.target))}</p>`;
     else {
       const alleles=allowed.length===1?[...new Set(allowed[0])].map(geneToken).join(" and "):geneToken(allowed[0][0]);
-      const carriers=s.cats.filter(c=>[...allowed[0]].some(allele=>c.g[i].includes(allele)));
+      const carriers=cafeCats(s).filter(c=>[...allowed[0]].some(allele=>c.g[i].includes(allele)));
       const sources=Object.keys(bases).filter(k=>[...allowed[0]].some(allele=>shopGenes(s,k)[i].includes(allele)));
       hint=`<p>First barrier · ${geneNames[i]}. Look for ${alleles}. The kitten needs ${allowed.map(geneToken).join(" or ")}.
         ${sources.length?"Try "+sources.join(" or ")+".":""}</p>
@@ -597,7 +597,7 @@ function journal() {
   if(!s.owned.includes("journal")) return "";
   return `<h3>Pair Journal</h3>${btn("journal","Save Pair","",s.journal.length>=3)}
     ${s.journal.map(([a,b],i)=>{
-      const cats=[byId(s,a),byId(s,b)];
+      const cats=[byId(s,a),byId(s,b)].map(c=>c&&inCafe(c)?c:null);
       const unavailable=!!pairError(s,...cats,Date.now(),false);
       return `<div class="product">${btn("recall "+i,cats.map(c=>c?catLabel(c):"Moved out").join(" & ")+(unavailable?" · Unavailable":""),"",unavailable)}
         ${btn("forget "+i,"Remove")}</div>`;
@@ -789,7 +789,7 @@ function cosmetics() {
   const rail=options.rail?`<div class="product"><strong>Postcard Rail</strong>${btn("archive","Manage Postcards")}</div>`:"";
   const wardrobe=options.accessories.length?`<h3>Accessories</h3>
     ${options.accessories.map(key=>{
-      const cat=s.cats.find(c=>c.wear===key);
+      const cat=s.cats.find(c=>inCafe(c)&&c.wear===key);
       return '<div class="product"><strong>'+items[key][0]+'</strong>'+(cat?label(cat):"Not worn")+'</div>';
     }).join("")}
     ${byId(s,selected)?btn("passport","Dress "+label(byId(s,selected))):""}`:"";
@@ -861,7 +861,7 @@ function renderGuestTips(){
 // Both views use the same current wish, eligibility rules and prices.
 function guestRequest(guest,now) {
   const g=s.guests[guest],step=steps(s,guest),wish=g.requests[step];
-  const cats=s.cats.filter(c=>matches(c,wish)).map(c=>({
+  const cats=cafeCats(s).filter(c=>matches(c,wish)).map(c=>({
     c,pay:guestPay(c,step),error:adoptionError(s,c,now)
   })).sort((a,b)=>Number(!!a.error)-Number(!!b.error)||b.pay-a.pay);
   return {guest,g,step,wish,cats,available:cats.filter(o=>!o.error)};
@@ -924,7 +924,7 @@ function guestPage() {
   }
   const {guest,g,step,wish,cats:matched}=guestRequest(active[guestTab],Date.now());
   const offersById=new Map(matched.map(o=>[o.c.id,o]));
-  const cats=[...matched.map(o=>o.c),...s.cats.filter(c=>!offersById.has(c.id))];
+  const cats=[...matched.map(o=>o.c),...cafeCats(s).filter(c=>!offersById.has(c.id))];
   guestPageIndex=Math.min(guestPageIndex,Math.ceil(cats.length/12)-1);
   return heading("Guests",tabs+`<h3>${label(g)} · ${g.job}</h3><p>${wish} · ${rewards[step]} coins + rarity bonus · Born in the café</p>
     ${guestTab<regularCount(s)?btn("tip "+guestTab,"View mission ›","wishLink"):""}
@@ -1020,7 +1020,7 @@ function confirmMove(c,guest,selling=false) {
   const error=adoptionError(s,c,Date.now(),guest,step);
   if(error) return notify(error);
   const pay=guest===null?standardPay:guestPay(c,step);
-  const unique=s.cats.filter(p=>sameGenes(p.g,c.g)).length===1;
+  const unique=inCafe(c)&&cafeCats(s).filter(p=>sameGenes(p.g,c.g)).length===1;
   confirmAction=()=>{
     if(!dispatch({type:"adopt",id:c.id,guest,step})) return notify("This offer is no longer available.");
     if(selling && step!==2) notify(c.name+" found a home · +"+pay+" coins");
@@ -1046,7 +1046,7 @@ function confirmMove(c,guest,selling=false) {
 }
 function selectCat(id) {
   const c=byId(s,id);
-  if(!c) return;
+  if(!c||!inCafe(c)) return;
   cancelPet();
   if(roomOf(c)!==s.currentRoom) dispatch({type:"room",room:roomOf(c)});
   selected=id;
@@ -1213,6 +1213,10 @@ function dispatch(action,petHold=false) {
     stopScene();
   }
   if(type==="room" || type==="move") selected=type==="move"?id:roomCats(s)[0]?.id;
+  if(type==="garden" && key==="release"){
+    selected=id;
+    s.currentRoom=roomOf(byId(s,id));
+  }
   if(type==="moveCats") selected=action.ids[0];
   if(type==="adopt") {
     if(panel.open && screen==="passport")panel.close();
@@ -1729,7 +1733,7 @@ function tick() {
   const now=Date.now();
   if(!document.hidden && !detail.open && !confirmBox.open && (!panel.open || screen==="breed") &&
     s.owned.includes("regulars")) {
-    runGuestTimers(now,slot=>s.cats.some(missingCare) && dispatch({type:"visit",slot}));
+    runGuestTimers(now,slot=>s.cats.some(c=>inCafe(c)&&missingCare(c)) && dispatch({type:"visit",slot}));
   }
   if(now>=nextDeadline) {
     bestCache=null;
