@@ -17,6 +17,25 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
    await p.goto(url)
    await p.waitForSelector(flat?"#animals .pet":"#view canvas")
    assert.equal(await p.locator("#toy button:visible").count(),0)
+   if(flat){
+    const counts=await p.evaluate(()=>{
+     const original=Date.now,now=original(),start=activity.time
+     try{
+      cancelAnimationFrame(frameId);frameId=null
+      activity.clear();activity.arrange(roomCats(s),true)
+      const seen=[document.querySelectorAll("#meals>div").length]
+      activity.perform(s,{type:"care",id:1,key:"food"},now)
+      for(const t of [50,800,1700,2100]){
+       Date.now=()=>now+t
+       activity.time=start+t
+       paintScene()
+       seen.push(document.querySelectorAll("#meals>div").length)
+      }
+      return seen
+     }finally{Date.now=original;s=newGame(now,77)}
+    })
+    assert.deepEqual(counts,[0,0,1,0,0])
+   }
    await p.evaluate(()=>{
     s.owned.push("ball","regulars")
     s.ballOut=true
@@ -71,6 +90,51 @@ const url=process.env.CAFE_TEST_URL||require("node:url").pathToFileURL(__dirname
     })
     assert.deepEqual(result,[spoon,true,true,0])
    }
+   for(const upgrade of ["regulars2","regulars3","coffee1","coffee2","reduced"]){
+     const result=await p.evaluate(key=>{
+       if(key==="reduced")s.reduced=true
+       else s.owned.push(key)
+       render()
+       cancelAnimationFrame(frameId);frameId=null
+       activity.clear()
+       activity.time=7500
+       paintScene()
+       return [document.querySelectorAll("#view .regular .coffee").length,
+         document.querySelectorAll("#view .guestHead").length,!!window.harbor3D]
+     },upgrade)
+     const count=upgrade==="regulars2"?2:3
+     assert.deepEqual(result,[flat&&!upgrade.startsWith("regulars")?count:0,flat?count:0,!flat])
+   }
+   const visits=await p.evaluate(()=>{
+     s.reduced=false
+     while(s.cats.length<3)addBase(s,"Mist","female",Date.now())
+     for(const c of s.cats)c.food=c.love=false
+     render()
+     cancelAnimationFrame(frameId);frameId=null
+     activity.clear()
+     const originalNow=Date.now,start=Date.now(),result=[]
+     runGuestTimers=guestTimers(s,start)
+     for(const elapsed of [3500,7000,10000]){
+       const now=start+elapsed
+       Date.now=()=>now
+       runGuestTimers(now,slot=>{
+         const ok=dispatch({type:"visit",slot})
+         cancelAnimationFrame(frameId);frameId=null
+         if(!ok)return false
+         const cat=s.cats[slot],phase=activity.care.get(cat.id)[0]
+         Date.now=()=>now+700
+         activity.frame(s,phase.start+700,700);paintScene()
+         const out=activity.position(cat,phase.start+700)
+         Date.now=()=>now+1650
+         activity.frame(s,phase.start+1650,950);paintScene()
+         result.push([slot,Math.round(out[0]*9.6),Math.round(activity.position(cat,phase.start+1650)[0]*9.6)])
+         return true
+       })
+     }
+     Date.now=originalNow
+     return result
+   })
+   assert.deepEqual(visits,[[0,350,350],[1,480,480],[2,610,610]])
    assert.deepEqual(errors,[])
    await p.close()
    console.log((flat?"Illustrated":"3D")+" café toy taps and replay passed")

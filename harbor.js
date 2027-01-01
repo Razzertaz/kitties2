@@ -140,19 +140,126 @@ function rug(p,x,z,w,d,c){
   bake(g)
   return g
 }
-function regular(p,x,i){
-  const skin=['#efb789','#a76851','#ffd2a0'][i],hair=['#63303b','#39243a','#be6938'][i]
-  oval(p,[rose,teal,gold][i],x,.94,-3.18,.54,.79,.43)
-  oval(p,hair,x,1.96,-3.26,.56,.62,.51)
-  oval(p,skin,x,1.88,-3.06,.49,.5,.44)
-  oval(p,hair,x-.13,2.24,-2.85,.43,.18,.27).rotation.z=.3
+const diners=[]
+function regular(p,seat,slot,level){
+  const x=(seat/9.6-50)*.136
+  const chair=group(p,x,0,-3.39)
+  const skin=visitorSkin[slot],shirt=visitorColors[slot],hair=['#733c32','#39283b','#c36a32'][slot]
+  const pants=['#41415a','#354e60','#604058'][slot]
+  // A low bentwood chair with a padded seat and splayed feet.
+  shadow(chair,0,.26,.68,.77)
   for(const d of [-1,1]){
-    oval(p,dark,x+d*.19,1.91,-2.65,.042,.065,.038)
-    oval(p,skin,x+d*.36,1.39,-2.5,.14)
+    for(const z of [-1,1])
+      tube(chair,wood,.058,[d*.51,.02,z*.42],[d*.47,.39,z*.37],[d*.45,.68,z*.35])
+    tube(chair,oak,.062,[d*.46,.65,-.35],[d*.54,1.43,-.44],[d*.49,1.74,-.45])
+    tube(chair,wood,.037,[d*.49,.3,-.39],[d*.49,.3,0],[d*.49,.3,.39])
   }
-  cup(p,x,1.36,-2.36,ivory)
+  box(chair,wood,0,.64,0,1.11,.12,.92,.055)
+  box(chair,'#e6a14e',0,.74,0,1.04,.15,.87,.073)
+  box(chair,oak,0,1.64,-.44,1.17,.35,.13,.06)
+  box(chair,'#efb861',0,1.67,-.36,1.05,.21,.05,.024)
+  for(const d of [-1,1]){
+    const knee=.225*d,foot=.26*d
+    tube(chair,pants,.147,[d*.17,.95,-.1],[d*.2,.957,.3],[knee,.918,.59],[foot,.69,.66],[foot,.31,.62])
+    drum(chair,ivory,foot,.26,.62,.107,.18)
+    drum(chair,shirt,foot,.29,.62,.11,.041)
+    const shoe=box(chair,dark,foot,.14,.735,.297,.21,.51,.099)
+    shoe.rotation.y=d*.13
+    box(chair,'#cf9566',foot,.062,.735,.302,.073,.52,.034).rotation.y=d*.13
+    oval(chair,shirt,foot,.211,.79,.119,.047,.085)
+  }
+  oval(chair,pants,0,.96,0,.405,.21,.32)
+  oval(chair,shirt,0,1.395,.015,.464,.525,.335)
+  drum(chair,skin,0,1.876,.05,.18,.26)
+  drum(chair,ivory,0,1.815,.037,.24,.082,.281)
+  for(const d of [-1,1]){
+    tube(chair,shirt,.129,[d*.314,1.66,.08],[d*.488,1.55,.24],[d*.5,1.49,.44])
+    if(d===-1&&level)continue
+    tube(chair,shirt,.115,[d*.5,1.49,.44],[d*.432,1.49,.61],[d*.334,1.47,.74])
+    oval(chair,skin,d*.283,1.46,.794,.137,.097,.129)
+    oval(chair,skin,d*.19,1.49,.78,.062,.059,.069)
+  }
+  const head=group(chair,0,2.24,.095)
+  const eyes=group(head,0,0,.44)
+  oval(head,hair,0,.068,-.113,.545,.56,.47)
+  oval(head,skin,0,0,0,.487,.491,.449)
+  for(const d of [-1,1]){
+    oval(head,skin,d*.467,-.018,.012,.097,.132,.093)
+    oval(head,'#dc8269',d*.47,-.021,.067,.053,.08,.046)
+    oval(head,'#e78a74',d*.256,-.11,.35,.084,.043,.027).rotation.y=d*.53
+    oval(eyes,dark,d*.172,0,-.021,.04,.063,.029)
+    oval(eyes,ivory,d*.172-.009,.023,.003,.012)
+    tube(head,hair,.016,[d*.118,.115,.427],[d*.177,.139,.404],[d*.228,.128,.379])
+    if(slot===0){
+      shape(head,new T.TorusGeometry(.144,.017,8,28),dark,d*.172,.001,.465)
+      tube(head,dark,.014,[d*.318,.01,.464],[d*.45,.04,.255],[d*.483,.045,.02])
+    }
+  }
+  oval(head,skin,0,-.061,.434,.046,.039,.043)
+  tube(head,'#853f3c',.015,[-.094,-.145,.422],[0,-.18,.425],[.094,-.145,.422])
+  if(slot===0){
+    box(head,dark,0,.004,.465,.083,.028,.027)
+    oval(head,hair,-.135,.338,.22,.398,.157,.187).rotation.z=.34
+    oval(head,hair,.316,.291,.205,.211,.134,.167).rotation.z=-.66
+    oval(head,hair,0,.474,-.339,.269,.23,.234)
+  }else if(slot===1){
+    for(let i=0;i<9;i++){
+      const a=i*PI/8
+      oval(head,hair,.434*cos(a),.137+.322*sin(a),.188,.141,.129+.023*cos(i*4),.15)
+    }
+  }else{
+    oval(head,teal,0,.388,-.045,.528,.298,.487)
+    drum(head,'#6bbda0',0,.318,0,.544,.146,.551)
+    oval(head,gold,0,.689,-.046,.102)
+  }
+  let arm,drink
+  if(level){
+    drum(chair,ivory,-.17,1.38,.88,.291,.04,.235)
+    arm=group(chair,-.5,1.49,.44)
+    tube(arm,shirt,.113,[0,0,0],[.006,.017,.19],[.04,.062,.35])
+    oval(arm,skin,.076,.094,.418,.106,.106,.089)
+    drink=group(arm,.33,.09,.44)
+    const glaze=level===2?teal:ivory
+    drum(drink,glaze,0,0,0,.186,.35,.138)
+    drum(drink,'#633827',0,.177,0,.162,.009)
+    drum(drink,level===2?gold:shirt,0,.069,0,.176,.045)
+    shape(drink,new T.TorusGeometry(.09,.029,8,18),glaze,-.186,0,0)
+    bake(drink);bake(arm)
+  }
+  bake(eyes);bake(head);bake(chair)
+  diners.push({seat,slot,chair,head,eyes,arm,drink,sip:0})
 }
-let mat,feeding,room,boat,yarn,yarnShade,spoon,key,particles,glints,steam,beacon,lanterns
+const watched=new T.Vector3()
+function watchCats(cats,activity,t,dt,reduced){
+  for(const guest of diners){
+    const {seat,slot,head,eyes,chair,arm,drink}=guest
+    const cat=guestFocus(cats,activity,seat,slot,reduced)
+    const q=t+slot*3.71
+    const active=cat&&activity.actions.get(cat.id)?.phase?.guestX===seat
+    const blend=reduced?1:1-Math.exp(-dt*5)
+    let yaw=0,pitch=.12
+    if(cat&&!reduced){
+      models.get(cat.id).head.getWorldPosition(watched)
+      const dx=watched.x-chair.position.x,dz=Math.max(.4,watched.z-chair.position.z-head.position.z)
+      yaw=limit(Math.atan2(dx,dz),.78)
+      pitch=limit(Math.atan2(head.position.y-watched.y,Math.hypot(dx,dz)),.38)
+    }
+    if(arm){
+      const phase=q%11
+      const lift=reduced||active?0:smoothToy((phase-6)/.88)*smoothToy((8.8-phase)/.88)
+      guest.sip=lerp(guest.sip,lift,reduced?1:1-Math.exp(-dt*10))
+      arm.rotation.x=-.78*guest.sip
+      drink.rotation.x=.59*guest.sip
+    }
+    const sip=guest.sip
+    head.rotation.order='YXZ'
+    head.rotation.y=lerp(head.rotation.y,lerp(yaw,-.24,sip),blend)
+    head.rotation.x=lerp(head.rotation.x,lerp(pitch+(reduced?0:.026*sin(q*2)),.145,sip),blend)
+    head.rotation.z=reduced?0:.055*sin(q*1.35)*(1-sip)
+    eyes.scale.y=reduced?1:1-.92*Math.max(sip,Math.max(0,1-Math.abs(q%4.7-2.9)/.135))
+  }
+}
+let mat,room,boat,yarn,yarnShade,spoon,key,particles,glints,steam,beacon,lanterns
 // Decoration is deterministic and never consumes the game's random draws.
 function timber(p,night,dusk){
   const floor=painted(p,60,48.95,0,.001,19.93,ctx=>{
@@ -256,12 +363,15 @@ function trophyCabinet(p,s){
     box(p,oak,x,shelf,z+.25,2.47,.05,.27)
     for(let col=0;col<10;col++){
       const left=x+(col-4.5)*.24
-      const color=trophies[row*10+col]
-      if(!color)continue
-      box(p,color,left,shelf+.061,z+.25,.165,.076,.16)
+      const trophy=trophies[row*10+col]
+      if(!trophy)continue
+      const {color,shape:kind}=trophy
+      box(p,gold,left,shelf+.061,z+.25,.165,.076,.16)
       drum(p,gold,left,shelf+.14,z+.25,.027,.1,.047,8)
-      drum(p,'#ffdb6e',left,shelf+.233,z+.25,.09,.13,.034,10)
-      for(const d of [-1,1])shape(p,new T.TorusGeometry(.038,.011,4,8),gold,left+d*.071,shelf+.247,z+.25)
+      const outline=new T.Shape(trophyShapes[kind].map(([u,v])=>new T.Vector2(u*.009,-v*.009)))
+      const enamel=new T.ExtrudeGeometry(outline,{depth:.038,bevelSize:.005,bevelThickness:.006,bevelSegments:1})
+      shape(p,enamel,color,left,shelf+.227,z+.23)
+      if(kind==='cup')for(const d of [-1,1])shape(p,new T.TorusGeometry(.038,.011,4,8),gold,left+d*.071,shelf+.257,z+.25)
     }
   }
   // Mount the counter on the plinth, clear of the cups and top trim.
@@ -273,8 +383,8 @@ function trophyCabinet(p,s){
 }
 function harbor(s){
   if(room)discard(room)
-  const progress=s.bay?.lights?s.bay.chapter:0
-  const p=room=group(scene),night=s.sky==='night'||(progress>=6&&s.bay.night),dusk=!night&&s.sky==='golden'
+  const festival=s.sky==='lantern',flags=s.active.includes('bunting')
+  const p=room=group(scene),night=s.sky==='night'||festival,dusk=s.sky==='golden'
   const theme=rooms[s.currentRoom-1]
   sky.color.set(night?'#c3c6ff':dusk?'#ffcdaf':'#fff5ed')
   sun.color.set(night?'#ffd097':dusk?'#ffb16b':'#fff0cb')
@@ -326,7 +436,8 @@ function harbor(s){
   bake(boat)
   timber(p,night,dusk)
   lanterns=group(p)
-  if(progress>=6){
+  // Keep the paid starry sky clear even when the indoor festival décor is on.
+  if(festival){
     for(let i=0;i<14;i++){
       const lamp=group(lanterns)
       drum(lamp,basic(i%3?'#ffb04e':'#ff8560'),0,0,0,.117,.31,.095,6)
@@ -334,32 +445,32 @@ function harbor(s){
       halo(lamp,0,0,.09,.95,'#ffb54d')
     }
   }
-  if(progress){
+  if(festival||flags){
     tube(p,wood,.017,[-5.8,4.84,-3.78],[0,4.04,-3.78],[5.8,4.84,-3.78])
     for(let i=-9;i<=9;i++){
       const x=i*.594,y=4.04+.024*x*x
       const color=[gold,rose,teal,ivory][(i+12)%4]
-      if(progress>=5&&i%2===0){
+      if(festival&&i%2===0){
         drum(p,wood,x,y-.11,-3.78,.023,.24)
         oval(p,basic(i%4?'#ff8b57':'#ffce68'),x,y-.45,-3.78,.245,.31,.235)
         for(const d of [-1,1])drum(p,dark,x,y-.45+.283*d,-3.78,.132,.068)
         halo(p,x,y-.45,-3.45,night?1.54:.77,'#ffb858')
-      }else drum(p,color,x,y-.2,-3.78,.209,.41,.002,3).rotation.y=.55
+      }else if(flags)drum(p,color,x,y-.2,-3.78,.209,.41,.002,3).rotation.y=.55
     }
-    if(progress>=3){
+  }
+  if(s.active.includes("bell")){
       drum(p,wood,-6.37,2.14,-2.31,.228,.11)
       oval(p,gold,-6.37,2.25,-2.31,.18,.19,.18)
       oval(p,ivory,-6.37,2.46,-2.31,.061)
     }
-    if(progress>=7){
-      oval(p,gold,.04,1.82,-4,.32,.42,.29)
-      oval(p,gold,.04,2.26,-4,.42,.33,.31)
+  if(s.active.includes("guardian")){
+      oval(p,gold,3.04,1.82,-4,.32,.42,.29)
+      oval(p,gold,3.04,2.26,-4,.42,.33,.31)
       for(const d of [-1,1]){
-        drum(p,gold,.04+d*.24,2.58,-4,.018,.3,.135)
-        oval(p,dark,.04+d*.16,2.3,-3.71,.031)
+        drum(p,gold,3.04+d*.24,2.58,-4,.018,.3,.135)
+        oval(p,dark,3.04+d*.16,2.3,-3.71,.031)
       }
-      oval(p,rose,.04,2.11,-3.7,.054)
-    }
+      oval(p,rose,3.04,2.11,-3.7,.054)
   }
   // Maple planks, wainscot, window and striped valance.
   // Continue the room past the original set on panoramic and tall screens.
@@ -449,23 +560,25 @@ function harbor(s){
   oval(clock,rose,0,0,.19,.055)
   bake(clock)
   steam=group(p,-7.18,2.53,-2.06)
-  for(const d of [-1,1]){
-    const mist=basic('#fff9eb')
-    mist.transparent=true;mist.depthWrite=false
-    tube(steam,mist,.014,[d*.31,0,0],[d*.36,.12,0],[d*.29,.22,0],[d*.32,.32,0])
-  }
-  // Espresso bar and handwritten menu.
-  for(let i=0;i<5;i++){
-    box(p,'#aa6541',-7.9+i*.37,.95,-1.69,.325,1.58,.037,.018)
-  }
-  box(p,wood,-7.15,1,-2.7,1.89,2,2,.07)
-  box(p,oak,-7.15,2,-2.7,2.16,.17,2.14,.06)
-  box(p,teal,-7.18,2.63,-2.88,1.51,1.18,.94,.13)
-  box(p,dark,-7.18,2.49,-2.39,1.22,.72,.26,.05)
-  for(let d of [-1,1]){
-    cup(p,-7.18+.31*d,2.1,-2.1,ivory)
-    drum(p,gold,-7.18+.31*d,2.78,-2.19,.104,.21)
-    cup(p,-7.18+.31*d,3.23,-2.94,rose)
+  if(coffeeLevel(s)){
+    for(const d of [-1,1]){
+      const mist=basic('#fff9eb')
+      mist.transparent=true;mist.depthWrite=false
+      tube(steam,mist,.014,[d*.31,0,0],[d*.36,.12,0],[d*.29,.22,0],[d*.32,.32,0])
+    }
+    // Espresso bar.
+    for(let i=0;i<5;i++){
+      box(p,'#aa6541',-7.9+i*.37,.95,-1.69,.325,1.58,.037,.018)
+    }
+    box(p,wood,-7.15,1,-2.7,1.89,2,2,.07)
+    box(p,oak,-7.15,2,-2.7,2.16,.17,2.14,.06)
+    box(p,teal,-7.18,2.63,-2.88,1.51,1.18,.94,.13)
+    box(p,dark,-7.18,2.49,-2.39,1.22,.72,.26,.05)
+    for(let d of [-1,1]){
+      cup(p,-7.18+.31*d,2.1,-2.1,ivory)
+      drum(p,gold,-7.18+.31*d,2.78,-2.19,.104,.21)
+      cup(p,-7.18+.31*d,3.23,-2.94,rose)
+    }
   }
   for(let i=0;i<3;i++){
     const bx=3.03+i*.214
@@ -480,12 +593,17 @@ function harbor(s){
     oval(p,rose,0,.29,-2.22,1.42,.41,.81)
     oval(p,s.active.includes('blanket')?teal:ivory,0,.62,-2.22,1.28,.15,.75)
   }
+  diners.length=0
   const visitors=regularCount(s)
   spoon=group(p)
   if(visitors){
-    drum(p,wood,0,.65,-2.68,.22,1.3)
+    const legX=visitors*.85+.19
+    for(const d of [-1,1]){
+      for(const z of [-3.02,-2.15])drum(p,wood,d*legX,.58,z,.083,1.16,.068)
+      box(p,wood,d*legX,.32,-2.58,.1,.09,.92,.035)
+    }
     box(p,oak,0,1.25,-2.58,visitors*1.7+1,.21,1.31,.1)
-    guestSeats[visitors].forEach((x,i)=>regular(p,(x/9.6-50)*.136,i))
+    guestSeats[visitors].forEach((x,i)=>regular(p,x,i,coffeeLevel(s)))
     oval(spoon,'#d4e5e3',-.17,0,0,.142,.054,.099)
     box(spoon,'#d4e5e3',.13,0,0,.47,.055,.067)
     bake(spoon)
@@ -496,10 +614,6 @@ function harbor(s){
     box(p,['#89bfc6',rose,gold][i],x,4.04,-3.96,.6,.44,.03).rotation.z=.08
     box(p,oak,x,4.32,-3.9,.08,.23,.09)
   })
-  feeding=group(p)
-  box(feeding,wood,-6.76,.083,5.01,2.18,.16,1.12,.07)
-  dish(feeding,-6.96,.16,5.01,rose);dish(feeding,-6.08,.16,5.01,teal)
-  bake(feeding)
   yarnShade=group(p)
   shadow(yarnShade,0,0,.39,.39)
   yarn=group(p)
@@ -818,7 +932,7 @@ let zoom=0,spin=0,focus=false,previous=0,w=0,h=0
 let manualX=null,drag=null,range=0,lastSelected=null,nextWalk=7600
 const floor=new T.Plane(new T.Vector3(0,1,0),-.07)
 const ray=new T.Raycaster()
-// Compress the center on phones, retaining the actual positions of the chairs and bowls.
+// Compress the center on phones, retaining the actual positions of the chairs.
 function insetFor(cats,compact){
   return cats.length<=3&&!compact?Math.max(0,2.72-Math.max(1.46,camera.right-1.36)):0
 }
@@ -879,7 +993,7 @@ function layoutCafe(width,height){
   layoutChanged=false
 }
 function frame(s,cats,selected,activity,now){
-  const stamp=[s.currentRoom,Object.keys(s.awards).join(","),s.sky,s.active,s.owned,s.rail,s.ballColor,regularCount(s),s.bay?.chapter,s.bay?.lights,s.bay?.night].join('/')
+  const stamp=[s.currentRoom,JSON.stringify(s.awards),s.sky,s.active,s.owned,s.rail,s.ballColor,regularCount(s)].join('/')
   if(stamp!==key){harbor(s);key=stamp}
   if(!canvas.isConnected)$('view').replaceChildren(canvas)
   const width=canvas.parentElement.clientWidth,height=canvas.parentElement.clientHeight
@@ -895,7 +1009,6 @@ function frame(s,cats,selected,activity,now){
   mat.position.z=1.75+framing.depth*.46
   mat.scale.z=1+framing.depth*.146
   mat.userData.motif.scale.z=1/mat.scale.z
-  feeding.position.z=framing.depth*.88
   const t=s.reduced?0:activity.time/1000,dt=Math.min(.1,(now-previous)/1000)
   previous=now
   const wave=(activity.time-calledAt)/660
@@ -1043,7 +1156,7 @@ function frame(s,cats,selected,activity,now){
       life.tilt+=.09*m.walk*sin(m.cycle*tau)
       if(!table)life.jump+=.085*m.walk*Math.abs(sin(m.cycle*tau))
     }
-    const love=type==='love',eat=type==='food' && m.walk<.25
+    const love=type==='love',eat=type==='food' && !careWalking(a,activity.time) && m.walk<.25
     const q=t+c.id*2.7
     const swat=!play||beat ? 0 : run.reduced ? .72 : smoothToy(1-Math.abs(elapsed-run.contact)/245)
     m.root.position.set(x,.072+lift*perch,Math.max(-2.87,z))
@@ -1053,7 +1166,7 @@ function frame(s,cats,selected,activity,now){
       const delta=aimYaw-m.yaw
       m.body.rotation.y+=facing*Math.atan2(sin(delta),cos(delta))
     }
-    m.meal.visible=eat && (v<92||u>4||a.instant)
+    m.meal.visible=eat
     m.ring.visible=selected===c.id&&!focus&&!document.body.classList.contains('quiet')
     m.hearts.visible=love||life.joy>.15
     if(m.hearts.visible)m.hearts.children.forEach((heart,i)=>{
@@ -1073,6 +1186,7 @@ function frame(s,cats,selected,activity,now){
       tag.style.height=(scale*(112-29*m.nap)/camera.top)+'%'
     }
   }
+  watchCats(cats,activity,t,dt,s.reduced)
   const target=models.get(selected)?.root
   $("zoom").disabled=!target
   if(lastSelected!==selected){manualX=null;lastSelected=selected}
@@ -1124,9 +1238,11 @@ function frame(s,cats,selected,activity,now){
   project(targetCabinet,cabinet.x,cabinet.y,cabinet.z+.24)
   targetCabinet.style.width=cabinet.width*50*camera.zoom/camera.right+'%'
   targetCabinet.style.height=cabinet.height*50*camera.zoom*cos(pitch)/camera.top+'%'
-  project($('careKitButton'),-6.76,.39,5.01+feeding.position.z)
   project($('serveCoffee'),-7.18,2.63,-2.36)
-  project($('setSail'),boat.position.x,boat.position.y+.7,boat.position.z)
+  for(const {slot,chair} of diners){
+    const bubble=$('tip'+slot)
+    if(bubble)project(bubble,chair.position.x,3.32,chair.position.z)
+  }
   renderer.render(scene,camera)
 }
 function closeup(on){
@@ -1189,286 +1305,7 @@ if(renderer){
   })
   area.addEventListener('pointerleave',()=>cursor=0)
   document.body.classList.add('engine')
-  window.harbor3D={preview,frame,drawGarden,leaveGarden,drawCoast,leaveCoast,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
-}
-
-// The pier shares the café renderer and cat rig. The horizon stays high so that
-// the three fishing spots remain reachable below it in portrait and landscape.
-let coast=null
-function makeCoast(zone,cat){
-  const world=new T.Scene(),cam=new T.OrthographicCamera(-9,9,6,-6,.1,80)
-  const day=zone===0,dusk=zone===1,night=zone===2
-  const colors=[
-    ['#56b7e0','#fff2c4','#50cec3','#125f88','#417d70','#7abd65'],
-    ['#ac6ca0','#ffd17a','#ef9584','#454b84','#824861','#ee854f'],
-    ['#131945','#605699','#436c9f','#101537','#24234d','#6d69af']
-  ][zone]
-  const [high,low,far,near,cliff,leaf]=colors
-  const hemi=new T.HemisphereLight(night?'#c5caff':ivory,night?'#ad93ed':'#ffbca8',night?1.12:1.75)
-  const light=put(world,new T.DirectionalLight(dusk?'#ffcd79':night?'#92cdff':'#fff0cd',night?1.3:2.1),-4,9,4)
-  world.add(hemi);world.background=new T.Color(high)
-  painted(world,60,26,0,-1,-15,ctx=>{
-    const g=ctx.createLinearGradient(0,272,0,375)
-    g.addColorStop(0,high);g.addColorStop(1,low)
-    ctx.fillStyle=g;ctx.fillRect(0,0,768,512)
-    ctx.fillStyle=night?'#fff5c3':'#fff7dd94'
-    for(let i=0;i<115;i++){
-      const x=40+i*175.95%660,y=182+i*53.66%150
-      ctx.beginPath();ctx.ellipse(x,y,night?.85:18,night?1.3:3,0,0,tau);ctx.fill()
-    }
-  })
-  const sunDisc=group(world,0,0,-12)
-  oval(sunDisc,basic(night?'#c7fcff':'#fff7bf'),0,-1.47,0,.81)
-  halo(sunDisc,0,-1.47,.31,5,night?'#84cbff':'#ffda78')
-  const islands=group(world)
-  for(let i=-13;i<=13;i++){
-    const x=i*1.6
-    if(i===2||i===3||i===-1||i%6===5)continue
-    const rise=.6+.35*sin(i*1.85)
-    oval(islands,cliff,x,-.36,-7.42,1.34,.43+rise*.35,.87)
-    for(let j=0;j<3;j++){
-      const u=x+j*.49-.49
-      drum(islands,wood,u,.28,-7.32,.058,.58)
-      if(day)drum(islands,leaf,u,.48+rise*.53+.16*sin(i+j),-7.32,.015,.71+.53*rise,.38,8)
-      else oval(islands,j===1&&!night?'#ffbc5c':leaf,u,.36+rise*.46+.22*sin(i+j),-7.32,.45,.26+.29*rise,.35)
-    }
-  }
-  bake(islands)
-  islands.position.z=1.08
-  islands.scale.y=.74
-  const skiff=group(world)
-  box(skiff,wood,0,.09,0,1.06,.17,.28,.066)
-  drum(skiff,wood,0,.58,0,.021,1.02)
-  for(const d of [-1,1]){
-    const sail=new T.Shape()
-    sail.moveTo(.04*d,.26);sail.lineTo(.46*d,.26);sail.lineTo(.04*d,d===1?.83:1)
-    shape(skiff,new T.ShapeGeometry(sail),basic(d===1?'#ff8461':'#fff5cf'),0,0,0).material.side=T.DoubleSide
-  }
-  skiff.scale.setScalar(.71)
-  const tower=group(world,0,0,-6.69)
-  oval(tower,cliff,0,-.17,0,1.85,.54,.84)
-  drum(tower,night?'#7771a4':ivory,0,1.43,0,.38,2.38,.68)
-  drum(tower,wood,0,2.63,0,.63,.17)
-  drum(tower,basic('#ffe8a0'),0,2.97,0,.38,.53)
-  drum(tower,dusk?teal:rose,0,3.54,0,.016,.79,.7)
-  const rotor=group(tower,0,2.34,.79)
-  if(dusk){
-    for(let i=0;i<4;i++){
-      const vane=group(rotor);vane.rotation.z=i*PI/2
-      box(vane,wood,0,.78,0,.08,1.6,.062)
-      box(vane,ivory,.18,1.02,0,.29,1.1,.052)
-      bake(vane)
-    }
-    oval(rotor,gold,0,0,.06,.15)
-  }else{
-    for(let i=0;i<2;i++)drum(tower,night?'#474573':rose,0,.75+i*.99,0,.642-i*.123,.37,.67-i*.123)
-    halo(tower,0,2.93,.36,night?4:2,'#ffd966')
-  }
-  bake(tower)
-  const waterMat=new T.ShaderMaterial({
-    uniforms:{uTime:{value:0},topColor:{value:new T.Color(far)},baseColor:{value:new T.Color(near)},shine:{value:new T.Color(night?'#71f6fa':dusk?'#ffe89a':'#e7fff5')},sunX:{value:2}},
-    vertexShader:`varying vec3 v;void main(){v=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}`,
-    fragmentShader:`varying vec3 v; uniform float uTime,sunX;uniform vec3 topColor,baseColor,shine;
-      void main(){
-        float x=v.x,z=v.z,t=uTime;
-        float rip=sin(z*13.+sin(x*2.+t)*1.5+t*1.4)+.48*cos(x*4.-z*7.+t*.84)+.28*sin(z*23.+x*3.-t);
-        float glint=smoothstep(1.42,1.62,rip);
-        float beam=exp(-abs(x-sunX+.23*rip)*1.23)*(1.-smoothstep(-6.,5.,z));
-        vec3 col=mix(topColor,baseColor,clamp((z+6.+.55*rip)/17.,0.,1.));
-        col=mix(col,shine,clamp(.24*glint+beam*(.28+smoothstep(.2,1.15,rip)),0.,1.));
-        gl_FragColor=vec4(col,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  })
-  waterMat.userData.local=true
-  shape(world,new T.PlaneGeometry(125,27),waterMat,0,-.03,6.42).rotation.x=-PI/2
-  const pier=group(world)
-  for(let j=0;j<18;j++){
-    box(pier,[oak,'#e1a162','#c9824e'][j%3],0,.21,j*.56,4.24,.24,.545,.045)
-    for(let d of [-1,1])drum(pier,wood,1.72*d,.335,j*.56,.045,.02)
-  }
-  for(const d of [-1,1]){
-    for(let j=0;j<4;j++){
-      drum(pier,wood,d*1.93,.44,j*2.7,.18,1.41)
-      for(let k=0;k<3;k++)drum(pier,'#e8c591',d*1.93,.88+k*.07,j*2.7,.196,.059)
-      if(j<3)tube(pier,ivory,.041,[d*1.93,.96,j*2.7],[d*1.93,.53,j*2.7+1.35],[d*1.93,.96,j*2.7+2.7])
-    }
-    drum(pier,teal,d*1.93,1.23,0,.26,.12)
-    drum(pier,basic('#ffdf84'),d*1.93,1.53,0,.18,.52)
-    drum(pier,teal,d*1.93,1.93,0,.049,.26,.32)
-    halo(pier,d*1.93,1.51,.22,1.98,'#ffb94e')
-  }
-  put(pier,new T.PointLight('#ffbb6d',night?8:2,6),-.7,2.58,2.24)
-  box(pier,teal,-1.23,.69,2.75,1.06,.77,.87,.09)
-  box(pier,ivory,-1.23,1.11,2.75,1.11,.16,.91,.05)
-  box(pier,gold,-1.23,1,3.2,.22,.21,.057)
-  drum(pier,'#638c92',1.21,.69,2.12,.41,.76,.32)
-  drum(pier,'#a2cdcb',1.21,1.08,2.12,.45,.09)
-  drum(pier,near,1.21,1.13,2.12,.38,.02)
-  const rod=group(pier,.78,.39,.61)
-  tube(rod,wood,.052,[0,0,0],[.1,1,-.64],[.08,1.58,-1.6],[0,1.82,-2.36])
-  oval(rod,rose,0,1.82,-2.36,.083)
-  drum(rod,gold,0,.47,-.28,.154,.14).rotation.z=PI/2
-  bake(rod);bake(pier)
-  const buddy=kitten(cat)
-  pier.add(buddy.root)
-  buddy.root.scale.setScalar(.91)
-  buddy.root.position.set(-.37,.37,.78)
-  buddy.ring.visible=buddy.hearts.visible=buddy.meal.visible=false
-  const bobber=group(world)
-  oval(bobber,rose,0,.12,0,.18)
-  drum(bobber,ivory,0,.13,0,.184,.073)
-  drum(bobber,wood,0,.36,0,.027,.29)
-  oval(bobber,gold,0,.52,0,.058)
-  bake(bobber)
-  const lineGeo=new T.BufferGeometry().setFromPoints(Array.from({length:17},()=>new T.Vector3()))
-  const lineMat=new T.LineBasicMaterial({color:'#fff8dc',transparent:true,opacity:.87})
-  lineMat.userData.local=true
-  const line=put(world,new T.Line(lineGeo,lineMat),0,0,0);line.frustumCulled=false
-  const spots=[0,1,2].map(i=>{
-    const g=group(world),school=group(g)
-    for(let j=0;j<3;j++){
-      const f=group(school,.57*cos(j*2.1),.012,.48*sin(j*2.1))
-      f.rotation.y=j*2.1
-      oval(f,near,0,0,0,.096,.018,.28)
-      for(const d of [-1,1])oval(f,near,d*.056,0,-.26,.051,.016,.11).rotation.y=-d*.56
-      bake(f)
-    }
-    const rings=[0,1].map(()=>{
-      const mat=basic(night?'#9cf8ff':'#fffbdd')
-      mat.transparent=true;mat.depthWrite=false
-      const ring=shape(g,new T.RingGeometry(.96,1,56),mat,0,.064,0)
-      ring.rotation.x=-PI/2
-      return ring
-    })
-    return {g,school,rings}
-  })
-  const motes=group(world)
-  for(let i=0;i<32;i++)oval(motes,basic(night?'#8effed':dusk?'#ffdfa1':'#fffde7'),sin(i*113)*12,0,cos(i*13)*6,.015+i%3*.009)
-  // A hooked fish breaches once on the bite and again on each successful pull.
-  const spray=group(world)
-  for(let i=0;i<14;i++)oval(spray,basic('#d6ffff'),0,0,0,.043,.09,.043)
-  let jumping,breach,hook,hits
-  function ripple(r,t,origin){
-    if(hook!==r){
-      if(jumping)discard(jumping)
-      hook=r;hits=-1
-      const [,color,fin]=Bay.fish[r.id]
-      jumping=group(world)
-      const length=r.id%5===4?.94:.68
-      oval(jumping,color,0,0,0,length,.35,.27)
-      oval(jumping,ivory,.046,-.131,0,length*.85,.235,.22)
-      for(const d of [-1,1]){
-        oval(jumping,fin,-length,d*.14,0,.29,.145,.09).rotation.z=-d*.56
-        oval(jumping,dark,length*.63,.075,d*.211,.073)
-        oval(jumping,ivory,length*.65,.1,d*.268,.026)
-        oval(jumping,fin,-.14,-.024,d*.253,.22,.11,.053).rotation.z=.34
-      }
-      oval(jumping,fin,-.14,.28,0,.25,.16,.07)
-      bake(jumping)
-    }
-    if(hits!==r.hits){breach=t;hits=r.hits}
-    const u=Math.min(1,(t-breach)/.78)
-    const arc=4*u*(1-u)
-    jumping.visible=spray.visible=u<1
-    jumping.position.copy(origin)
-    jumping.position.x+=1.38*(u-.5)
-    jumping.position.y+=1.78*arc-.47
-    jumping.rotation.set(.21,0,1.05-u*2.35)
-    jumping.scale.setScalar(.85+.083*r.spot)
-    spray.position.copy(origin)
-    spray.children.forEach((v,i)=>{
-      const a=i*2.4,radius=u*(1.1+i%5*.23)
-      v.position.set(radius*cos(a),arc*(.49+i%4*.19),radius*sin(a))
-      v.scale.setScalar(1-u)
-    })
-  }
-
-  const tip=new T.Vector3()
-  function draw(view,width,height){
-    const t=view.reduced?0:view.time,r=view.round,aspect=width/height
-    const vertical=Math.max(5.8,Math.min(8.6,4.5/aspect)),horizontal=vertical*aspect
-    cam.left=-horizontal;cam.right=horizontal;cam.top=vertical;cam.bottom=-vertical
-    cam.position.set(0,14,22);cam.lookAt(0,0,0);cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    const reach=Math.min(horizontal,11.8)
-    const inset=height<560?.48:width<680?.19:.32
-    pier.position.set(-reach*inset,0,vertical*(width<680&&height>=560?.57:.71))
-    pier.scale.setScalar(Math.min(1.15,horizontal*.27))
-    tower.position.set(-reach*.49,0,-5.27)
-    tower.scale.setScalar(Math.min(.67,vertical*.104))
-    sunDisc.position.set(reach*.42,(vertical*.72-5.22)/.84,-12)
-    skiff.position.set(reach*(.72+.095*sin(t*.18)),.02+.03*sin(t*2),-4.69)
-    skiff.rotation.z=.06*sin(t*2)
-    waterMat.uniforms.sunX.value=sunDisc.position.x;waterMat.uniforms.uTime.value=t
-    rotor.rotation.z=t*.49
-    motes.children.forEach((v,i)=>{v.position.y=(i*2.31+t*.26)%5})
-    const cast=r?.phase==='cast',reel=r?.phase==='reel',success=r?.phase==='landed'
-    const progress=cast&&!view.reduced?Math.min(1,r.elapsed/.6):1
-    const index=r?.spot??1
-    spots.forEach(({g,school,rings},i)=>{
-      g.position.set(reach*[-.65,.015,.66][i],0,vertical*[-.40,-.56,.065][i])
-      g.visible=!r||i===index
-      school.rotation.y=t*(.6+i*.13)
-      rings.forEach((ring,j)=>{
-        const cycle=(t*.78+j*.5+i*.11)%1
-        ring.scale.setScalar((.54+cycle*.86)*Math.min(1,horizontal*.21))
-        ring.material.opacity=(1-cycle)*.86
-      })
-      const el=$('shoal'+i)
-      if(el)projectBay(el,g.position)
-    })
-    function projectBay(el,pos){
-      const xy=point.copy(pos).project(cam)
-      el.style.left=(xy.x+1)*50+'%';el.style.top=(1-xy.y)*50+'%'
-    }
-    if(reel&&!view.reduced)ripple(r,t,spots[index].g.position)
-    else{
-      spray.visible=false
-      if(jumping)jumping.visible=false
-    }
-    bobber.visible=line.visible=!!(cast||reel)
-    rod.rotation.y=(1-index)*.56
-    rod.rotation.x=cast?-.45*sin(progress*PI):reel?.088*sin(t*7):0
-    rod.localToWorld(tip.set(0,1.82,-2.36))
-    bobber.position.copy(tip).lerp(spots[index].g.position,progress)
-    bobber.position.y+=sin(progress*PI)*1.5+.044*sin(t*4)
-    if(reel)bobber.position.y+=.12*sin(t*8)
-    for(let i=0;i<=16;i++){
-      const u=i/16
-      point.copy(tip).lerp(bobber.position,u)
-      lineGeo.attributes.position.setXYZ(i,point.x,point.y+.38*u-.27*sin(u*PI),point.z)
-    }
-    lineGeo.attributes.position.needsUpdate=true
-    advancePose(buddy,0,0,t*1000,1,false,view.reduced)
-    buddy.yaw=.43+.19*sin(t*.71)
-    buddy.root.position.y=.37+(success&&!view.reduced?.12*Math.max(0,sin(t*6)):0)
-    poseBody(buddy,t,false,false,success,reel,view.reduced)
-    buddy.head.rotation.y=(index-1)*.32
-    buddy.hearts.visible=success
-    buddy.hearts.children.forEach((heart,i)=>heart.position.set((i-1)*.45,2.63+.1*sin(t*3+i),0))
-    renderer.render(world,cam)
-  }
-  return {draw,world,zone,id:cat.id}
-}
-function drawCoast(view){
-  const width=canvas.parentElement.clientWidth,height=canvas.parentElement.clientHeight
-  if(!width||!height)return
-  if(!coast||coast.zone!==view.zone||coast.id!==view.cat.id){
-    leaveCoast()
-    coast=makeCoast(view.zone,view.cat)
-  }
-  if(width!==w||height!==h){
-    w=width;h=height
-    renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(2350000/(w*h))))
-    renderer.setSize(w,h,false)
-  }
-  coast.draw(view,width,height)
-}
-function leaveCoast(){
-  if(!coast)return
-  discard(coast.world);coast=null
-  w=h=0
+  window.harbor3D={preview,frame,drawGarden,leaveGarden,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
 }
 
 // Rose Garden. Reuse the café renderer, rigs and lighting materials.

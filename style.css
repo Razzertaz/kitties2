@@ -66,8 +66,6 @@ header {margin-bottom:24px;flex-wrap:wrap}
 .portrait>.cat {width:clamp(145px,15vw,205px)}
 .traits {font-weight:bold;font-size:15px}
 #profile .habit,#profile .traits {min-height:2lh;align-content:center;text-wrap:balance}
-.genes {display:flex;gap:5px;justify-content:center}
-.genes span {padding:5px 0;min-width:0;flex:1;background:#f7ebd8;border:1px solid #ead4b8;border-radius:9px;font:700 17px/1.4 monospace;text-align:center}
 .care,.parents {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .care button {padding:10px 6px;min-height:50px}
 .ready {background:#d6eddb;color:#13574d;border-color:#91bea1}
@@ -94,9 +92,6 @@ dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
 .tile>span,.tile>strong,.tile>small {max-width:100%}
 .tile>strong {font-size:16px}
 .tile>svg,.tile>div>svg,.parent>svg {width:100%;max-width:124px}
-.tile .genes,.parent .genes {width:100%;max-width:270px}
-.tile .genes span {font-size:14px;background:var(--light)}
-.tile .genes {gap:2px}
 .tile button {margin-top:auto}
 .coatTabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .coatTabs button {display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 4px}
@@ -104,7 +99,6 @@ dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
 .coatTabs small {display:block;font-weight:500;color:inherit}
 @media (max-width:480px) {
   .coatTabs button {gap:4px;font-size:14px}
-  .tile .genes,.parent .genes {gap:1px}
 }
 .silhouette {filter:brightness(.5) saturate(.4);opacity:.33}
 .silhouette svg {filter:brightness(0)}
@@ -118,7 +112,6 @@ dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
 .guide p {margin:6px 0}
 .center {text-align:center}
 .center>svg {width:200px;max-width:100%;margin:auto}
-.center .genes {max-width:310px;margin:12px auto}
 .center .actions {justify-content:center}
 .snapshot {width:230px;max-width:100%;margin:auto;border:9px solid white;box-shadow:0 2px 12px #36283a24;background:#ffe2ae;transform:rotate(-3deg);position:relative}
 .snapshot>svg {width:100%}
@@ -133,9 +126,8 @@ dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
 .postcard>div {background:var(--light);padding:15px;flex:1;border-radius:10px}
 .postcard>svg {width:100px;background:#ffe7c0;border-radius:12px}
 .badge {width:88px;height:88px;background:var(--medal);border-radius:50%;border:5px double var(--light);outline:2px solid var(--medal);display:grid;place-items:center;position:relative;margin:8px}
-.badge svg {width:46px}
-.badge span {position:absolute;bottom:-6px;background:var(--plum);padding:1px 9px;border-radius:12px;color:white;font-weight:bold}
-.locked .badge {filter:grayscale(1);opacity:.6}
+.badge>svg {width:86%;height:86%}
+.locked .badge {outline:1px dashed #d3b9a2;border-color:#967e80;background:#e6d9cd}
 .family {display:grid;grid-template-columns:repeat(12,1fr);margin:14px 0}
 .family svg {width:100%}
 .win>svg {width:74px}
@@ -179,8 +171,6 @@ td,th {border:1px solid var(--line);padding:8px}
   .dialogHead {padding:12px 0}
   .tile,.parent {padding:9px 5px}
   .parent select {padding:6px;font-size:14px}
-  .parent .genes span,.tile .genes span {font-size:12px}
-  .parent .genes {gap:2px}
   .product {flex-wrap:wrap;font-size:14px}
   .product button {margin-left:auto}
   .postcard {gap:6px}
@@ -199,7 +189,6 @@ td,th {border:1px solid var(--line);padding:8px}
   .links,.identity {font-size:12px}
   .links button {font-size:12px}
   #menu button {font-size:12px}
-  .parent .genes span,.tile .genes span {font-size:10px}
 }
 
 @media (min-width:1101px) {
@@ -262,13 +251,11 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 .filters input {font:inherit;background:white;border-radius:12px;padding:8px;border:1px solid var(--line);min-height:44px;max-width:100%}
 .filterRow {display:grid;grid-template-columns:1fr repeat(3,minmax(44px,90px));gap:5px;align-items:center;margin-bottom:6px}
 .filterRow button {padding:5px}
-.genes span.marked {background:#d3edda}
 .bases {grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr}
 .bases .tile>span {text-wrap:balance;color:#685361;margin-bottom:4px}
 .bases .tile>strong {font-size:18px}
 /* Let the description absorb extra space, keeping the controls together. */
 .geneButton {display:block;background:transparent;border:0;box-shadow:none;padding:0;width:100%;border-radius:8px}
-.geneButton .genes {width:100%;margin:auto}
 .bases .tile>.shopGenePairs {margin-top:auto}
 .geneDetails {width:100%;text-align:left;border-collapse:collapse}
 .geneDetails td,.geneDetails th {padding:8px;border-bottom:1px solid var(--line)}
@@ -279,15 +266,8 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 }
 .bases .tile>button,.bases .tile>select {width:100%;max-width:176px;margin-top:0}
 .bases .tile>select {text-align:center}
-.shopGenePairs .genes {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.bases .genes span {
-  display:grid;place-items:center;min-height:31px;padding:0;border-radius:8px;
-  font:700 15px/1 ui-monospace,monospace;background:#fffaf0;color:var(--plum)
-}
-.bases .genes .mixed {
-  background:#d9efe5;border:1px solid #a9d6c6;color:#16594b
-}
-.cats .genes span {font-size:12px}
+
+
 .tile select {max-width:100%;font-size:14px}
 .product>svg {width:90px}
 .product button {max-width:100%}
@@ -364,16 +344,6 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 .yarn::before {content:"";position:absolute;inset:79% 15% 6%;background:#36283a38;border-radius:50%}
 .yarn {pointer-events:none;width:6.5%;z-index:180}
 .yarn svg {width:6.5cqw;position:absolute;left:50%;top:50%;translate:-50% -50%}
-/* The shared tray spans x=-80..84, y=591..668 in the café SVG viewBox. */
-#careKitButton {
-  position:absolute;left:10.17%;top:88.35%;width:13.67%;height:10.81%;
-  transform:translate(-50%,-50%);padding:0;background:transparent;
-  border:0;box-shadow:none;touch-action:manipulation;
-}
-#careKitButton[hidden] {display:none}
-#careKitButton:disabled {pointer-events:none}
-#scene:has(#careKitButton:not([hidden]):not(:disabled)) #careTray {filter:drop-shadow(0 0 3px #fff4bd)}
-#scene:has(#careKitButton:not(:disabled):is(:hover,:focus-visible)) #careTray {filter:drop-shadow(0 0 6px white) brightness(1.15)}
 .reduced * {transition:none!important;animation:none!important}
 .reduced .pet.love .tail {transform:none}
 #scene.arrive .pan {animation:panView .45s ease-out}
@@ -386,7 +356,6 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 }
 @media(max-width:760px) {
   .bases {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .bases .shopGenePairs .genes span {font-size:14px;min-height:28px}
   .bases .tile>button {padding-inline:6px;gap:4px}
   .filterRow {font-size:14px;grid-template-columns:minmax(0,1fr) repeat(3,56px)}
   .filterRow button {font-size:13px}
@@ -397,8 +366,6 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
   #profile .portrait>.cat {width:140px}
   .care button {font-size:14px;gap:5px}
   .heartSteps svg {width:14px}
-  .genes span {font-size:14px}
-  .parent .genes span,.tile .genes span,.cats .genes span {font-size:11px}
   .parent select {font-size:12px}
   #profile .age {font-size:12px}
   .tile select {padding:6px}
@@ -466,8 +433,10 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 .regular .coffee {transform-origin:-42px 169px;animation-name:tiltCup}
 .regular .steam {animation-name:fadeSteam}
 .sip-eye {opacity:0}
-.guest-face .guest-eye {animation-name:sipEyes}
-.guest-face .sip-eye {animation-name:closedEyes}
+.guestHead {transform-origin:32px 47px;transform:rotate(var(--turn,0deg));transition:transform .35s ease}
+.guestHead .guest-eye {transform:translateX(var(--look,0px));transition:transform .18s ease}
+.guest-face.sipping .guest-eye {animation-name:sipEyes}
+.guest-face.sipping .sip-eye {animation-name:closedEyes}
 @keyframes sipEyes {
   0%,72%,93%,100% {opacity:1}
   75%,88% {opacity:0}
@@ -553,7 +522,6 @@ dialog #notice:not(:empty) {bottom:7dvh;box-shadow:0 2px 6px #372b3e50}
 .orangeForecast div {background:#f7ebd8;border-radius:14px;padding:12px}
 .orangeForecast strong,.orangeForecast span {display:block}
 .orangeForecast span {margin-top:5px}
-.orangeForecast b {display:inline-block;background:var(--light);padding:2px 6px;border-radius:6px;font-family:monospace}
 .orangeForecast small {grid-column:1/-1}
 @media (max-width:600px) {
   .orangeFilters {grid-template-columns:repeat(5,minmax(0,1fr))}

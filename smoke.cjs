@@ -62,12 +62,30 @@ const url=process.env.CAFE_TEST_URL||require('node:url').pathToFileURL(__dirname
  }
  await p.waitForSelector('.match.available')
  await click('breed')
+ assert.equal(await p.locator('#panel .findPair').count(),0)
+ assert.doesNotMatch(await p.innerText('#panel'),/Coat Finder|Find best pair for new coats/i)
+ await p.keyboard.press('Escape')
+ await click('shop')
+ await click('shopTab helpers')
+ assert(await p.locator('[data-action="buy finder"]').isDisabled())
+ await p.evaluate(()=>{
+   for(const id of fields){
+     if(total(s)>=20)break
+     if(!s.album[id])s.album[id]={name:"Clover",at:Date.now(),g:targets[id].map((v,i)=>v?.[0]||variants[i][0])}
+   }
+   s.coins=300
+   finish(s,Date.now())
+   render()
+ })
+ await click('buy finder')
+ assert.equal(await p.evaluate(()=>s.coins),0)
  await click('discover')
  await click('breedNow')
  await p.waitForFunction(()=>s.born===1)
  await p.reload()
  await p.waitForSelector('#pet3')
  assert.equal(await p.evaluate(()=>s.cats.length),3)
+ assert(await p.evaluate(()=>s.owned.includes('finder')))
  for(const name of ['album','awards','guests','cats','settings','cosmetics']){
  await click(name)
  await p.waitForSelector('dialog[open]')

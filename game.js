@@ -10,36 +10,42 @@ const versionMessage="This save is from a different version of Kitties. Your cur
 const fullMessage="Café full · Find a home";
 const roomSize=15, restMs=20000, growthMs=60000, feedBoostMs=30000;
 const standardPay=10;
-const cafeVisitMs=s=>s.owned.includes("coffee2")?10000:s.owned.includes("coffee1")?30000:60000;
+const coffeeLevel=s=>s.owned.includes("coffee2")?2:s.owned.includes("coffee1")?1:0;
+const cafeVisitMs=s=>[60000,30000,10000][coffeeLevel(s)];
 const items={
-  garden:["Rose Garden",5000,"Invite four adults to a glasshouse with a separate nursery.",120],
-  extension:["Garden Expansion",3000,"Room for eight garden guests.",120,"garden"],
-  fountain:["Fountain of Love",4500,"Raise each pair’s chance from 15% to 25% every 30 seconds.",120,"garden"],
-  pavilion:["Butterfly Pavilion",6000,"Room for twelve garden guests and a colony of butterflies.",120,"extension"],
-  matchmaker:["Matchmaker",10000,"Give first choice to pairs with the best odds of a missing coat.",120,"garden"],
-  brush:["Grooming Brush",44,"Fill all of a cat's hearts with one tap."],
-  ball:["Yarn Ball",48,"Put a ball of yarn on the floor and watch the cats bat it around."],
-  regulars:["Café Regulars",150,"Seat one guest. Every 60s or faster with coffee, they pet and feed one cat, starting in this room.",8],
-  regulars2:["Second Guest",250,"Seat two guests. Each cares for a different cat every 60s, or faster with coffee.",8,"regulars"],
-  regulars3:["Third Guest",400,"Seat three guests. Each cares for a different cat every 60s, or faster with coffee.",8,"regulars2"],
-  coffee1:["Coffee Upgrade I",150,"Serve better coffee. Café guests care for cats every 30 seconds.",0,"regulars"],
-  coffee2:["Coffee Upgrade II",300,"Perfect the blend. Café guests care for cats every 10 seconds.",0,"coffee1"],
-  tray:["Pair Care Tray",200,"Feed and pet both parents.",8,"brush"],
-  bench:["Window Bench",270,"Add a window perch and unlock rooms with 15 spaces each.",16],
-  basket:["Large Basket",750,"Welcome up to three kittens at a time.",24],
-  bow:["Red Bow",6,"Choose a cat to wear it."],
-  scarf:["Mint Scarf",6,"Choose a cat to wear it."],
-  rug:["Sun Rug",10,"Warm up the floor."],
-  plant:["Hanging Plant",10,"Bring greenery to the window."],
-  journal:["Pair Journal",180,"Save up to three pairs in Breeding.",12],
-  rail:["Postcard Rail",345,"Display three cards from your archive.",24],
-  kit:["Café Care Kit",1000,"Click the food bowls in any room to feed and pet every cat in the café.",40,"tray"],
-  golden:["Golden Hour",900,"Watch the sun set over the harbor.",60],
-  cozy:["Cozy Corner",1350,"A padded bed with an optional blanket.",80],
-  night:["Starlit Harbor",1800,"See the stars reflected in the water.",100]
+  garden:["Rose Garden",5000,"Invite four adult cats to the glasshouse. Their kittens stay in a separate nursery and use café spaces.",120],
+  extension:["Garden Expansion",3000,"Double the guest list from 4 to 8 adults, enough for up to 4 pairs.",120,"garden"],
+  fountain:["Fountain of Love",4500,"Raise each ready pair’s chance of a kitten from 15% to 25% per round.",120,"garden"],
+  pavilion:["Butterfly Pavilion",6000,"Welcome butterflies and expand the garden from 8 to 12 adults, enough for up to 6 pairs.",120,"extension"],
+  matchmaker:["Matchmaker",10000,"Give pairs with the best odds of a missing album coat the first chance each round.",120,"garden"],
+  brush:["Grooming Brush",44,"Tap once to fill all three hearts. No need to hold the pet button."],
+  ball:["Yarn Ball",48,"Set the yarn on the floor and tap it to start a game with awake cats. Earn colors through guest stories."],
+  finder:["Coat Finder",300,"Find the adult pair most likely to add a new coat to your album. Use in Breeding with hints on and no active goal.",20],
+  regulars:["Café Regulars",150,"Unlock guest hints. Your first regular feeds and pets one cat at a time, starting in this room.",8],
+  regulars2:["Second Guest",250,"Unlock a second hint trail. Two guests take turns caring for one cat each.",8,"regulars"],
+  regulars3:["Third Guest",400,"Unlock album hints. Three guests take evenly spaced turns caring for cats.",8,"regulars2"],
+  coffee1:["Freshly Brewed Coffee",150,"Open the coffee bar to serve drinks for coins. Your regulars get coffee at their tables and care for cats twice as often.",0,"regulars"],
+  coffee2:["Double Espresso",300,"Serve espresso in teal cups. Your regulars now care for cats three times as often.",0,"coffee1"],
+  tray:["Pair Care Tray",200,"In Breeding, feed and pet both selected parents with one tap.",8,"brush"],
+  bench:["Window Bench",270,"Add a sunny perch and unlock room purchases. Each extra room adds 15 spaces and costs coins separately.",16],
+  basket:["Large Basket",750,"Choose 1, 2 or 3 kittens per litter in Breeding. Each kitten needs a free café space.",24],
+  bow:["Red Bow",6,"Dress one cat in a bright red bow. Move it to another cat whenever you like."],
+  scarf:["Mint Scarf",6,"Wrap one cat in a soft mint scarf. You can pass it on to another cat at any time."],
+  bunting:["Harbor Bunting",80,"Hang colorful pennants over the café windows."],
+  bell:["Brass Bell",160,"Put a polished brass bell on the counter."],
+  guardian:["Golden Guardian",1200,"Give a little golden cat a place of honor in your café."],
+  lantern:["Lantern Night",950,"Switch to an evening harbor with glowing paper lanterns and floating lights. Select it in Cosmetics."],
+  rug:["Sun Rug",10,"Lay a sun-colored rug on the café floor. Show or hide it in Cosmetics."],
+  plant:["Hanging Plant",10,"Hang a splash of greenery by the window. Show or hide it in Cosmetics."],
+  journal:["Pair Journal",180,"Save up to 3 favorite pairs in Breeding and select them again with a tap.",12],
+  rail:["Postcard Rail",345,"Choose up to 3 postcards from your archive to display in the café.",24],
+  kit:["Café Care Kit",1000,"Tap Care for All beside your coins to feed and pet every cat in every room. Counts as a Harbor Project.",40,"tray"],
+  golden:["Golden Hour",900,"Bathe the harbor in sunset light. Switch back to daylight anytime in Cosmetics.",60],
+  cozy:["Cozy Corner",1350,"Give your cats a padded bed. Add or remove its blanket in Cosmetics.",80],
+  night:["Starlit Harbor",1800,"Watch the stars over the harbor. Switch between unlocked views anytime in Cosmetics.",100]
 };
 const upgrades=["brush","tray","bench","basket"], projects=["journal","rail","kit","golden","cozy","night"];
-const accessories=["bow","scarf"], decorations=["rug","plant","cozy","blanket"];
+const accessories=["bow","scarf"], decorations=["rug","plant","cozy","blanket","bunting","bell","guardian"];
 const specialVariants=[
   {id:"rainbow",name:"Rainbow",weight:40}, {id:"golden",name:"Golden",weight:32},
   {id:"cosmic",name:"Cosmic",weight:24}, {id:"aurora",name:"Aurora",weight:20},
@@ -55,10 +61,12 @@ function rollSpecial(random=Math.random) {
   return null;
 }
 const ballColors=["Coral","Harbor Blue","Peach","Moonlight"];
+function harborView(s) { return s.sky; }
 function cosmeticOptions(s) {
   return {
     decorations:decorations.filter(key=>s.owned.includes(key==="blanket"?"cozy":key)),
-    skies:["day",...["golden","night"].filter(key=>s.owned.includes(key))],
+    skies:["day",...["golden","night","lantern"].filter(key=>s.owned.includes(key))],
+    accessories:accessories.filter(key=>s.owned.includes(key)),
     ball:s.owned.includes("ball"),
     rail:s.owned.includes("rail")
   };
@@ -123,22 +131,22 @@ const extraAchievements=[
   ["Cream Dream","Breed a Cream kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]===5)),1]],
   ["Pattern Collector","Breed all three tabby patterns: Marbled, Striped and Spotted.",s=>[new Set(s.bred.filter(id=>parts(id)[1]===1).map(id=>parts(id)[2])).size,3]],
   ["Point Taken","Breed a Colorpoint kitten.",s=>[Number(s.bred.some(id=>parts(id)[5]===1)),1]],
-  ["Spotted Surprise","Breed a Spotted kitten from two Striped parents.",s=>[Number(s.bredGoals.includes("spotted-from-striped")),1]],
-  ["Marbled Miracle","Breed a Marbled kitten from two Striped parents.",s=>[Number(s.bredGoals.includes("marbled-from-striped")),1]],
+  ["Spotted Surprise","Breed a Spotted kitten from two Pp parents, even if their stripes are hidden.",s=>[Number(s.bredGoals.includes("spotted-from-striped")),1]],
+  ["Marbled Miracle","Breed a Marbled kitten from two Pp parents, even if their stripes are hidden.",s=>[Number(s.bredGoals.includes("marbled-from-striped")),1]],
   ["Point of Inheritance","Breed a Colorpoint kitten from two Cc parents.",s=>[Number(s.bredGoals.includes("colorpoint-from-carriers")),1]],
-  ["Tortoiseshell Treasure","Breed a Tortoiseshell kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]>=6 && parts(id)[0]<=9)),1]],
-  ["Tortie Points","Breed a Tortoiseshell Colorpoint kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]>=6 && parts(id)[0]<=9 && parts(id)[5]===1)),1]],
-  ["All Recessive","Breed a kitten with lowercase alleles in every gene pair.",s=>[Number(s.bredGenes.includes("bb dd aa ll ss oo pp cc")),1]],
-  ["All Dominant","Breed a kitten with uppercase alleles in every gene pair.",s=>[Number(s.bredGenes.includes("BB DD AA LL SS OO PP CC")),1]],
+  ["Tortoiseshell Treasure","Breed a tortoiseshell, torbie or calico kitten.",s=>[Number(s.bred.some(id=>parts(id)[0]>=6 && parts(id)[0]<=9)),1]],
+  ["Tortie Points","Breed a colorpoint kitten with a tortoiseshell, torbie or calico coat.",s=>[Number(s.bred.some(id=>parts(id)[0]>=6 && parts(id)[0]<=9 && parts(id)[5]===1)),1]],
+  ["All Recessive","Breed a female kitten with bb dd aa ll ss oo pp cc.",s=>[Number(s.bredGenes.includes("bb dd aa ll ss oo pp cc")),1]],
+  ["All Dominant","Breed a female kitten with BB DD AA LL SS OO PP CC.",s=>[Number(s.bredGenes.includes("BB DD AA LL SS OO PP CC")),1]],
   ["A Full House","Breed a litter of three kittens at once.",s=>[Number(s.bredGoals.includes("triple-litter")),1]],
-  ...specialVariants.map(v=>[v.name,"Breed a "+v.name+" special cat.",s=>[Number(!!s.specialCats[v.id]),1]])
+  ...specialVariants.map(v=>[v.name,"Breed a kitten with the "+v.name+" special coat.",s=>[Number(!!s.specialCats[v.id]),1]])
 ];
 const milestones=[12,30,60,90,fields.length];
 const achievements=[
   ["Four Little Paws","Welcome a kitten."],["Gentle Hands","Fill 10 bowls and 10 hearts."],
   ["The Six Base Colors","Collect Black, Blue, Chocolate, Lilac, Red and Cream coats."],["It Runs in the Family","Breed a long-haired kitten from two short-haired cats."],
-  ["Hidden Color","Breed a dd kitten from two Dd parents."],["Eight of a Kind","Breed a Bb Dd Aa Ll Ss Oo Pp Cc kitten."],
-  ["Lilac Love","Welcome a Lilac kitten."],["Paw Prints","Find all three types of white markings."],
+  ["Hidden Color","Breed a dd kitten from two Dd parents."],["Eight of a Kind","Breed a female kitten with Bb Dd Aa Ll Ss Oo Pp Cc."],
+  ["Lilac Love","Welcome a Lilac kitten."],["Paw Prints","Collect coats with no white, socks and a blaze."],
   ["A Good Home","Fulfill a guest request."],["Greetings from Home","Complete three guest stories."],
   ["Room to Grow","Buy the brush, tray, bench, and basket."],["Picture Perfect","Dress a cat with a decoration on display."],
   ...["First Page","Harbor Views","Harbor Explorer","Coat Collector","Every Color in the Harbor"].map((name,i)=>[name,"Collect "+milestones[i]+" photos."]),
@@ -387,7 +395,7 @@ function swapCoatIndex(id) {
 function decode(raw,now=Date.now()) {
   try {
     const data=JSON.parse(raw);
-    // Retired café features. Leave Lantern Bay catch counts and earned coins intact.
+    if(!Bay.migrate(data))return null;
     delete data.friendships;
     delete data.playBest;
     // V3 has seven loci. Preserve all existing alleles and make every saved cat
@@ -607,9 +615,76 @@ function activeGuests(s) {
 }
 const regularUpgrades=["regulars","regulars2","regulars3"];
 const regularCount=s=>regularUpgrades.filter(key=>s.owned.includes(key)).length;
+// Each seat follows its own trail, even when a new regular takes that seat.
+// Rewards for the first seven milestones carry over from the former letters.
+const tipTrails=[
+  [
+    ["Welcome 3 kittens","Fill both parents’ bowls and hearts, then choose Have a Kitten.",3,s=>s.born,"breed"],
+    ["Collect 16 coats","Try parents with different markings. Check the new coat chance before breeding.",16,total,"breed"],
+    ["Welcome 25 kittens","A Large Basket lets you choose a bigger litter. Keep a few spaces free.",25,s=>s.born,"care"],
+    ["Collect 60 coats","Choose a missing photo in the Album to see which genes you need.",60,total,"album"],
+    ["Unlock Rose Garden","Collect 120 photos and save 5,000 coins for the glasshouse.",1,s=>+!!s.garden,"garden"],
+    ["Welcome your first garden kitten","Invite a male and female, fill their bowls and hearts, then let them choose a partner.",1,s=>s.garden?.born||0,"roses"],
+    ["Welcome 10 garden kittens","The Fountain of Love raises each ready pair’s chance to 25% per round.",10,s=>s.garden?.born||0,"roses"],
+    ["Welcome 50 garden kittens","Try several pairs. Keep free spaces in the café and care for the parents after each birth.",50,s=>s.garden?.born||0,"roses"]
+  ],
+  [
+    ["Serve 2 drinks","Read the recipe from the bottom up. Pour each layer at the coffee bar.",2,s=>Bay.served(Bay.read(s)),"bayCoffee"],
+    ["Help 3 cats find homes","Look for guest offers in My Cats. They pay more than a standard home.",3,s=>s.adopted,"cats"],
+    ["Complete 2 guest stories","Match three café-born cats to one guest’s wishes to finish their story.",2,completed,"guests"],
+    ["Open a second room","Buy the Window Bench, then add a room for 15 more cats.",2,s=>s.roomCount,"rooms"],
+    ["Serve all 9 recipes","Pick a drink you haven’t served yet. Each finished order brings a new ticket.",9,s=>Bay.variety(Bay.read(s)),"bayCoffee"],
+    ["Complete 10 guest stories","Try breeding for a guest’s next wish. Their final request pays the most.",10,completed,"guests"],
+    ["Finish 6 Harbor Projects","The Café Care Kit in Café Helpers counts toward this set too.",6,s=>projects.filter(k=>s.owned.includes(k)).length,"projects"],
+    ["Welcome 25 garden kittens","Expand the garden so more adults can find a partner each round.",25,s=>s.garden?.born||0,"garden"]
+  ],
+  [
+    ["Collect 12 coats","Check the shop for coats you don’t have. Buying a cat refreshes the offers.",12,total,"shop"],
+    ["Collect 24 coats","Clear your breeding goal and try Coat Finder with hints on to discover new combinations.",24,total,"helpers"],
+    ["Collect 48 coats","Try two parents carrying long hair (Ll) for a chance at fluffy kittens.",48,total,"breed"],
+    ["Collect 90 coats","Look for two Cc parents. One kitten in four is expected to have colorpoint.",90,total,"breed"],
+    ["Collect 120 coats","Switch between Standard and Colorpoint in the Album to find gaps.",120,total,"album"],
+    ["Collect 180 coats","In Rose Garden, the Matchmaker favors pairs that can fill album gaps.",180,total,"garden"],
+    ["Collect 300 coats","Save promising pairs in the Pair Journal so you can return to them later.",300,total,"breed"],
+    ["Complete the coat album","Set a missing photo as your goal. Compare the parents’ genes to find the last few combinations.",fields.length,total,"album"]
+  ]
+];
+function guestTip(s,slot){
+  if(!natural(slot)||slot>=regularCount(s))return null;
+  const step=s.tipSteps?.[slot]??0,tip=tipTrails[slot][step];
+  if(!tip)return null;
+  const [title,text,goal,measure,link]=tip;
+  const value=Math.min(goal,measure(s));
+  const pay=[12,22,32,44,55,80,125][step*3+slot]??[0,0,125,150,200,250,350,500][step];
+  if(link==="bayCoffee" && !coffeeLevel(s) && value<goal)
+    return {slot,step,title,text:"Buy Freshly Brewed Coffee in Café Helpers to open the coffee bar. "+text,goal,value,link:"helpers",pay,ready:false};
+  return {slot,step,title,text,goal,value,link,pay,ready:value===goal};
+}
+function claimTip(s,slot,step){
+  const tip=guestTip(s,slot);
+  if(!tip?.ready||tip.step!==step||s.coins>Number.MAX_SAFE_INTEGER-1000-tip.pay)return false;
+  s.tipSteps??=[0,0,0];
+  s.tipSteps[slot]++;
+  s.coins+=tip.pay;
+  return true;
+}
 function regulars(s) {
   const count=regularCount(s);
   return count?activeGuests(s).slice(0,count):[];
+}
+// Each seat has its own deadline. After an idle stretch, resume with one
+// visit and preserve the spacing instead of replaying missed rounds.
+function guestTimers(s,now) {
+  const count=regularCount(s),period=cafeVisitMs(s);
+  const due=Array.from({length:count},(_,i)=>now+Math.round(period*(i+1)/count));
+  return (time,serve)=>{
+    if(!count) return;
+    const slot=due.indexOf(Math.min(...due));
+    if(time<due[slot] || !serve(slot)) return;
+    const late=time-due[slot];
+    if(late>500) for(let i=0;i<count;i++) due[i]+=late;
+    due[slot]+=period;
+  };
 }
 function offers(s,c) {
   return activeGuests(s).map(guest=>({guest,step:steps(s,guest)}))
@@ -668,7 +743,7 @@ function buy(s,key,now,sex,room) {
     if(key==="garden")s.garden={members:[],nursery:[],born:0,paused:false};
     if(key==="ball") s.ballOut=true;
     if(decorations.includes(key)) s.active.push(key);
-    if(key==="golden" || key==="night"){s.sky=key;if(s.bay)s.bay.night=false;}
+    if(["golden","night","lantern"].includes(key))s.sky=key;
   }
   return true;
 }
@@ -736,16 +811,13 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specia
   const c=byId(s,id),a=byId(s,action.a),b=byId(s,action.b);
   switch(type) {
     case "visit": {
-      const guests=regulars(s);
-      if(!guests.length) return null;
+      const guests=regulars(s),slot=action.slot??0;
+      if(!natural(slot) || slot>=guests.length) return null;
       const eligible=c=>missingCare(c) && !action.skip?.includes(c.id);
-      const targets=[...roomCats(s),...s.cats.filter(cat=>roomOf(cat)!==s.currentRoom)].filter(eligible);
-      const visits=targets.slice(0,guests.length).map((cat,slot)=>{
-        const petted=careFor(s,cat,"love"),fed=careFor(s,cat,"food");
-        return {cat,guest:guests[slot],slot,petted,fed};
-      });
-      if(!visits.length) return null;
-      return {...finish(s,now),visits,visit:visits[0]};
+      const cat=roomCats(s).find(eligible)||s.cats.find(eligible);
+      if(!cat) return null;
+      const petted=careFor(s,cat,"love"),fed=careFor(s,cat,"food");
+      return {...finish(s,now),visit:{cat,guest:guests[slot],slot,petted,fed}};
     }
     case "care":
       if(!c || !["food","love"].includes(key)) return null;
@@ -848,10 +920,12 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specia
       else if(s.rail.length<3) s.rail.push(id);
       else return null;
       break;
+    case "claimTip":
+      if(!claimTip(s,action.slot,step))return null;
+      break;
     case "sky":
-      if(key!=="day" && (!["golden","night"].includes(key) || !s.owned.includes(key))) return null;
+      if(!cosmeticOptions(s).skies.includes(key))return null;
       s.sky=key;
-      if(s.bay)s.bay.night=false;
       break;
     case "ball":
       if(!s.owned.includes("ball")) return null;
@@ -905,6 +979,8 @@ function validGame(s,now=Date.now()) {
     !Array.isArray(s.cats) || s.cats.length>capacity(s) || !Array.isArray(s.cards) ||
     !s.guests || typeof s.guests!=="object" || Array.isArray(s.guests)) return false;
   if(!Bay.valid(s))return false;
+  if(s.tipSteps!==undefined && (!Array.isArray(s.tipSteps)||s.tipSteps.length!==tipTrails.length||
+    !s.tipSteps.every((n,i)=>natural(n)&&n<=tipTrails[i].length)))return false;
   const purchased=Object.keys(bases).reduce((sum,k)=>sum+s.purchases[k],0);
   if(s.albumPurchases!==undefined && !natural(s.albumPurchases)) return false;
   if(s.nextId!==purchased+s.born+(s.albumPurchases||0)+1 || s.nextId!==s.cats.length+s.adopted+1 ||
@@ -928,7 +1004,7 @@ function validGame(s,now=Date.now()) {
   if(s.roomCount>1 && (!s.owned.includes("bench") || total(s)<10+5*s.roomCount) ||
     !s.owned.every(k=>total(s)>=(items[k][3]||0) && (!items[k][4] || s.owned.includes(items[k][4]))) ||
     typeof s.ballOut!=="boolean" || (s.ballOut || s.ballColor) && !s.owned.includes("ball") || s.ballColor>=availableColors(s) ||
-    !["day","golden","night"].includes(s.sky) || s.sky!=="day" && !s.owned.includes(s.sky)) return false;
+    !["day","golden","night","lantern"].includes(s.sky) || s.sky!=="day" && !s.owned.includes(s.sky)) return false;
   if(!Garden.valid(s,now))return false;
   return validList(s.rail,s.cards.map(c=>c.id)) && s.rail.length<=3 && (!s.rail.length || s.owned.includes("rail")) &&
     Array.isArray(s.journal) && s.journal.length<=3 && (!s.journal.length || s.owned.includes("journal")) &&

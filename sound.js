@@ -104,7 +104,7 @@ const jukebox=(()=>{
     },
     cue(type){
       if(!on)return;
-      const notes={garden:[53,60,64,69,72,76,81],pour:[62,69],serve:[64,69,76],cast:[76,69,62],bite:[81,81],catch:[69,73,76,81],miss:[55,50],reel:[72,76],food:[72,76],love:[67,71,74],breed:[60,64,67,72,76]}[type];
+      const notes={garden:[53,60,64,69,72,76,81],pour:[62,69],serve:[64,69,76],food:[72,76],love:[67,71,74],breed:[60,64,67,72,76]}[type];
       notes?.forEach((note,i)=>pluck(note,ctx.currentTime+i*.085,.054,1.35));
     }
   };

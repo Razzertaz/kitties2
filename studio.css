@@ -5,13 +5,11 @@
 .hit:after{content:attr(data-name);position:absolute;top:104%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:.2em .85em;background:#fff9e9;box-shadow:0 3px 6px #50261138;border-radius:20px;font-size:clamp(10px,1.52cqw,17px)}
 .hit.active:after{background:#154f4b;color:#fff9e9}
 #animals:has(:nth-child(7)) .hit:not(.active,:hover,:focus-visible):after{display:none}
-.engine #careKitButton{z-index:62;transform:translate(-50%,-50%);min-height:0;min-width:0}
-.engine #careKitButton:hover{outline:2px dashed ivory}
 .camera{position:absolute;right:2%;top:3%;z-index:70;display:none;gap:6px}
 .engine .camera{display:flex}
 .camera button{border:1px solid #ffffff70;border-radius:26px;background:#194341d9;color:white;font-size:clamp(11px,1.55cqw,16px);min-height:0;min-width:0;padding:.48em .94em;backdrop-filter:blur(8px)}
 .camera button:hover:not(:disabled){background:#216158}
-#scene:not(.closeup) .camera button:not(#zoom,#resetView),.camera #resetView[hidden],.closeup #resetView,.closeup :is(#animals,#toy,#careKitButton){display:none}
+#scene:not(.closeup) .camera button:not(#zoom,#resetView),.camera #resetView[hidden],.closeup #resetView,.closeup :is(#animals,#toy){display:none}
 /* The room is the play surface. Only care and camera controls stay on screen. */
 :root{--plum:#243f40;--green:#14685d;--light:#fffdf7;--line:#e4d7bf;--paper:#f7efdf;--deep:#133f40;--peach:#ffcb86;--glass:#163f3bf0;--edge:clamp(10px,1.5vw,24px);font-family:Nunito,sans-serif}
 body{background:#193e3e;margin:0;overflow:hidden}
@@ -36,8 +34,12 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 #top button,#profile .identity,#profile .step{color:inherit;background:transparent;box-shadow:none;border:0}
 #top button{padding:7px 14px;gap:10px;font-size:16px;border-radius:22px}
 #top button:hover,#profile .identity:hover,#profile .step:hover:not(:disabled){background:#ffffff18;transform:none}
+#top #careKitButton{position:relative;color:#ffdd85}
+#top #careKitButton:disabled{color:#fff;opacity:.56}
+@media(max-width:740px){#careKitButton span{display:none}}
+@media(max-width:480px){#top:has(#careKitButton:not([hidden])) #openMenu span{display:none}}
 #top .balance{position:relative;padding:0 14px}
-#top .balance:before{content:"";position:absolute;left:0;height:22px;border-left:1px solid #ffffff44}
+#top .balance:before,#careKitButton:before{content:"";position:absolute;left:0;height:22px;border-left:1px solid #ffffff44}
 #top .balance .price{max-width:22vw;overflow:hidden}
 #top svg,#hideUI svg{width:21px}
 #hideUI{right:max(var(--edge),env(safe-area-inset-right));border-radius:50%;padding:10px}
@@ -105,8 +107,6 @@ h1 b{display:grid;place-items:center;transform:rotate(9deg);color:#542d20;backgr
 .passport .cat{width:min(140px,30vw)}
 .coatNumber{position:absolute;right:9px;bottom:8px;font-size:12px;color:#784d30;padding:3px 6px;background:#fff9ebbd;border-radius:9px}
 .passport .geneButton{display:flex;gap:8px;margin:10px 0}
-.passport .genes{gap:3px}
-.passport .genes span{font-size:13px}
 .passport>button,.passport>select,.passport label{width:100%;margin-bottom:8px}
 .passport .habit{min-height:0;margin:12px 0}
 @media(max-width:640px),(max-height:520px){
@@ -132,8 +132,6 @@ h1 b{display:grid;place-items:center;transform:rotate(9deg);color:#542d20;backgr
   .hit.active:after{font-size:11px}
   .parent>svg{max-width:78px}
   .parent .prepare{font-size:13px;padding:6px}
-  .parent .genes{display:grid;grid-template-columns:repeat(4,1fr)}
-  .parent .genes span{font-size:12px;padding:2px}
   .dialogHead h2{font-size:23px}
   .dialogHead{margin-bottom:9px}
 }
@@ -187,8 +185,7 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 }
 /* Keep clickable objects near their projected size in the wider camera. */
 .engine #scene #resetView{position:fixed;top:calc(var(--edge) + 52px);right:var(--edge);background:#fff5da;color:#154f4b;border-color:#fff8e6;font-weight:800}
-.engine #scene :is(#setSail,#serveCoffee){height:clamp(36px,12vh,11vw);width:clamp(36px,8vw,15vh)}
-.engine #scene #careKitButton{width:clamp(44px,14vw,24vh);height:clamp(32px,8vh,10vw)}
+.engine #scene #serveCoffee{height:clamp(36px,12vh,11vw);width:clamp(36px,8vw,15vh)}
 @media(max-height:420px){
   #profile{padding:3px;bottom:5px}
   #profile .care button,#profile .match{min-height:39px}
@@ -240,16 +237,17 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 .pairing .parent:nth-child(2) .studyArt:before{background:radial-gradient(ellipse,#fff4d8,#f3ae90)}
 .pairing .studyArt{max-width:min(185px,24dvh)}
 .pairing .status{padding-block:3px}
-.pairing .parent select{color:#254a46;background:#fffcf4;text-align:center;padding:6px}
+.parentPicker{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px;width:100%;align-items:center}
+.parentPicker button{min-width:0;padding:0;line-height:1;font-size:26px;color:#245952;background:#e5f1e7;border-color:#bed6c1}
+.parentPicker button:disabled{opacity:.42}
+.parentPicker button:hover:not(:disabled){background:#c9e6d3}
+.pairing .parent select{min-width:0;text-overflow:ellipsis;color:#254a46;background:#fffcf4;text-align:center;padding:6px}
 .pairHeart{position:absolute;top:43%;left:50%;translate:-50% -50%;width:54px;height:54px;display:grid;place-items:center;background:#fff7d9;border:4px solid #a86039;border-radius:50%;box-shadow:0 3px #6a402b}
 .pairHeart svg{width:80%}
 .lineage{font-size:14px;color:#604539}
 .findPair{display:flex;margin:0 auto 12px}
 .compareGenes,.shopNotes{color:#33524d;background:#edf3e6;padding:10px 16px;border-radius:14px;margin-top:12px}
 .compareGenes summary,.shopNotes summary{cursor:pointer;font-weight:bold}
-.inheritance{display:grid;grid-template-columns:1fr 1.4fr 1fr;text-align:center;gap:6px;margin-top:12px;align-items:center;font-size:14px}
-.inheritance b{font:700 16px monospace;background:#d1e8dc;padding:4px;border-radius:7px}
-.inheritance span+b{background:#ffd9c6}
 .litterActions{padding:6px;max-width:100%}
 #pairReason:empty{display:none}
 .forecastStats{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0 5px;padding:12px 0;background:#235854;color:#fff4db;border-radius:18px;font-size:14px;text-align:center}
@@ -267,9 +265,16 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 #panel .product>.studyArt{width:85px;flex:none;margin:0}
 #panel .product>div:first-of-type{flex:1;min-width:110px}
 .stock .product{flex-wrap:wrap;margin:0}
+.ownedStock .stock{margin-top:10px}
+.shopProgress{display:block;color:#80502e;font-weight:700}
 .stock .product small{margin-top:5px}
 .stock .product>button{margin-left:auto}
 .grid.cats{grid-template-columns:repeat(auto-fill,minmax(min(194px,100%),1fr))}
+.saleCard{display:flex;flex-direction:column;min-width:0;gap:5px}
+.saleCard>.tile{flex:1}
+.saleCard>button:not(.tile),.saleBlocked{display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px;gap:6px}
+.saleBlocked{color:#765346;text-align:center;line-height:1.2}
+#confirmTitle{overflow-wrap:anywhere}
 .cats .tile{position:relative;gap:3px;padding:10px;background:#fffcf4}
 .catStamp{display:block;width:100%;border-radius:13px;background:linear-gradient(#e9ead8,#f7dfb3)}
 .catStamp svg{width:100%;height:100px;margin:auto}
@@ -279,12 +284,38 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 .filters{background:#f5ead6;padding:10px;border-radius:18px;gap:6px}
 .filters>*{flex:1 1 auto;padding:7px;font-size:14px}
 .filters #search{flex:2 1 175px}
-.geneKey{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:#f9ecd4;padding:12px;border-radius:14px;font-size:14px}
-.geneKey span{width:100%}
-.alleles{display:flex;gap:3px}
-.alleles b,.geneKey b{display:grid;place-items:center;border-radius:7px;background:#21675c;color:white;font:700 17px monospace;width:25px;height:30px}
-.alleles .lower,.geneKey b:nth-of-type(2){background:#ffcfaa;color:#692d30}
-.alleles .absent{background:#efebe2;color:#514436}
+.geneToken{display:inline-flex;vertical-align:middle;white-space:nowrap;overflow:hidden;border-radius:.42em;
+  font:700 1em/1 ui-monospace,monospace;text-transform:none;letter-spacing:0}
+.geneToken i{display:grid;place-items:center;font:inherit;width:1.12em;height:1.52em}
+.geneToken i:first-child:not(:only-child){justify-items:end;padding-right:.09em}
+.geneToken i+i{justify-items:start;padding-left:.09em}
+.geneToken .upper{background:#21675c;color:#fff}
+.geneToken .lower{background:#ffcfaa;color:#692d30}
+.geneToken .absent{background:#e2e4e6;color:#42474d}
+/* Keep all eight pairs in order, switching to two rows of four on narrow cards. */
+.genes{container-type:inline-size;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px 0;
+  width:100%;max-width:340px;min-width:0;margin-inline:auto}
+.genes>span{display:flex;align-items:center;justify-content:center;min-width:0;font-size:15px}
+.genes>span .geneToken{width:calc(100% - 5px);max-width:2.55em}
+.genes>span .geneToken i{flex:1;min-width:0;height:1.65em}
+@container (max-width:270px){
+  .genes>span{grid-column:span 2}
+}
+@container (max-width:144px){
+  .genes>span{font-size:13px}
+  .genes>span .geneToken{width:calc(100% - 4px)}
+}
+.genes>span.marked .geneToken,.filterRow button[aria-pressed=true]{outline:2px solid #995327;outline-offset:0}
+.filterRow button{gap:2px}
+.geneKey{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;background:#f9ecd4;padding:10px 12px;border-radius:14px;font-size:14px}
+.geneKey span,.transmission span{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
+.geneNote{font-size:14px;line-height:1.4;margin:10px 0}
+.geneDetails .alleles .geneToken{font-size:16px}
+.geneDetails .alleles .geneToken i{width:1.28em;height:1.65em}
+.inheritance>.geneToken{justify-self:center}
+.geneDetails .alleles,.geneDetails th:nth-child(2){text-align:center}
+.geneDetails .transmission span{margin-block:2px;font-variant-numeric:tabular-nums}
+
 #nameTagForm{display:grid;justify-items:center;gap:10px;text-align:center}
 #nameTagForm svg{width:min(150px,38vw)}
 #nameTagForm label{font:700 18px Fraunces,Georgia,serif}
@@ -323,11 +354,17 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 .trophyBar>div{flex:1}
 .trophyBar progress,.cabinet progress{display:block;width:100%;height:10px;accent-color:#e4ac53}
 .awardNav button{flex:auto}
+.awardNav button>svg{width:20px;height:20px;flex:none}
 .grid.cabinet{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:#773e2e;border:8px solid #81452d;border-radius:18px;overflow:hidden}
 .grid.cabinet .tile{position:relative;border:0;border-radius:0;padding:16px 10px;box-shadow:inset 0 2px 6px #34142f55;background:radial-gradient(ellipse at 50% 0%,#417d6a,#174942);color:#fff3d4;border-bottom:10px solid #bc774b}
 .grid.cabinet .locked{background:radial-gradient(ellipse at 50% 0%,#644452,#3f3440)}
 .grid.cabinet small{color:#ffe0a2}
-.grid.cabinet .badge{box-shadow:0 6px 12px #160f2066,inset 0 3px 7px #fff4bb}
+.grid.cabinet .badge{background:radial-gradient(circle,#fff5db 36%,var(--medal) 76%);border-color:#ffdd85;box-shadow:0 6px 12px #160f2066,inset 0 3px 7px #fff4bb}
+.grid.cabinet .locked .badge{background:#e6d9cd;border-color:#967e80;box-shadow:inset 0 3px 7px #54364266}
+.grid.cabinet .badge>svg{filter:drop-shadow(0 2px 1px #35162338)}
+.grid.cabinet .tile:not(.locked) small{margin-top:auto;color:#ffe1a3}
+.grid.cabinet .locked small{color:#eed6ce}
+.shelfTitle{margin:8px 0 12px;font-size:17px}
 .grid.cabinet .tile>span{font-size:13px}
 .grid.cabinet progress{margin-top:auto;max-width:145px}
 .grid.cabinet .tile>strong{font:700 18px Fraunces,Georgia,serif}
@@ -336,7 +373,6 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
  .grid.albumBook,.grid.cabinet{grid-template-columns:repeat(2,minmax(0,1fr))}
  .grid.albumBook{padding:10px;gap:14px}
  .grid.cats,.grid.bases{grid-template-columns:repeat(2,minmax(0,1fr))}
- .grid.cats .genes{display:grid;grid-template-columns:repeat(4,1fr)}
  #panel .product{flex-wrap:wrap}
  .counterBar{font-size:14px}
 }
@@ -344,6 +380,13 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
  #panel,#detail,#confirm{max-width:97vw;width:97vw;padding-inline:10px;max-height:95dvh}
  .pairing{padding:5px;gap:5px}
  .pairing .parent{padding:7px 5px}
+ .parentPicker{grid-template-columns:32px minmax(0,1fr) 32px;gap:2px}
+ .pairing .parent select{padding-inline:2px}
+ @media(max-width:480px){
+   .parentPicker{grid-template-columns:1fr 1fr;gap:4px}
+   .parentPicker select{grid-row:1;grid-column:1/-1}
+   .parentPicker button{min-height:36px}
+ }
  .pairHeart{width:33px;height:33px;border:2px solid #925334;top:36%}
  .pairing .studyArt{max-width:108px}
  .pairing .status,.cats .status{font-size:11px;gap:3px}
@@ -351,7 +394,7 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
  #panel .dialogHead,#detail .dialogHead{margin-inline:0;padding:8px 0}
  .grid.cabinet .tile{padding:10px 5px}
  .grid.cabinet .badge{width:66px;height:66px}
- .grid.cabinet .badge svg{width:36px}
+ .grid.cabinet .badge>svg{width:95%;height:95%}
  .grid.cabinet .tile>strong{font-size:16px}
  .grid.cabinet,.grid.albumBook{border-width:5px}
  .grid.albumBook{padding:9px 5px;gap:14px 10px}
@@ -369,20 +412,44 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
  .catStamp svg{height:78px}
  .bases .tile>button,.bases .tile>select{min-width:0;padding-inline:4px}
  .bases .tile button.shopGenePairs{padding:0}
- .shopGenePairs .genes{gap:2px}
  #panel .product>.studyArt{width:66px}
  .filters{padding:6px}
  .filters>*{font-size:13px;padding:5px}
  .geneDetails td,.geneDetails th{padding:6px 3px}
  .geneDetails th{font-size:12px}
- .alleles b{width:20px;height:26px;font-size:15px}
 }
 
-.geneOdds{display:flex;grid-column:1/-1;gap:3px;margin:0 0 8px;align-items:stretch}
-.geneOdds span{padding:5px 2px;background:#226c5e;color:white;border-radius:6px;font-size:13px;font-weight:700}
-.geneOdds span:nth-child(2){background:#955136}
-.geneOdds span:nth-child(3){background:#675079}
-.geneOdds span:nth-child(4){background:#405778}
+.compareGenes{container-type:inline-size;background:#f6f5ea;padding:10px}
+.compareGenes>small{display:block;font-size:12px;line-height:1.3}
+.inheritance{display:grid;grid-template-columns:1fr 1.9fr 1fr;align-items:center;text-align:center;
+  gap:2px 5px;margin:6px 0;font-size:13px;line-height:1.2}
+.inheritance>strong{min-width:0;overflow-wrap:anywhere}
+.inheritance>span{font-weight:700}
+.inheritance>.geneToken{font-size:13px}
+.inheritance>.geneToken i{height:1.45em}
+.inheritance .geneToken .upper{background:#d6eae4;color:#164e45}
+.inheritance .geneToken .lower{background:#ffe0c5;color:#703925}
+.oddsHeading{display:none}
+.geneOdds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-column:1/-1;
+  margin-bottom:5px;color:#253f3e;border-radius:7px;overflow:hidden}
+.geneOdds>span{display:contents;--tint:#d7e9df}
+.geneOdds>span:nth-child(2){--tint:#f5e1ca}
+.geneOdds>span:nth-child(3){--tint:#e7dff0}
+.geneOdds>span:nth-child(4){--tint:#dbe7f3}
+.oddsSegment{grid-row:1;grid-column:span var(--units);background:var(--tint);
+  display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 0 2px}
+.geneOdds strong{font-variant-numeric:tabular-nums}
+.outcomeMeaning{grid-row:2;grid-column:span var(--units);background:var(--tint);
+  padding:0 3px 4px;line-height:1.15;font-size:12px;text-wrap:balance;hyphens:auto;overflow-wrap:anywhere}
+.geneOdds .geneToken{box-shadow:0 0 0 1px #ffffffbf}
+@container (min-width:460px){
+ .inheritance:has(.geneOdds){grid-template-columns:clamp(43px,8cqi,64px) clamp(74px,14cqi,100px) clamp(43px,8cqi,64px) minmax(0,1fr);row-gap:4px}
+ .oddsHeading{display:block}
+ .geneOdds{grid-column:4;margin:0}
+}
+@container (max-width:290px) or (460px <= width < 500px){
+ .geneOdds:has(>span:nth-child(3)) .oddsSegment{font-size:12px;gap:2px}
+}
 .albumGuide{text-align:center;font-size:14px;color:#79503d;margin:6px 0 12px}
 #albumColor{display:none}
 .albumBook .tile .silhouette{filter:none;opacity:1;background:#e6d9bb}
@@ -391,11 +458,8 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
  #albumColor{display:block;flex:1;padding:6px;font-size:14px}
  .tabs.swatches{display:flex}
  .swatches [data-action^="color "]{display:none}
- .geneOdds span{font-size:11px}
 }
 
-.pairing .parent .genes{width:100%;gap:3px}
-.pairing .parent .genes span{font-size:clamp(12px,2.2vw,16px);padding:3px 0}
 #scene #trophies{position:absolute;left:95%;top:16%;width:9%;height:auto;min-width:0;min-height:0;padding:0;transform:translate(-50%,-50%);border:0;background:transparent;box-shadow:none;z-index:12;line-height:0}
 #trophies svg{width:100%;height:auto}
 #scene #trophies:is(:hover,:focus-visible){outline:2px solid #ffdf86;outline-offset:2px;border-radius:6px}
@@ -414,4 +478,18 @@ body:not(.engine) #scene{width:min(100vw,168dvh);height:auto;max-height:none;bot
 #scene #toy button:focus-visible{outline:2px solid #fff4bb}
 @media(hover:hover){
   #scene #toy button:enabled:hover{box-shadow:0 0 0 2px #fff3bfba,0 0 12px #fff3bf80}
+}
+
+#detail:has(.geneDetails){width:min(760px,96vw)}
+.geneDetails{line-height:1.4}
+.geneDetails thead,.geneDetails .transmission{color:#205c54;background:#edf5eb}
+.geneDetails .transmission{width:28%;font-weight:650}
+@media(max-width:620px){
+ .geneDetails,.geneDetails tbody{display:block}
+ .geneDetails thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .geneDetails tr{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+ .geneDetails tr .alleles{justify-self:end}
+ .geneDetails tr :is(th,td){border:0;padding:6px 10px;font-size:14px}
+ .geneDetails td:nth-child(n+3){grid-column:1/-1;width:auto}
+ .geneDetails .transmission:before{content:"Passes on · ";font-weight:400}
 }
