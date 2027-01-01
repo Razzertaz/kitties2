@@ -10,8 +10,12 @@ Select Pip, click **Feed**, then hold the pet button until all three hearts fill
 
 - Tap the name in the bottom bar to manage a cat. Use the arrows to switch cats.
 - Open the top-left menu for the album, shop, room controls, music and settings. Tap the coin balance to jump straight to the shop.
+- Buy Harbor Bunting, Brass Bell, Golden Guardian and Lantern Night in **Shop → Décor**. Select **Lantern Night** in **Cosmetics** to switch on the paper lanterns and evening sky together.
+- Unlock **Coat Finder** in **Shop → Café Helpers** for 300 coins after collecting 20 coat photos. In Breeding, turn on hints and clear any goal to use **Find best pair for new coats**.
+- Find coffee and the Café Care Kit in **Shop → Café Helpers**. The kit adds **Care for All** beside the coin balance and still counts toward Harbor Projects. Buy the Window Bench and additional rooms in **Shop → Rooms**.
+- Choose **My Cats → Best offers first** to see top prices. Tap **Sell** on a cat, choose a guest or a standard home and confirm. Protected cats and the last adult of each sex stay in the café.
 - Use **My Cats** to sort by name, arrival, care needs or special coat. Open a cat’s profile to edit its name tag.
-- In **Breeding**, expand **Compare parent genes** to see how each trait passes to a kitten. Enable hints to see the odds.
+- In **Breeding**, use the arrows to cycle through eligible parents or pick a name from each list. Expand **Compare parent genes** to see how each trait passes to a kitten. Enable hints to see the odds.
 - Browse the **Album** by color and tap a missing photo to set a breeding goal.
 - In the 3D room, tap the floor to call a cat, hold any cat to select and pet it, or drag to look closer on a narrow screen. Tap **Fit** to see the whole room again.
 - Open **Portrait** to rotate the camera and save a 1920 × 1140 PNG. The corner button hides the controls. Tap it again or press Escape to bring them back.
@@ -28,21 +32,21 @@ Turn on **Settings → Cat sounds** to hear meows and purrs without music. The m
 
 ## Trophy cabinet
 
-Tap the wooden cabinet on the right wall to open **Awards**. Each achievement adds a trophy, including those earned in previous saves.
+Tap the wooden cabinet on the right wall to see your earned trophies, newest first. Each collection has its own shape and color on the shelves and tabs. Choose a tab to check progress and see how to earn missing trophies. Special cats stay hidden until discovered.
 
 ## Café toys
 
+Café Regulars take turns. Each cat walks to the guest caring for it, eats and receives pets at that seat, then returns home. Three regulars take turns every 20 seconds, every 10 seconds with coffee or about every 3.3 seconds with espresso. Freshly Brewed Coffee opens the coffee bar and adds cups to the table and Double Espresso upgrades them to teal cups. The teaspoon is available as soon as the first regular arrives.
+
 Tap the **Yarn Ball** on the floor or the **teaspoon** on the Café Regulars’ table. Awake cats play right in the room. One cat can knock the spoon down, a second can bat it away and a third can return it. Reduced Motion uses a stationary paw gesture.
 
-## Lantern Bay
+## Guest hints and coffee
 
-Choose **☰ → Lantern Bay** or tap the sailboat in the 3D café. Take a cat to Gull Pier, pick a ripple and wait for a bite. Reel when the needle reaches the striped band. Use **1 / 2 / 3** to cast, **Space** to reel and **Escape** to head back. Turn on **Calm fishing** to skip the timing challenge.
+Unlock **Café Regulars** in **Shop → Café Helpers** to meet your first guide. Tap the speech bubble above a seated guest or open **☰ → Guest hints**. A check mark means you can collect coins. A new guest taking the same seat continues the trail.
 
-Seal the first letter back in the harbour. Seven letters connect your café to three fishing spots, fifteen fish and a lantern festival. Take the same cat along to build your bond. The **Field guide** keeps your records and letters.
+Each of the three seats offers eight hints. The first covers breeding and the Rose Garden, the second covers the café and adoptions, and the third helps you complete the album. Progress counts even before you open a hint.
 
 Tap the espresso machine or choose **Coffee bar** to fill a guest’s cup from the bottom up. Two completed orders unlock the **Secret menu**, a series of four-layer logic puzzles.
-
-![Apricot Sound at sunset](LanternBay.png)
 
 
 ## Rose Garden

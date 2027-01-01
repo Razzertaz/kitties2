@@ -215,6 +215,22 @@ test("The Six Base Colors achievement requires all six base coat colors",()=>{
   const result=finish(s,clock+1);
   expect(result.awards.includes(2) && earnedAward(s,2));
 });
+test("Every possible kitten gene pair has a forecast explanation",()=>{
+  equal(Object.keys(geneOutcomes).sort(),variants.flat().sort());
+  expect(variants.flat().every(pair=>geneOutcomes[pair].trim()));
+  for(const pair of variants[5])expect(geneOutcomes[pair].startsWith(pair.endsWith("-")?"Son":"Daughter"));
+});
+test("Every gene shows the parent’s transmission odds, including X-linked orange",()=>{
+  for(const pair of variants.flat()){
+    const [a,b]=pair,odds=geneTransmission(pair);
+    if(b==="-")expect(odds.startsWith(a+" · 100% of daughters") && odds.includes("Sons"));
+    else if(a===b)equal(odds,a+" · 100%");
+    else equal(odds,a+" · 50% or "+b+" · 50%");
+  }
+  const tortie=geneDetails(genes("Bb dd aa Ll Ss Oo Pp Cc"));
+  expect(tortie[0].includes("blue") && !tortie[0].includes("hidden"));
+  expect(tortie[5].includes("Cream patches") && tortie[6].includes("hidden"));
+});
 test("Shop text distinguishes visible traits, hidden patterns and carrier genes",()=>{
   for(const g of shopGenotypes) for(const sex of ["male","female"]) {
     const actual=genesForSex(g,sex),info=geneDetails(actual);
@@ -222,7 +238,7 @@ test("Shop text distinguishes visible traits, hidden patterns and carrier genes"
     expect(info.every(Boolean));
     equal(info[1].includes("carries dilution"),actual[1]==="Dd");
     equal(info[7].includes("carries colorpoint"),actual[7]==="Cc");
-    equal(info[5].includes("daughters only"),sex==="male");
+    equal(geneTransmission(actual[5]).includes("100% of daughters"),sex==="male");
     equal(info[6].includes("hidden by solid"),actual[2]==="aa");
     equal(info[0].includes("hidden by orange"),actual[5][0]==="O");
     const text=coatDescription(field(actual),true);
@@ -913,7 +929,7 @@ test("Six project gates and permanent effects",()=>{
 });
 test("Cosmetics shortcut exposes only owned controls and preserves saved choices",()=>{
   const s=fresh();
-  equal(cosmeticOptions(s),{decorations:[],skies:["day"],ball:false,rail:false});
+  equal(cosmeticOptions(s),{decorations:[],skies:["day"],accessories:[],ball:false,rail:false});
   unchanged(s,()=>action(s,"decorate",{key:"rug"}));
   unchanged(s,()=>action(s,"decorate",{key:"blanket"}));
   unchanged(s,()=>action(s,"sky",{key:"night"}));
@@ -921,7 +937,7 @@ test("Cosmetics shortcut exposes only owned controls and preserves saved choices
   photos(s,100);
   s.coins=25000;
   for(const key of ["rug","plant","cozy","golden","night","ball","rail"]) expect(action(s,"buy",{key}));
-  equal(cosmeticOptions(s),{decorations:["rug","plant","cozy","blanket"],skies:["day","golden","night"],ball:true,rail:true});
+  equal(cosmeticOptions(s),{decorations:["rug","plant","cozy","blanket"],skies:["day","golden","night"],accessories:[],ball:true,rail:true});
   const coins=s.coins,owned=[...s.owned];
   for(const key of ["rug","plant","cozy","blanket"]) {
     const before=s.active.includes(key);
@@ -1581,22 +1597,58 @@ test("Guest upgrades unlock in order and survive a save round trip",()=>{
     unchanged(s,()=>action(s,"buy",{key}));
   }
   const room=new RoomActivity();
-  const visits=room.perform(s,{type:"visit"},clock).visits;
-  equal(visits.map(v=>[v.guest,v.cat.id]),[[0,1],[1,2],[2,3]]);
-  equal([s.food,s.love],[3,3]);
+  room.nextSocial=room.nextMoment=Infinity; // Isolate care from random greetings.
+  unchanged(s,()=>room.perform(s,{type:"visit",slot:3},clock));
+  for(let slot=0;slot<3;slot++) {
+    const start=clock+(slot+1)*20000;
+    const {visit}=room.perform(s,{type:"visit",slot},start);
+    equal([visit.guest,visit.cat.id,s.food,s.love],[slot,slot+1,slot+1,slot+1]);
+    const seat=guestSeats[3][slot],target=[seat/9.6,52];
+    room.frame(s,start,0);
+    equal(room.position(visit.cat,start),home(visit.cat,start,false));
+    let previous=0;
+    for(const ms of [540,1250,1520,2100]) {
+      room.frame(s,start+ms,ms-previous);
+      previous=ms;
+      equal(room.position(visit.cat,start+ms),target);
+      equal(room.actions.get(visit.cat.id).phase.guestX,seat);
+    }
+    room.frame(s,start+3250,1150);
+    equal(room.position(visit.cat,start+3250),home(visit.cat,start+3250,false));
+  }
+});
+test("Regulars take evenly staggered turns across coffee levels without catch-up bursts",()=>{
+  for(const count of [1,2,3]) for(const level of [0,1,2]) {
+    const s=fresh();
+    s.owned.push(...regularUpgrades.slice(0,count),...["coffee1","coffee2"].slice(0,level));
+    const tick=guestTimers(s,clock),period=[60000,30000,10000][level],seen=[];
+    const serve=slot=>seen.push(slot);
+    for(let i=1;i<=count*2;i++){
+      const due=clock+Math.round(period*i/count);
+      tick(due-1,serve);
+      equal(seen.length,i-1);
+      tick(due,serve);
+      equal(seen.at(-1),(i-1)%count);
+    }
+    const resume=clock+period*10;
+    tick(resume,()=>false);
+    tick(resume+500,serve);
+    tick(resume+1000,serve);
+    equal(seen.length,count*2+1);
+    equal(seen.at(-1),0);
+  }
+});
+test("Food-only visits go to the right seat even after adding a regular",()=>{
+  const s=bigCafe(12),room=new RoomActivity();
+  for(const key of regularUpgrades.slice(0,2)) action(s,"buy",{key});
+  action(s,"care",{id:1,key:"love"});
+  const {visit}=room.perform(s,{type:"visit",slot:1},clock);
+  expect(visit.fed&&!visit.petted);
   room.frame(s,clock+540,540);
-  const seats=guestSeats[3];
-  for(const {cat,slot} of visits) {
-    equal(room.position(cat,clock+540),[seats[slot]/9.6+2,49]);
-  }
-  room.frame(s,clock+1250,710);
-  for(const {cat,slot} of visits) {
-    equal(room.position(cat,clock+1250),[seats[slot]/9.6+2,49]);
-  }
-  room.frame(s,clock+1790,540);
-  equal(room.position(visits[0].cat,clock+1790),[0,97]);
-  equal(new Set(visits.map(v=>room.position(v.cat,clock+1790).join())).size,3);
-  equal(room.perform(s,{type:"visit"},clock+10000).visits.length,2);
+  equal(room.position(visit.cat,clock+540),[550/9.6,52]);
+  action(s,"buy",{key:"regulars3"});
+  room.frame(s,clock+800,260);
+  equal(room.position(visit.cat,clock+800),[480/9.6,52]);
 });
 test("Guests only perform missing care and respect reduced motion",()=>{
   const s=bigCafe(3),room=new RoomActivity();
@@ -1604,7 +1656,7 @@ test("Guests only perform missing care and respect reduced motion",()=>{
   action(s,"care",{id:1,key:"food"});
   action(s,"care",{id:2,key:"love"});
   s.reduced=true;
-  room.perform(s,{type:"visit"},clock);
+  for(let slot=0;slot<3;slot++)room.perform(s,{type:"visit",slot},clock);
   room.frame(s,clock+600,600);
   equal(s.cats.map(c=>room.busy(c.id,clock+600)),["love","food","love"]);
   for(const cat of s.cats) equal(room.position(cat,clock+600),home(cat,clock,false));
@@ -1650,8 +1702,9 @@ test("Café Care Kit availability matches bulk care across rooms",()=>{
   expect(!room.kitReady(s,clock));
   unchanged(s,()=>room.perform(s,{type:"kit"},clock));
   for(const key of ["brush","tray","kit"]) expect(action(s,"buy",{key}));
-  expect(items.kit[2].includes("food bowls in any room"));
-  expect(cafe(s).includes('id="careTray"'));
+  expect(items.kit[2].includes("Care for All"));
+  expect(!cafe(s).includes('id="careTray"'));
+  expect(!cafe(s).includes(bowl(true)));
   const other=s.cats.find(c=>roomOf(c)!==s.currentRoom);
   expect(other && missingCare(other));
   expect(room.kitReady(s,clock));
@@ -1902,7 +1955,19 @@ test("Secret special album entries and achievements reveal only discovered varia
   expect(!earnedAward(s,50));
   expect(validGame(s,clock+1));
 });
-test("Coffee upgrades reduce the shared café guest timer in order",()=>{
+test("Regulars watch their visitor first, then play, and relax with reduced motion",()=>{
+  const cats=fresh().cats;
+  const activity={time:0,actions:new Map()};
+  equal(guestFocus(cats,activity,410,0,false).id,1);
+  activity.run={id:2};
+  equal(guestFocus(cats,activity,410,0,false).id,2);
+  activity.actions.set(1,{phase:{guestX:410}});
+  equal(guestFocus(cats,activity,410,0,false).id,1);
+  equal(guestFocus(cats,activity,550,1,false).id,2);
+  equal(guestFocus(cats,activity,410,0,true),null);
+  equal(guestFocus([],activity,410,0,false),null);
+});
+test("Coffee upgrades reduce each café guest timer in order",()=>{
   const s=fresh();
   s.coins=1000;
   photos(s,8);
@@ -1910,13 +1975,19 @@ test("Coffee upgrades reduce the shared café guest timer in order",()=>{
   expect(purchase(s,"coffee1").reason==="Requires Café Regulars");
   unchanged(s,()=>action(s,"buy",{key:"coffee1"}));
   action(s,"buy",{key:"regulars"});
+  expect(!cafe(s).includes('class="coffee"') && cafe(s).includes('id="teaspoon"'));
+  equal(coffeeLevel(s),0);
   expect(purchase(s,"coffee1").cost===150 && !purchase(s,"coffee1").reason);
-  expect(purchase(s,"coffee2").reason==="Requires Coffee Upgrade I");
+  expect(purchase(s,"coffee2").reason==="Requires Freshly Brewed Coffee");
   unchanged(s,()=>action(s,"buy",{key:"coffee2"}));
   action(s,"buy",{key:"coffee1"});
+  expect(cafe(s).includes('class="coffee"'));
+  equal(coffeeLevel(s),1);
   expect(cafeVisitMs(s)===30000);
   expect(purchase(s,"coffee2").cost===300 && !purchase(s,"coffee2").reason);
   action(s,"buy",{key:"coffee2"});
+  equal(coffeeLevel(s),2);
+  expect(coffeeTable([0,1,2],2).includes("#277a76"));
   expect(cafeVisitMs(s)===10000);
   equal(decode(JSON.stringify(s),clock),s);
   expect(items.coffee1[1]===150 && items.coffee2[1]===300);
@@ -1969,6 +2040,21 @@ test("Male orange and non-orange phenotypes never become tortoiseshell",()=>{
   expect(odds(orange,genes("bb DD aa Ll ss O- Pp Cc")).every((n,id)=>!n || parts(id)[0]!==6 && parts(id)[0]!==7 && parts(id)[0]!==8 && parts(id)[0]!==9));
 });
 
+test("Coat Finder requires photos and coins, persists and can only be purchased once",()=>{
+  const s=fresh();
+  photos(s,19);
+  s.coins=300;
+  unchanged(s,()=>action(s,"buy",{key:"finder"}));
+  photos(s,20);
+  s.coins=299;
+  unchanged(s,()=>action(s,"buy",{key:"finder"}));
+  s.coins=600;
+  expect(action(s,"buy",{key:"finder"}));
+  equal(s.coins,300);
+  const loaded=decode(JSON.stringify(s),clock);
+  expect(loaded.owned.includes("finder"));
+  unchanged(loaded,()=>action(loaded,"buy",{key:"finder"}));
+});
 test("Discovery match counts only missing photos and skips resting mothers and kittens",()=>{
   const s=fresh();
   purchaseCat(s,"Mist","female");
@@ -2046,50 +2132,87 @@ test("Floor walks respect reduced motion and occupied seats",()=>{
   expect(!room.stroll(s,c,clock,42,96));
 });
 
-test("The harbour is optional in old saves and rejects forged unlocks",()=>{
-  const s=fresh();
-  expect(!s.bay && Bay.valid(s));
-  expect(!Bay.claim(s)&&!Bay.cast(s,1,1,0)&&!Bay.land(s,1,10,true)&&!Bay.cast(s,99,0,1));
-  expect(!s.bay);
-  Bay.land(s,1,0,false,()=>0);
-  for(const mutate of [b=>b.chapter=4,b=>b.bonds[1]++,b=>b.log[0].best=99,b=>b.log[2].n=-1,
-    b=>b.orders.pop(),b=>b.orders[0]=1.5,b=>b.lights=1,b=>b.bonds[s.nextId]=1]){
-    const copy=JSON.parse(JSON.stringify(s));
-    mutate(copy.bay);
-    equal(decode(JSON.stringify(copy),clock),null);
+test("Guest hints require a seated guest and pay only once per seat and step",()=>{
+  const s=bigCafe(3);
+  equal(guestTip(s,0),null);
+  unchanged(s,()=>action(s,"claimTip",{slot:0,step:0}));
+  for(const [slot,key] of regularUpgrades.entries()){
+    expect(action(s,"buy",{key}));
+    expect(guestTip(s,slot));
+    equal(guestTip(s,slot+1),null);
   }
+  unchanged(s,()=>action(s,"claimTip",{slot:0,step:0}));
+  const coins=s.coins;
+  expect(action(s,"claimTip",{slot:2,step:0}));
+  equal(s.coins,coins+32);
+  unchanged(s,()=>action(s,"claimTip",{slot:2,step:0}));
   equal(decode(JSON.stringify(s),clock),s);
+  equal([0,1,2].map(slot=>guestTip(s,slot).step),[0,0,1]);
+  s.tipSteps=[0,0,99];
+  equal(decode(JSON.stringify(s),clock),null);
 });
-test("Reeling takes timed pulls and three misses lose only the cast",()=>{
-  const s=fresh(),r=Bay.cast(s,1,0,0);
-  Bay.pull(r);equal(r.hits,0);
-  Bay.advance(r,2);
-  for(const dt of [.68,.79]){Bay.advance(r,dt);Bay.pull(r);}
-  equal(r.phase,"landed");
-  const hard=Bay.cast(s,1,0,2);
-  Bay.advance(hard,3);
-  for(let i=0;i<3;i++){Bay.advance(hard,.16);Bay.pull(hard);}
-  equal(hard.phase,"lost");expect(!s.bay);
-  s.reduced=true;
-  const calm=Bay.cast(s,1,0,2);
-  Bay.advance(calm,3);
-  for(let i=0;i<4;i++){Bay.advance(calm,40);Bay.pull(calm);}
-  equal(calm.phase,"landed");
+test("All guest trails reach the endgame, including garden-only births",()=>{
+  const s=roseCafe();
+  s.owned.push(...regularUpgrades,...projects);
+  s.born=100;s.adopted=30;s.roomCount=2;
+  s.cards=Array.from({length:10},()=>({step:2}));
+  s.bay={orders:Bay.drinks.map(()=>1),specials:0};
+  for(const id of fields)s.album[id]={};
+  for(let slot=0;slot<3;slot++){
+    s.garden.born=0;
+    for(let step=0;step<tipTrails[slot].length;step++){
+      const tip=guestTip(s,slot);
+      if(!tip.ready){
+        expect(tip.title.includes("garden kitten"));
+        expect(!claimTip(s,slot,step));
+        s.garden.born=tip.goal;
+      }
+      const coins=s.coins;
+      expect(claimTip(s,slot,step));
+      equal(s.coins,coins+tip.pay);
+    }
+    equal(guestTip(s,slot),null);
+  }
 });
-test("Catch records, habitat rotation, companion ranks and repeat rewards",()=>{
-  const s=fresh(),first=Bay.cast(s,1,0,0);
-  const best=Bay.land(s,1,0,true,()=>.99);
-  equal(best.coins,8);expect(best.fresh&&best.level);
-  equal(Bay.cast(s,1,0,0).id,1);
-  const again=Bay.land(s,1,0,false,()=>0);
-  equal(again.coins,2);expect(!again.record);
-  equal(s.bay.log[0].best,best.cm);
-  expect(Bay.cast(s,1,0,0).radius>first.radius);
-  equal(Bay.cast(s,2,0,0).radius,first.radius);
-  equal([0,1,4,10].map(Bay.level),[0,1,2,3]);
+test("Former campaign rewards migrate once with the coffee orders and combined lantern view",()=>{
+  const s=fresh();
+  photos(s,12);
+  for(let i=0;i<4;i++)birthOf(s,1,2,()=>.75,1,clock+i*restMs);
+  const sizes=[7,12,19,14,41,24,32,9,36,48,8,25,17,39,68];
+  s.bay={chapter:7,orders:Array(9).fill(1),specials:1,night:true,lights:true,calm:false,
+    log:sizes.map(best=>({n:1,best})),bonds:{1:15}};
+  const loaded=decode(JSON.stringify(s),clock+4*restMs);
+  equal(loaded.coins,s.coins);
+  equal(loaded.tipSteps,[3,2,2]);
+  equal(loaded.bay,{specials:1,orders:s.bay.orders});
+  equal(loaded.active,["bunting","bell","guardian"]);
+  equal(loaded.sky,"lantern");
+  equal(decode(JSON.stringify(loaded),clock+4*restMs),loaded);
+  s.bay.chapter=5;s.bay.night=false;
+  expect(decode(JSON.stringify(s),clock+4*restMs).owned.includes("lantern"));
+  s.bay.bonds={};
+  equal(decode(JSON.stringify(s),clock+4*restMs),null);
+});
+test("Lantern Night is one purchase and one sky independent of decorations",()=>{
+  const s=fresh();
+  s.coins=5000;
+  unchanged(s,()=>action(s,"sky",{key:"lantern"}));
+  for(const key of ["lantern","bell","guardian","bunting"])expect(action(s,"buy",{key}));
+  equal(s.sky,"lantern");
+  equal(cosmeticOptions(s).skies,["day","lantern"]);
+  expect(action(s,"sky",{key:"day"}));
+  expect(action(s,"decorate",{key:"bell"}));
+  expect(action(s,"sky",{key:"lantern"}));
+  equal(decode(JSON.stringify(s),clock),s);
 });
 test("Orders need the right ticket and layers, with every recipe available in one rotation",()=>{
   const s=fresh();
+  photos(s,8);
+  equal(Bay.serve(s,0,"001"),0);
+  s.owned.push("regulars","regulars2");
+  equal(guestTip(s,1).link,"helpers");
+  s.owned.push("coffee1");
+  equal(guestTip(s,1).link,"bayCoffee");
   equal(Bay.serve(s,0,"010"),0);
   equal(Bay.serve(s,5,"030"),0);
   expect(!s.bay);
@@ -2098,40 +2221,10 @@ test("Orders need the right ticket and layers, with every recipe available in on
   equal(Bay.serve(s,0,"001"),2);
   equal(decode(JSON.stringify(s),clock),s);
 });
-test("All seven harbour letters are reachable, saved and paid once",()=>{
-  const s=fresh();
-  let now=clock;
-  function seal(n){
-    expect(Bay.claim(s),"Letter "+n);
-    equal(s.bay.chapter,n);
-    expect(decode(JSON.stringify(s),now),"Invalid save at letter "+n);
-  }
-  function fish(zone,spot){
-    const r=Bay.cast(s,1,zone,spot);
-    expect(Bay.land(s,1,r.id,true,()=>.5));
-  }
-  fish(0,0);seal(1);expect(!Bay.claim(s));
-  feedPair(s);
-  for(let i=0;i<2;i++)Bay.serve(s,i,Bay.drinks[i][1]);
-  seal(2);
-  for(const spot of [0,1,1,2])fish(0,spot);
-  birthOf(s);seal(3);
-  for(const spot of [0,0,1,1,2])fish(1,spot);
-  seal(4);
-  photos(s,12);
-  for(let i=2;i<9;i++)Bay.serve(s,i,Bay.drinks[i][1]);
-  fish(2,0);fish(2,0);seal(5);
-  for(let i=0;i<3;i++)birthOf(s,1,2,()=>.75,1,now+=restMs);
-  seal(6);
-  for(const spot of [1,1,2])fish(2,spot);
-  seal(7);
-  const coins=s.coins;
-  expect(!Bay.claim(s));equal(s.coins,coins);
-});
-
-
 test("Secret orders have exactly one solution, persist and reward only a correct glass",()=>{
   const s=fresh();
+  photos(s,8);
+  s.owned.push("regulars","coffee1");
   expect(!Bay.solve(s,Bay.special(s).answer));
   Bay.serve(s,0,"001");Bay.serve(s,1,"113");
   function permutations(xs){
@@ -2151,17 +2244,6 @@ test("Secret orders have exactly one solution, persist and reward only a correct
   }
   equal(s.bay.specials,120);
 });
-test("A fishing companion keeps their history after adoption",()=>{
-  const s=fresh();
-  birthOf(s);
-  Bay.land(s,3,1,true,()=>.5);
-  expect(moveHome(s,3));
-  equal(s.bay.bonds[3],1);
-  expect(!Bay.cast(s,3,0,1));
-  equal(decode(JSON.stringify(s),clock),s);
-});
-
-
 function roseCafe(n=2){
   const s=fresh();
   s.coins=50000;
@@ -2378,6 +2460,29 @@ test("Old saves retire social progress and minigame scores without losing coins 
   const restored=decode(JSON.stringify(s),clock);
   expect(!("friendships" in restored)&&!("playBest" in restored));
   equal(restored.coins,s.coins);equal(restored.awards,s.awards);
+});
+test("Every award has one category, a distinct badge and a matching shelf silhouette",()=>{
+  const ids=achievementGroups.flatMap(([,indices])=>indices);
+  equal(ids.sort((a,b)=>a-b),achievements.map((_,i)=>i));
+  const images=achievements.map((_,i)=>{
+    const {shape,color}=awardTheme(i);
+    expect(trophyShapes[shape]?.length>=3 && /^#[a-f0-9]{6}$/i.test(color));
+    const art=awardArt(i,true);
+    expect(art?.startsWith("<svg") && !/undefined|NaN/.test(art),awardId(i));
+    return art;
+  });
+  equal(new Set(images).size,achievements.length);
+  for(let i=50;i<achievements.length;i++){
+    equal(awardArt(i,false),awardArt(50,false));
+    expect(images[i].includes("special-cat-art"));
+  }
+  expect(awardArt(16,true,true).includes(">240<"));
+  expect(awardArt(16,true).includes(">480<"));
+  expect(awardArt(6,true).includes(fur[3]));
+  expect(awardArt(38,true).includes(fur[2]));
+  expect(awardArt(39,true).includes(fur[5]));
+  expect(awardArt(41,true).includes("#76ddff"));
+  expect(awardArt(46,true).includes("#76ddff"));
 });
 test("The trophy cabinet fills one place per earned award",()=>{
   const s=fresh();

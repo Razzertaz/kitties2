@@ -36,6 +36,11 @@ function toyBounce(t) {
   return arc(t/.37)+.28*arc((t-.37)/.21);
 }
 const eatingMs=2000, pettingMs=1250, walkMs=540;
+function careWalking(a,time) {
+  if(!a?.phase?.target || a.instant) return false;
+  return (time-a.start<walkMs && walkDistance(a.from,a.phase.target)>0) ||
+    (a.phase.returnHome && a.until-time<walkMs);
+}
 const activityLabel={food:"Eating…",love:"Enjoying pets…",play:"Playing…"};
 // Shared by the illustrated and 3D cats. The receiver raises a guard
 // just after the other cat winds up. Both paws arrive on the same beat.
@@ -97,7 +102,7 @@ class RoomActivity {
   beginCare(id,types,now,hold=false,stationary=false,guest=null,room=null) {
     if(!types.length || this.busy(id,now)) return false;
     const guestX=guest?.x??null;
-    // Each concurrent manual meal gets a distinct spot near the shared bowl.
+    // Each concurrent manual meal gets a distinct spot on the floor.
     const occupied=new Set([...this.care.values()].flat().filter(p=>
       p.type==="food" && p.until>now && p.room===room && p.mealSlot!==null && p.mealSlot!==undefined).map(p=>p.mealSlot));
     let mealSlot=0;
@@ -106,12 +111,9 @@ class RoomActivity {
     this.care.set(id,types.map(type=>{
       const start=end;
       end=hold?Infinity:end+(type==="food"?eatingMs:pettingMs);
-      const portable=type==="food" && (stationary || mealSlot>0);
-      let target=null;
-      if(type==="love" && guestX!==null) target=[guestX/9.6+2,49];
+      let target=guest?[guestX/9.6,52]:null;
       if(type==="food" && !stationary && !guest) target=[(mealSlot%5)*15,97-Math.floor(mealSlot/5)*17];
-      if(type==="food" && guest) target=portable?guest.meal:[0,97];
-      return {type,start,until:end,guestX,target,portable,room,mealSlot:type==="food" && !stationary?mealSlot:null,returnHome:type===types.at(-1)};
+      return {type,start,until:end,guestX,guestSlot:guest?.slot,target,room,mealSlot:type==="food" && !stationary && !guest?mealSlot:null,returnHome:type===types.at(-1)};
     }));
     return true;
   }
@@ -129,6 +131,11 @@ class RoomActivity {
     for(const c of roomCats(state)) {
       const phase=this.carePhase(c.id,now),a=this.actions.get(c.id);
       if(phase) {
+        // Adding a regular changes the layout, but not the serving guest's slot.
+        if(phase.guestSlot!==undefined) {
+          phase.guestX=guestSeats[regularCount(state)][phase.guestSlot];
+          phase.target[0]=phase.guestX/9.6;
+        }
         if(a?.phase!==phase) {
           const from=a?.phase?.target||this.position(c,now);
           this.interrupt(c);
@@ -167,15 +174,10 @@ class RoomActivity {
     const result=type==="gardenBirth"?Garden.attempt(state,now,busy,action.turn):act(state,action,now);
     if(!result) return null;
     if(type==="care" && !petHold) this.beginCare(id,[key],now,false,false,null,roomOf(byId(state,id)));
-    if(result.visits) {
-      const seats=guestSeats[regularCount(state)];
-      const crowded=roomCats(state).length>8;
-      for(const {cat,slot,fed,petted} of result.visits) {
-        // The cat's own space is clear while it visits the table.
-        const [x,y]=home(cat,now,this.compact);
-        const meal=crowded && petted?[x,Math.min(y+4,105)]:[seats[slot]/9.6,94];
-        this.beginCare(cat.id,[...(petted?["love"]:[]),...(fed?["food"]:[])],now,false,false,{x:seats[slot],meal},roomOf(cat));
-      }
+    if(result.visit) {
+      const {cat,slot,fed,petted}=result.visit;
+      const guest={slot,x:guestSeats[regularCount(state)][slot]};
+      this.beginCare(cat.id,[...(petted?["love"]:[]),...(fed?["food"]:[])],now,false,false,guest,roomOf(cat));
     }
     for(const [id,types] of plans) this.beginCare(id,types,now,false,true);
     return result;
@@ -501,6 +503,7 @@ class RoomActivity {
       const returning=a.phase.returnHome && this.time>a.until-walkMs;
       const t=ease(returning?(a.until-this.time)/walkMs:elapsed/walkMs);
       const [sx,sy]=returning?[x,y]:a.from;
+      if(a.phase.guestX!=null) return [lerp(sx,tx,t),lerp(sy,ty,t)];
       return [lerp(sx,tx,t),lerp(sy,ty,t)-Math.sin(t*Math.PI)*4];
     }
     if(a.type==="startled") return [x,y-Math.sin(elapsed/760*Math.PI)*4];
@@ -619,22 +622,22 @@ function stopScene() {
 function scheduleLitter(cats) { activity.schedule(cats); }
 // Fill in unlock order so even a first award is visible on the top shelf.
 function trophyList(state){
-  const colors=["#e76755","#63c5b7","#bf8bed","#82beed","#ff9c54"]
   return achievements.map((_,i)=>i).filter(i=>earnedAward(state,i))
     .sort((a,b)=>state.awards[awardId(a)]-state.awards[awardId(b)])
-    .map(i=>i>=50?"#ffdb6e":colors[i%colors.length])
+    .map(i=>({index:i,...awardTheme(i)}))
 }
 function renderCabinet(){
-  const button=$("trophies"),key=Object.keys(s.awards).join(",")
+  const button=$("trophies"),key=JSON.stringify(s.awards)
   if(button.dataset.awards===key)return
   button.dataset.awards=key
   const list=trophyList(s)
   button.title="Awards · "+list.length+" / "+achievements.length
   button.setAttribute("aria-label",button.title)
   if(window.harbor3D)return
-  const cups=list.map((color,i)=>`<g transform="translate(${14+i%10*15} ${30+Math.floor(i/10)*26})">
-    <path d="M-5 0H5Q5 7 1 9V13H4V15H-4V13H-1V9Q-5 7-5 0" fill="#ffda67"/>
-    <rect x="-5" y="15" width="10" height="4" fill="${color}"/></g>`).join("")
+  const cups=list.map(({shape,color},i)=>`<g transform="translate(${14+i%10*15} ${30+Math.floor(i/10)*26})">
+    <path d="M-1 8H1V16H-1Z" fill="#ffda67"/>
+    <polygon points="${trophyShapes[shape].join(" ")}" transform="translate(0 7) scale(.56)" fill="${color}" stroke="#ffe0a2" stroke-width="1.7"/>
+    <rect x="-5" y="15" width="10" height="4" rx="1" fill="#ffcf64"/></g>`).join("")
   button.innerHTML=`<svg viewBox="0 0 163 190" aria-hidden="true">
     <rect x="3" y="3" width="157" height="184" rx="6" stroke="#965132" stroke-width="6" fill="#21484a"/>
     <text x="81" y="21" fill="#ffdf86" text-anchor="middle" font-weight="bold">${list.length} / ${achievements.length}</text>
@@ -653,7 +656,7 @@ function renderScene() {
     if(!s.reduced) $("scene").classList.add("arrive");
     $("visitor").replaceChildren();
   }
-  const key=[s.currentRoom,total(s),s.owned.join(),s.active.join(),s.sky,s.rail.join(),regulars(s).join()].join("/");
+  const key=[s.currentRoom,total(s),s.owned.join(),s.active.join(),harborView(s),s.rail.join(),regulars(s).join()].join("/");
   if(viewKey!==key) {
     if(!change) $("scene").classList.remove("arrive");
     if(!window.harbor3D) $("view").innerHTML=cafe(s);
@@ -693,8 +696,18 @@ function renderScene() {
   }
   paintScene();
 }
+// Follow a visitor's own care appointment first, then play, then the room.
+function guestFocus(cats,activity,seat,slot,reduced) {
+  if(reduced || !cats.length) return null;
+  const visit=cats.find(c=>activity.actions.get(c.id)?.phase?.guestX===seat);
+  if(visit) return visit;
+  const player=cats.find(c=>c.id===activity.run?.id);
+  if(player) return player;
+  const turn=Math.floor((activity.time+slot*1370)/5800);
+  return cats[(slot+turn)%cats.length];
+}
 function paintScene() {
-  if(window.BayUI?.active()||$("greenhouse").open)return;
+  if($("greenhouse").open)return;
   const now=Date.now();
   activity.syncCare(s,now);
   $("tapYarn").disabled=$("tapSpoon").disabled=!!activity.run;
@@ -716,10 +729,9 @@ function paintScene() {
     const width=widthFor(c,now,activity.compact);
     const localMeal=type==="food" && (a.instant || !a.phase.target);
     const visiting=a?.phase?.guestX!=null && !a.instant;
-    const walking=visiting && (activity.time-a.start<walkMs ||
-      a.phase.returnHome && a.until-activity.time<walkMs);
+    const walking=careWalking(a,activity.time);
     if(visiting && type==="love" && !walking) petting.add(a.phase.guestX);
-    const meal=type==="food" && a.phase.portable && a.phase.target && !a.instant;
+    const meal=type==="food" && !localMeal && !walking;
     const dish=$("dish"+c.id);
     if(meal && !dish) {
       const [x,y]=a.phase.target;
@@ -773,7 +785,15 @@ function paintScene() {
     const direction=watching?-1:contact && !run.reduced?contact.dir:player?.spot[0]>50?-1:1;
     if(pet.style.getPropertyValue("--face")!==String(direction)) pet.style.setProperty("--face",direction);
   }
-  guestSeats[regularCount(s)].forEach((x,slot)=>$("regular"+slot)?.classList.toggle("petting",petting.has(x)));
+  const seats=guestSeats[regularCount(s)],cats=roomCats(s);
+  seats.forEach((x,slot)=>{
+    $("regular"+slot)?.classList.toggle("petting",petting.has(x));
+    const cat=guestFocus(cats,activity,x,slot,s.reduced);
+    const gaze=cat?Math.max(-1,Math.min(1,(activity.position(cat,now)[0]*9.6-x)/240)):0;
+    const face=$("guestHead"+slot);
+    face?.style.setProperty("--turn",(gaze*6).toFixed(1)+"deg");
+    face?.style.setProperty("--look",(gaze*2).toFixed(1)+"px");
+  });
   const spoon=$("teaspoon");
   if(spoon) {
     const moving=activity.run?.spoon;
@@ -807,9 +827,6 @@ function animateScene(time) {
   frameId=null;
   if($("greenhouse").open){
     if(!document.hidden&&!panel.open&&!confirmBox.open)GardenUI.frame(time);
-    lastFrame=null;
-  }else if(window.BayUI?.active()){
-    if(!document.hidden)BayUI.frame(time);
     lastFrame=null;
   } else if(!document.hidden && !panel.open && !detail.open && !confirmBox.open) {
     activity.frame(s,Date.now(),lastFrame===null?0:Math.min(100,time-lastFrame));

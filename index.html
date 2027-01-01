@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kitties 2 · Harbor Café</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23165253'/%3E%3Cpath fill='%23ffcf82' d='M4 17L5 4l8 6q3-1 6 0l8-6 1 13q1 10-12 10T4 17'/%3E%3Cg fill='%233a2433'%3E%3Ccircle cx='10' cy='17' r='2'/%3E%3Ccircle cx='22' cy='17' r='2'/%3E%3Cpath d='M14 20h4l-2 2z'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=playpaws2">
-  <script defer src="genetics.js?v=playpaws2"></script>
-  <script defer src="cats.js?v=playpaws2"></script>
-  <script defer src="game.js?v=playpaws2"></script>
-  <script defer src="garden.js?v=playpaws2"></script>
-  <script defer src="bay.js?v=playpaws2"></script>
-  <script defer src="scene.js?v=playpaws2"></script>
-  <link rel="stylesheet" href="studio.css?v=playpaws2">
-  <link rel="stylesheet" href="bay.css?v=playpaws2">
-  <script defer src="assets/harbor.js?v=playpaws2"></script>
-  <script defer src="sound.js?v=playpaws2"></script>
-  <script defer src="ui.js?v=playpaws3"></script>
-  <script defer src="voyage.js?v=playpaws2"></script>
-  <link rel="stylesheet" href="garden.css?v=playpaws2">
-  <script defer src="greenhouse.js?v=playpaws2"></script>
+  <link rel="stylesheet" href="style.css?v=pairs1">
+  <script defer src="genetics.js?v=geneOdds2"></script>
+  <script defer src="cats.js?v=meals1"></script>
+  <script defer src="game.js?v=coffeeGenes1"></script>
+  <script defer src="garden.js?v=guestsTips1"></script>
+  <script defer src="bay.js?v=coffeeGenes1"></script>
+  <script defer src="scene.js?v=meals1"></script>
+  <link rel="stylesheet" href="studio.css?v=compactGenes1">
+  <link rel="stylesheet" href="bay.css?v=guestsTips1">
+  <script defer src="assets/harbor.js?v=coffeeGenes1"></script>
+  <script defer src="sound.js?v=guestsTips1"></script>
+  <script defer src="ui.js?v=compactGenes1"></script>
+  <script defer src="voyage.js?v=coffeeGenes1"></script>
+  <link rel="stylesheet" href="garden.css?v=pairs1">
+  <script defer src="greenhouse.js?v=guestsTips1"></script>
 </head>
 <body>
   <main>
@@ -36,7 +36,6 @@
           <button id="tapYarn" data-action="toy yarn" aria-label="Play with the yarn" title="Play with the yarn" hidden></button>
           <button id="tapSpoon" data-action="toy spoon" aria-label="Play with the teaspoon" title="Play with the teaspoon" hidden></button>
         </div>
-        <button id="careKitButton" type="button" data-action="kit" aria-label="Care for all cats" title="Café Care Kit · Care for all cats" hidden disabled></button>
         <div class="camera">
           <button data-action="turn -1" aria-label="Rotate left">↶</button>
           <button data-action="turn 1" aria-label="Rotate right">↷</button>
@@ -44,8 +43,8 @@
           <button id="resetView" hidden title="Show the whole café">Fit</button>
           <button data-action="zoom" id="zoom">Portrait</button>
         </div>
-        <button id="setSail" data-action="bay" title="Visit Lantern Bay" aria-label="Visit Lantern Bay"></button>
-        <button id="serveCoffee" data-action="bayCoffee" title="Coffee bar" aria-label="Coffee bar"></button>
+        <div id="guestTips"></div>
+        <button id="serveCoffee" hidden data-action="bayCoffee" title="Coffee bar" aria-label="Coffee bar"></button>
         <div id="visitor" role="status"></div>
       </section>
       </div>
@@ -58,13 +57,12 @@
     <aside id="drawer" popover aria-label="Café menu">
       <div class="drawerTitle"><h1>Kitties <b>2</b></h1><button popovertarget="drawer" popovertargetaction="hide" aria-label="Close menu">×</button></div>
       <nav id="roomNav" aria-label="Café controls"></nav>
-      <button id="bayDoor" data-action="bay"></button>
+      <button id="bayDoor" hidden data-action="bayCoffee">Coffee bar</button>
       <button id="gardenDoor" data-action="roses" hidden></button>
       <nav id="menu" aria-label="Café menu"></nav>
       <aside id="advice"></aside>
     </aside>
   </main>
-  <section id="expedition" hidden aria-label="Fishing trip"></section>
   <dialog id="greenhouse" aria-label="Rose Garden">
     <div id="gardenView"></div>
     <div id="gardenHUD"></div>

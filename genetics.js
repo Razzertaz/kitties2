@@ -55,26 +55,41 @@ function field(g,sex) {
   const coat=g[2]==="aa"?0:1+patternIndex;
   return color*pageSize+coatSize*coat+3*Number(g[3]==="ll")+{SS:2,Ss:0,ss:1}[g[4]]+baseFieldCount*Number(g[7]==="cc");
 }
+// Each forecast describes a single locus. Other genes can mask the visible trait.
+const geneOutcomes={
+  BB:"Black base",Bb:"Black base, carries chocolate",bb:"Chocolate base",
+  DD:"Full color",Dd:"Full color, carries dilution",dd:"Diluted color",
+  AA:"Tabby",Aa:"Tabby, carries solid",aa:"Solid, hides tabby markings",
+  LL:"Short hair",Ll:"Short hair, carries long hair",ll:"Long hair",
+  SS:"White blaze, chest and paws",Ss:"No white markings",ss:"White socks",
+  "O-":"Son · Red or cream","o-":"Son · No orange",
+  OO:"Daughter · Red or cream",Oo:"Daughter · Red or cream patches",oo:"Daughter · No orange",
+  PP:"Marbled if tabby",Pp:"Striped if tabby",pp:"Spotted if tabby",
+  CC:"No colorpoint",Cc:"No points, carries colorpoint",cc:"Colorpoint with blue eyes"
+};
 function geneDetails(g) {
   const pattern=traits[2][{Pp:0,PP:1,pp:2}[g[6]]];
-  const orange={
-    OO:"Red or cream. Passes O to every kitten.",
-    Oo:"Tortoiseshell mix. Can pass O or o to any kitten.",
-    oo:"No orange. Passes o to every kitten.",
-    "O-":"Red or cream. Passes O to daughters only.",
-    "o-":"No orange. Passes o to daughters only."
-  };
+  const diluted=g[1]==="dd",red=diluted?"Cream":"Red";
+  const base=g[0]==="bb"?"Chocolate":"Black";
+  const color=traits[0][Number(g[0]==="bb")+2*Number(diluted)];
+  const orange=["OO","O-"].includes(g[5]);
   return [
-    {BB:"Black base",Bb:"Black base, carries chocolate",bb:"Chocolate base"}[g[0]]+
-      (["O-","OO"].includes(g[5])?" (hidden by orange)":""),
-    {DD:"Full color",Dd:"Full color, carries dilution",dd:"Diluted color"}[g[1]],
-    {AA:"Tabby",Aa:"Tabby, carries solid",aa:"Solid, hides the tabby pattern"}[g[2]],
-    {LL:"Short hair",Ll:"Short hair, carries long hair",ll:"Long hair"}[g[3]],
+    base+" base"+(orange?" (hidden by orange)":diluted?" (appears "+color.toLowerCase()+")":"")+
+      (g[0]==="Bb"?". Also carries chocolate.":""),
+    diluted?(orange?"Red fades to cream.":base+" fades to "+color.toLowerCase()+(g[5]==="Oo"?" and red to cream.":".")):
+      g[1]==="Dd"?"Full color, carries dilution.":"Full color.",
+    {AA:"Tabby pattern visible.",Aa:"Tabby pattern visible. Also carries solid.",aa:"No tabby markings. The pattern is hidden."}[g[2]],
+    {LL:"Short hair.",Ll:"Short hair, carries long hair.",ll:"Long hair."}[g[3]],
     {SS:"White blaze, chest and paws",Ss:"No white markings",ss:"White socks"}[g[4]],
-    orange[g[5]],
-    pattern+(g[2]==="aa"?" pattern, hidden by solid":" tabby")+(g[6]==="Pp"?". Can pass P or p.":""),
-    {CC:"No colorpoint",Cc:"No visible points, carries colorpoint",cc:"Blue eyes and colored mask, ears, paws and tail"}[g[7]]
+    orange?red+" covers the base color.":g[5]==="Oo"?red+" patches mixed with "+color.toLowerCase()+".":"No orange. The base color shows.",
+    pattern+(g[2]==="aa"?" pattern, hidden by solid (aa).":" tabby."),
+    {CC:"No colorpoint.",Cc:"No visible points, carries colorpoint.",cc:"Blue eyes, pale body and darker face, ears, paws and tail."}[g[7]]
   ];
+}
+function geneTransmission(pair,format=(letter,odds)=>letter+" · "+odds+"%") {
+  const [a,b]=pair;
+  if(b==="-")return format(a,100)+" of daughters. Sons get this gene from their mother only.";
+  return a===b?format(a,100):format(a,50)+" or "+format(b,50);
 }
 const baseFields = Object.values(bases).map(field);
 // Rotate through 3 B × 3 A × 2 D × 2 C × 2 L combinations; S and P are fixed at Ss and Pp.

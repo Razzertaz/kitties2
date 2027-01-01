@@ -54,7 +54,6 @@ body:not(.engine) #gardenTags .roseTag{display:block;min-width:0}
   #roseStatus{font-size:11px}
 }
 .roseBanner .tour{display:flex;margin-top:14px;background:#ffe4ad;color:#622241;border:0}
-.roseGuest .genes{flex-wrap:wrap}
 @media(max-height:420px){
   .gardenDock .tabs button{padding:4px 7px}
   .gardenDock .tabs{flex-wrap:nowrap}

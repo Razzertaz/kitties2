@@ -13,29 +13,23 @@ const sizes=[[320,800],[390,844],[560,770],[780,780],[1050,760],[844,390],[640,3
   await p.evaluate(()=>{
     s.reduced=true
     for(let i=2;i<15;i++)addBase(s,"Mist",i%2?"female":"male",Date.now())
-    s.owned.push("bench","kit","regulars","regulars2","regulars3","ball",...Garden.upgrades)
+    s.owned.push("bench","kit","regulars","regulars2","regulars3","coffee1","ball",...Garden.upgrades)
     s.garden={members:s.cats.slice(0,12).map(c=>c.id),paused:false,nursery:[],born:0}
     s.cats.forEach(c=>c.love=c.food=true)
     s.ballOut=true
     render()
   })
-  for(const area of ["café","garden","pier"]){
+  for(const area of ["café","garden"]){
     if(area==="garden")await p.evaluate(()=>GardenUI.open())
-    if(area==="pier"){
-      await p.click('[data-action="rose home"]')
-      await p.waitForSelector("#view canvas")
-      await p.evaluate(()=>{BayUI.open();BayUI.handle("sail","0")})
-    }
     for(const [width,height] of sizes){
       await p.setViewportSize({width,height})
       const bad=await p.evaluate(area=>{
         if(area==="café")paintScene()
         if(area==="garden")GardenUI.frame(performance.now())
-        if(area==="pier")BayUI.frame(performance.now())
-        const selector={"café":".hit,#setSail,#serveCoffee,#trophies,#tapYarn,#tapSpoon","garden":".roseTag","pier":".cast"}[area]
+        const selector={"café":".hit,.tipBubble,#serveCoffee,#careKitButton,#trophies,#tapYarn,#tapSpoon","garden":".roseTag"}[area]
         const buttons=[...document.querySelectorAll(selector)]
         const bad=[]
-        if(buttons.length!==({"café":20,"garden":12,"pier":3})[area])bad.push("count "+buttons.length)
+        if(buttons.length!==({"café":23,"garden":12})[area])bad.push("count "+buttons.length)
         for(const el of buttons){
           const r=el.getBoundingClientRect()
           const other=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("button")

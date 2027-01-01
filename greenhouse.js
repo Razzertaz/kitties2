@@ -14,10 +14,10 @@ window.GardenUI=(()=>{
   function shop(){
     const preview=!s.garden?button("tour","Visit the garden gate","tour"):"";
     return `<section class="roseBanner"><div class="overline">120 coat photos · Endgame</div>
-      <h3>A glasshouse for two</h3><p>Invite adults, fill their bowls and hearts, then let them choose a partner.
-      Each ready pair has a 15% chance every 30 seconds. At most one kitten arrives per round.</p>
+      <h3>Room for ${Garden.capacity(s)} adults</h3><p>Invite adults, fill their bowls and hearts, then let them choose a partner.
+      Each ready pair has a ${Garden.chance(s)*100}% chance every 30 seconds. At most one kitten arrives per round. Each needs a free café space (${free(s)} available).</p>
       <small>Active while you play in the café or garden. No offline births or automatic adoptions.</small>${preview}</section>`+
-      Garden.upgrades.filter(k=>k!=="garden"||!room.open).map(product).join("");
+      stock(Garden.upgrades.filter(k=>k!=="garden"||!room.open));
   }
   // No garden models or guest data are needed on the locked side of the gate.
   function gateArt(){
@@ -228,7 +228,7 @@ window.GardenUI=(()=>{
   function tick(){
     const g=s.garden;
     const playing=g&&!g.paused&&!document.hidden&&!panel.open&&!detail.open&&!confirmBox.open&&
-      !window.BayUI?.active()&&!holding&&free(s)>0&&g.members.length>=2;
+      !holding&&free(s)>0&&g.members.length>=2;
     const turn=timer.turn;
     if(timer.update(performance.now(),playing)){
       if(!dispatch({type:"gardenBirth",turn})&&room.open&&partners.length)notify("No kitten this round · another chance in 30s");

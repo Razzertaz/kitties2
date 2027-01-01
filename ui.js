@@ -36,7 +36,7 @@ function resetMoveSelection() {
 }
 const queue=[], petSteps=new Map();
 let noticeTimer,holding=null,swipe=null;
-let nextVisit=Date.now()+cafeVisitMs(s),visitorTimer;
+let runGuestTimers=guestTimers(s,Date.now()),visitorTimer;
 function emptyFilters() {
   return {query:"",room:0,sex:"",age:"",genes:variants.map(()=>[])};
 }
@@ -108,11 +108,9 @@ function renderHeader() {
   $("top").innerHTML=`<button popovertarget="drawer" id="openMenu" aria-label="Open café menu">
       <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
       <span>${rooms[s.currentRoom-1].name}</span></button>
-    <button data-action="shop" class="balance" aria-label="Shop · ${s.coins} coins" title="Shop">${price(s.coins)}</button>`;
-  const chapter=s.bay?.chapter||0,waiting=Bay.ready(s);
-  $("bayDoor").innerHTML=`<span><b>Lantern Bay</b><small>${waiting?"Letter ready to seal":chapter===7?"Keeper of the bay":"Fishing · Coffee bar · Letter "+(chapter+1)+"/7"}</small></span><i>›</i>`;
-  $("setSail").classList.toggle("letterReady",waiting||!s.bay);
-  $("openMenu").classList.toggle("letterReady",waiting||!s.bay);
+    <button data-action="shop" class="balance" aria-label="Shop · ${s.coins} coins" title="Shop">${price(s.coins)}</button>
+    <button id="careKitButton" data-action="kit" aria-label="Care for all cats" title="Café Care Kit · Care for all cats" hidden disabled>${paw("#ffdd85")}<span>Care for All</span></button>`;
+  const tipMenu=renderGuestTips();
   $("gardenDoor").hidden=!s.garden;
   if(s.garden)$("gardenDoor").textContent="Rose Garden · "+s.garden.members.length+"/"+Garden.capacity(s)+(s.garden.nursery.length?" · Nursery "+s.garden.nursery.length:"");
   const menu=[["cats","My Cats","cats",s.cats.length+" / "+capacity(s)],["breed","Breeding","love"],
@@ -120,7 +118,7 @@ function renderHeader() {
     ["shop","Shop","shop"],["cosmetics","Cosmetics","cosmetics"],
     ["awards","Awards",complete?"medal":"award",Object.keys(s.awards).length+" / "+achievements.length],
     ["settings","Settings","settings"]];
-  $("menu").innerHTML=menu.map(([action,name,img,stat])=>btn(action,icon(img)+`<span>${name}${stat?"<small>"+stat+"</small>":""}</span>`)).join("")+
+  $("menu").innerHTML=tipMenu+menu.map(([action,name,img,stat])=>btn(action,icon(img)+`<span>${name}${stat?"<small>"+stat+"</small>":""}</span>`)).join("")+
     (s.wonAt?btn("win",paw("#ce8925")+" Winner","gold"):"");
   $("warning").hidden=!blocked && damaged===undefined;
   $("warning").innerHTML=damaged!==undefined?
@@ -138,20 +136,35 @@ function renderRoomNav() {
   $("roomNav").innerHTML=(rooms||'<strong>Harbor Café</strong>')+
     btn("music","♫",jukebox.active()?"ready":"",false,'aria-label="Café music" title="Café music" aria-pressed="'+jukebox.active()+'"');
 }
+function geneToken(pair) {
+  return `<code class="geneToken">${[...pair].map(v=>
+    `<i class="${v==="-"?"absent":v===v.toLowerCase()?"lower":"upper"}">${v}</i>`).join("")}</code>`;
+}
+// Only format built-in genetics copy, never player names.
+const geneWords=new RegExp("\\b(?:"+variants.flat().join("|")+"|[OoP])(?!\\w)","g");
+function geneCopy(text) {
+  return text.replace(geneWords,geneToken);
+}
+function transmissionView(pair) {
+  return geneTransmission(pair,(letter,odds)=>`<span>${geneToken(letter)} ${odds}%</span>`);
+}
 function geneRow(c,highlight=false) {
   return `<div class="genes">${c.g.map((p,i)=>{
     const mixed=p===variants[i][1];
-    const cls=highlight && filters.genes[i].includes(p)?"marked":mixed?"mixed":"";
-    return `<span class="${cls}" title="${geneNames[i]}${mixed?" · Mixed pair":""}">${p}</span>`;
+    const cls=highlight && filters.genes[i].includes(p)?"marked":"";
+    return `<span class="${cls}" title="${geneNames[i]}${mixed?" · Mixed pair":""}">${geneToken(p)}</span>`;
   }).join("")}</div>`;
 }
 function showGenes(key) {
   const c=key?{name:key,g:shopGenes(s,key),sex:selectedSex[key]||suggestedSex(s)}:byId(s,selected);
   const g=genesForSex(c.g,c.sex);
   showDialog(detail,heading(catLabel(c)+" · "+sex(c),`<p>${coatDescription(field(g),true)}</p>
-    <div class="geneKey"><b>A</b> Uppercase allele <b>a</b> Lowercase allele <span>Mixed pairs can pass either allele.</span></div>
-    <table class="geneDetails"><thead><tr><th>Gene</th><th>Pair</th><th>What it means</th></tr></thead>
-    <tbody>${geneDetails(g).map((text,i)=>`<tr><th scope="row">${geneNames[i]}</th><td><code class="alleles">${[...g[i]].map(v=>`<b class="${v==="-"?"absent":v===v.toLowerCase()?"lower":"upper"}">${v==="-"?"–":v}</b>`).join("")}</code></td><td>${text}</td></tr>`).join("")}</tbody></table>`,"detailTitle"));
+    <div class="geneKey"><span>${geneToken("A")} Uppercase</span><span>${geneToken("a")} Lowercase</span><span>${geneToken("-")} No allele</span></div>
+    <p class="geneNote">Odds are per kitten. Inheriting a letter doesn’t guarantee the trait will show.</p>
+    <table class="geneDetails"><thead><tr><th scope="col">Gene</th><th scope="col">Pair</th><th scope="col">This cat</th><th scope="col">Passes on</th></tr></thead>
+    <tbody>${geneDetails(g).map((text,i)=>`<tr><th scope="row">${geneNames[i]}</th>
+      <td class="alleles">${geneToken(g[i])}</td>
+      <td>${geneCopy(text)}</td><td class="transmission">${transmissionView(g[i])}</td></tr>`).join("")}</tbody></table>`,"detailTitle"));
 }
 function petContents(c) {
   const steps=c.love?3:petSteps.get(c.id)||0;
@@ -208,7 +221,6 @@ function passport(){
     ${characterCard(c)}
     ${btn("explainGenes",'<span>Coat genes</span>'+geneRow(c)+"<b>›</b>","geneButton",false,'aria-label="Explain genes"')}
     ${status(c)}
-    ${btn("bay","Visit Lantern Bay · "+(s.bay?.bonds[c.id]||0)+" catches","bayLink")}
     ${adult(c,Date.now())?"":`<p class="habit">${canBoost(c,Date.now())?"A snack cuts growth time by 30 seconds.":"Growing up 30 seconds sooner."}</p>`}
     ${wardrobe.length?`<label>Accessory <select id="wear"><option value="">None</option>${wardrobe.map(k=>`<option value="${k}" ${k===c.wear?"selected":""}>${items[k][0]}</option>`).join("")}</select></label>`:""}
     ${options?`<select id="move" aria-label="Move to Room"><option value="">Move to Room</option>${options}</select>`:""}
@@ -317,6 +329,7 @@ function advice() {
   display.innerHTML=paw("#b46738")+`<div class="task"><b>${title}</b><span>${copy}</span>${progress}</div>`+action;
 }
 function render() {
+  $("serveCoffee").hidden=$("bayDoor").hidden=!coffeeLevel(s);
   document.body.classList.toggle("reduced",s.reduced);
   renderHeader();
   renderRoomNav();
@@ -335,9 +348,11 @@ function showDialog(dialog,html) {
   const scroll=dialog.scrollTop;
   const focus=dialog.contains(document.activeElement)?document.activeElement:null;
   if(dialog.contains($("notice"))) document.body.append($("notice"));
+  const ownedOpen=dialog.open && dialog.dataset.screen==="shop" && dialog.querySelector(".ownedStock[open]") && dialog.querySelector('[aria-pressed="true"][data-action="shopTab '+shopTab+'"]');
   const compareOpen=dialog.open&&dialog.querySelector(".compareGenes[open]");
   dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el));
   dialog.innerHTML=html;
+  if(ownedOpen)dialog.querySelector(".ownedStock")?.setAttribute("open","");
   if(compareOpen)dialog.querySelector(".compareGenes")?.setAttribute("open","");
   dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.observe(el));
   if(!dialog.open) {
@@ -356,7 +371,7 @@ function showDialog(dialog,html) {
   }
   placeNotice();
 }
-function openPanel(key) {
+function openPanel(key,tab="shop") {
   screen=key;
   if(key==="breed" && pair.some(id=>!byId(s,id))) ensurePair();
   if(key==="album"){
@@ -375,12 +390,12 @@ function openPanel(key) {
     showColorpoint=!!target[5];
     if(s.targetSticky) onlyMissing=false;
   }
-  if(key==="shop") shopTab="shop";
+  if(key==="shop") shopTab=tab;
   renderPanel();
   panel.scrollTop=0;
 }
 function renderPanel() {
-  const pages={roses:()=>GardenUI.page(),bay:()=>BayUI.page(),passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
+  const pages={tips:tipPage,roses:()=>GardenUI.page(),bay:()=>BayUI.page(),passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
   panel.dataset.screen=screen;
   showDialog(panel,pages[screen]());
   syncCareControls(Date.now());
@@ -393,14 +408,32 @@ function pages(type,index,count,size=12) {
 function selectFilter(key,options) {
   return `<select id="${key}" aria-label="${key}">${options.map(([value,name])=>`<option value="${value}" ${filters[key]==value?"selected":""}>${name}</option>`).join("")}</select>`;
 }
+function saleCard(c,card,sale) {
+  const hint=c.locked?"Protected":"Last adult "+c.sex;
+  const action=sale.error
+    ?`<small class="saleBlocked" title="${escapeText(sale.error)}">${hint}</small>`
+    :btn("sell "+c.id+" "+(sale.guest??"home"),"Sell "+price(sale.pay),sale.guest===null?"home":"ready",false,
+      `aria-label="Sell ${label(c)} for ${sale.pay} coins" title="${sale.guest===null?"Find a home":"Offer from "+label(s.guests[sale.guest])}"`);
+  return `<div class="saleCard">${card}${action}</div>`;
+}
 function catList() {
-  const list=[...filterCats(s,filters,Date.now())];
-  const order={name:(a,b)=>a.name.localeCompare(b.name),new:(a,b)=>b.id-a.id,
+  const now=Date.now();
+  const list=[...filterCats(s,filters,now)];
+  const sales=new Map();
+  function sale(c) {
+    if(!sales.has(c)) {
+      const error=adoptionError(s,c,now);
+      const offer=error?null:offers(s,c)[0];
+      sales.set(c,{error,guest:offer?.guest??null,pay:error?0:offer?guestPay(c,offer.step):standardPay});
+    }
+    return sales.get(c);
+  }
+  const order={price:(a,b)=>sale(b).pay-sale(a).pay,name:(a,b)=>a.name.localeCompare(b.name),new:(a,b)=>b.id-a.id,
     care:(a,b)=>Number(missingCare(b))-Number(missingCare(a)),
     special:(a,b)=>Number(!!b.special)-Number(!!a.special),seat:(a,b)=>a.seat-b.seat};
   list.sort(order[sortCats]);
   catPage=Math.min(catPage,Math.max(0,Math.ceil(list.length/12)-1));
-  const filtersText=filters.genes.flat().join(" · ");
+  const filtersText=filters.genes.flat().map(geneToken).join(" ");
   for(const id of moveSelection) if(!byId(s,id)) moveSelection.delete(id);
   const selectedCount=moveSelection.size;
   const matchingSelected=list.filter(c=>moveSelection.has(c.id)).length;
@@ -418,26 +451,27 @@ function catList() {
     </div>`:"";
   const geneControls=variants.map((row,i)=>`<div class="filterRow${i===5?" orangeFilters":""}"><strong>${geneNames[i]}</strong>${row.map(p=>{
     const checked=filters.genes[i].includes(p);
-    return btn("gene "+i+" "+p,p+(checked?" ✓":""),checked?"primary":"",false,'aria-pressed="'+checked+'"');
+    return btn("gene "+i+" "+p,geneToken(p)+(checked?" ✓":""),checked?"primary":"",false,'aria-pressed="'+checked+'"');
   }).join("")}</div>`).join("");
   return heading("My Cats",`<div class="actions filters"><input type="search" id="search" placeholder="Search by name" aria-label="Search by name" value="${escapeText(filters.query)}">
     ${selectFilter("room",[[0,"All rooms"],...rooms.slice(0,s.roomCount).map((r,i)=>[i+1,roomName(i+1)])]).replace('id="room"','id="filterRoom"')}
     ${selectFilter("age",[["","All ages"],["adult","Adult"],["kitten","Kitten"]])}
     ${selectFilter("sex",[["","All sexes"],["male","Male"],["female","Female"]])}
-    <select id="sortCats" aria-label="Sort cats">${[["seat","By room"],["name","Name A–Z"],["new","Newest first"],["care","Needs care first"],["special","Special first"]].map(([value,label])=>`<option value="${value}" ${value===sortCats?"selected":""}>${label}</option>`).join("")}</select>
+    <select id="sortCats" aria-label="Sort cats">${[["seat","By room"],["name","Name A–Z"],["new","Newest first"],["price","Best offers first"],["care","Needs care first"],["special","Special first"]].map(([value,label])=>`<option value="${value}" ${value===sortCats?"selected":""}>${label}</option>`).join("")}</select>
     ${btn("genes","Gene Filters","",false,'aria-expanded="'+expanded+'"')}${filtersText?btn("clearGenes","Clear genes"):""}${btn("clearAll","Reset")}</div>
     ${expanded?geneControls:""}<div class="listMeta"><strong>${list.length} of ${s.cats.length} cats${filtersText?" · "+filtersText:""}</strong>${btn("catGenes",showAllGenes?"Simple cards":"Show genes")}</div>
     ${moveControls}
     ${pages("catPage",catPage,list.length)}
     <div class="grid cats">${list.slice(catPage*12,catPage*12+12).map(c=>{
       const checked=moveSelection.has(c.id);
-      return btn((movingCats?"selectMove ":"cat ")+c.id,
+      const card=btn((movingCats?"selectMove ":"cat ")+c.id,
         (movingCats?`<span class="move-check" aria-hidden="true">${checked?"✓":" "}</span>`:"")+`<span class="catStamp">${portrait(c,true)}</span>
         <strong>${c.locked?"🔒 ":""}${label(c)}</strong>${specialTag(c)}
         <small>${sex(c)} · ${ageTag(c)}</small><small>${roomName(roomOf(c))}</small>
         <span class="coatCaption">${description(field(c.g,c.sex))}</span>`+
         (showAllGenes||filtersText?geneRow(c,true):"")+status(c),
         "tile"+(movingCats?" move-tile"+(checked?" marked":""):""),false,movingCats?'aria-pressed="'+checked+'"':"");
+      return movingCats?card:saleCard(c,card,sale(c));
     }).join("")}</div>
     ${list.length?"":"No cats match these filters."}`);
 }
@@ -528,16 +562,16 @@ function guide() {
   let hint="";
   if(!count) {
     const i=checks.indexOf(false), allowed=targets[s.target][i];
-    if(i===5) hint=`<p><strong>Orange inheritance</strong> · ${orangeHint(s.target)}</p>`;
+    if(i===5) hint=`<p><strong>Orange inheritance</strong> · ${geneCopy(orangeHint(s.target))}</p>`;
     else {
-      const alleles=allowed.length===1?[...new Set(allowed[0])].join(" and "):allowed[0][0];
+      const alleles=allowed.length===1?[...new Set(allowed[0])].map(geneToken).join(" and "):geneToken(allowed[0][0]);
       const carriers=s.cats.filter(c=>[...allowed[0]].some(allele=>c.g[i].includes(allele)));
       const sources=Object.keys(bases).filter(k=>[...allowed[0]].some(allele=>shopGenes(s,k)[i].includes(allele)));
-      hint=`<p>First barrier · ${geneNames[i]}. Look for ${alleles}. The kitten needs ${allowed.join(" or ")}.
+      hint=`<p>First barrier · ${geneNames[i]}. Look for ${alleles}. The kitten needs ${allowed.map(geneToken).join(" or ")}.
         ${sources.length?"Try "+sources.join(" or ")+".":""}</p>
         ${btn("carriers",showCarriers?"Hide Carriers":"Show Carriers")}
-        ${showCarriers?`<p>${carriers.map(c=>catLabel(c)+" · "+c.g[i]).join(" / ")||"No carriers in the café."}</p>
-        ${Object.keys(bases).map(name=>`<p>${name} · ${shopGenes(s,name).join(" ")}</p>`).join("")}`:""}`;
+        ${showCarriers?`<p>${carriers.map(c=>catLabel(c)+" · "+geneToken(c.g[i])).join(" / ")||"No carriers in the café."}</p>
+        ${Object.keys(bases).map(name=>`<p>${name} · ${shopGenes(s,name).map(geneToken).join(" ")}</p>`).join("")}`:""}`;
     }
   }
   return `<section class="guide"><strong>${count?"Best pair":"Most requirements met ("+score+"/"+checks.filter(v=>v!==null).length+")"}</strong>
@@ -561,7 +595,7 @@ function orangeForecast(a,b) {
     const pairs=[outcomes[index],outcomes[index+2]];
     const choices=[...new Set(pairs)];
     return `<div><strong>${name}</strong>${choices.map(pair=>
-      `<span><b>${pair}</b> ${labels[pair]} · ${100/choices.length}%</span>`).join("")}</div>`;
+      `<span>${geneToken(pair)} ${labels[pair]} · ${100/choices.length}%</span>`).join("")}</div>`;
   };
   return `<section class="orangeForecast" aria-label="Orange inheritance">
     ${row("Sons",0)}${row("Daughters",1)}
@@ -571,13 +605,16 @@ function orangeForecast(a,b) {
 function compareGenes(a,b){
   return `<details class="compareGenes"><summary>Compare parent genes</summary>
     <div class="inheritance"><strong>${label(a)}</strong><span>Trait</span><strong>${label(b)}</strong>
+    ${s.hints?'<strong class="oddsHeading">Kitten chances</strong>':""}
     ${geneNames.map((name,i)=>{
       const outcomes=rolls(a.g,b.g,i);
       const chances=[...new Set(outcomes)].map(g=>[g,100*outcomes.filter(x=>x===g).length/outcomes.length]);
-      return `<b>${a.g[i]}</b><span>${name}</span><b>${b.g[i]}</b>
-        ${s.hints?`<div class="geneOdds" aria-label="Kitten gene chances">${chances.map(([g,p])=>`<span style="flex:${p}">${g} · ${p}%</span>`).join("")}</div>`:""}`;
+      return `${geneToken(a.g[i])}<span>${name}</span>${geneToken(b.g[i])}
+        ${s.hints?`<div class="geneOdds" aria-label="${name} chances per kitten">${chances.map(([g,p])=>
+          `<span style="--units:${p/25}"><span class="oddsSegment">${geneToken(g)} <strong>${p}%</strong></span>
+            <span class="outcomeMeaning">${geneOutcomes[g]}</span></span>`).join("")}</div>`:""}`;
     }).join("")}</div>
-    ${s.hints?"<small>Each bar shows the possible gene pairs for one kitten. A dash marks the missing second orange allele in males.</small>":""}
+    ${s.hints?"<small>Odds per kitten. Orange can mask base color. A dash means a male has only one Orange allele.</small>":""}
   </details>`;
 }
 function breeding() {
@@ -588,8 +625,16 @@ function breeding() {
   const goal=s.target!==null;
   const parents=pair.map((id,i)=>{
     const c=byId(s,id);
-    return `<div class="parent"><select data-parent="${i}" aria-label="${i===0?"Male parent":"Female parent"}"><option value="">Choose a ${i===0?"male":"female"} cat</option>
-      ${grown.filter(p=>p.sex===(i===0?"male":"female")).map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${catLabel(p)} · ${sex(p)} · Room ${roomOf(p)}</option>`).join("")}</select>
+    const kind=i===0?"male":"female";
+    const choices=grown.filter(p=>p.sex===kind);
+    const arrow=direction=>btn("parentStep "+i+" "+direction,direction<0?"‹":"›","",
+      !choices.length || choices.length===1 && choices[0].id===id,
+      `aria-label="${direction<0?"Previous":"Next"} ${kind} parent"`);
+    return `<div class="parent"><div class="parentPicker">
+      ${arrow(-1)}
+      <select data-parent="${i}" aria-label="${i===0?"Male parent":"Female parent"}"><option value="">Choose a ${kind} cat</option>
+      ${choices.map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${catLabel(p)} · ${sex(p)} · Room ${roomOf(p)}</option>`).join("")}</select>
+      ${arrow(1)}</div>
       ${c?study("cat-"+c.id,i?-.38:.38)+specialTag(c)+geneRow(c)+`<span class="lineage">${description(field(c.g,c.sex))}</span>`+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
   }).join("");
   let forecast="";
@@ -614,9 +659,8 @@ function breeding() {
   }
   return heading("Breeding",`${goal?`<h3>Breeding Goal #${s.target+1} · ${description(s.target)}</h3>${s.targetSticky?"<p>Repeat goal · stays selected until you clear it or choose another.</p>":""}
     <div class="actions">${btn("clearTarget","Clear Breeding Goal")}</div>${guide()}`:""}
-    ${s.hints&&!goal?btn("discover","Find best pair for new coats","findPair"):""}
+    ${s.hints&&!goal&&s.owned.includes("finder")?btn("discover","Find best pair for new coats","findPair"):""}
     <div class="parents pairing">${parents}<span class="pairHeart" aria-hidden="true">${icon("love")}</span></div>
-    ${valid?compareGenes(a,b):""}
     <div class="actions litterActions">
       ${s.owned.includes("tray")?btn("pairCare","Care for Pair","",!!pairActivityError(now)||!valid||!missingCare(a)&&!missingCare(b)):""}
       ${s.owned.includes("basket")?`<select id="litter" aria-label="Litter size"><option value="1">One kitten</option>
@@ -624,10 +668,11 @@ function breeding() {
       ${btn("breedNow",n===1?"Have a Kitten":"Have "+n+" Kittens","primary",!!error)}
       <span>${n} kitten${n===1?"":"s"} · ${free(s)} free space${free(s)===1?"":"s"}</span></div>
     <p class="reason" id="pairReason">${escapeText(error)}</p>
+    ${valid?compareGenes(a,b):""}
     ${journal()}${forecast}${btn("help","Genetics Help")}`);
 }
 function help() {
-  showDialog(detail,heading("Genetics Help",`<p>For seven genes, each parent passes on one allele. Orange is carried on the X chromosome. Tabby cats (AA or Aa) show their P pattern. Solid cats (aa) still pass it on, but all three P pairs share one album photo for the same color, length and white markings.</p>
+  showDialog(detail,heading("Genetics Help",geneCopy(`<p>For seven genes, each parent passes on one allele. Orange is carried on the X chromosome. Tabby cats (AA or Aa) show their P pattern. Solid cats (aa) still pass it on, but all three P pairs share one album photo for the same color, length and white markings.</p>
     <h3>Gene Reference</h3>
     <table aria-label="Gene reference">
       <thead><tr><th scope="col">Gene</th><th scope="col">Genotype</th><th scope="col">Visible trait</th></tr></thead>
@@ -661,30 +706,52 @@ function help() {
       <p>Orange inheritance is X-linked: sons inherit O/o only from their mother; daughters inherit one allele from each parent. An O- father passes O to every daughter and to no sons. Only female Oo cats are tortoiseshell.</p>
       <p>Pp × Pp gives 25% PP marbled, 50% Pp striped and 25% pp spotted. Only tabbies show these patterns.</p>
       <p>Shop cats have CC or Cc. Cc × Cc gives 25% colorpoint kittens. With cc × Cc the chance is 50%, and cc × cc always gives colorpoint. Tabby markings still show on the mask and tail.</p>
-      <p>An Oo mother and an O- or o- father who both carry Bb Dd Aa Ll Ss Pp Cc can produce all ${fields.length} coats. Keep cats with the recessive traits you want.</p>`:""}`,"detailTitle"));
+      <p>An Oo mother and an O- or o- father who both carry Bb Dd Aa Ll Ss Pp Cc can produce all ${fields.length} coats. Keep cats with the recessive traits you want.</p>`:""}`),"detailTitle"));
+}
+function requirements({cost,photos},requires) {
+  const hints=[];
+  if(requires && !s.owned.includes(requires)) hints.push("Requires "+items[requires][0]);
+  if(photos) hints.push(Math.min(total(s),photos)+"/"+photos+" photos"+(total(s)>=photos?" ✓":""));
+  if(cost>s.coins) hints.push(number(cost-s.coins)+" more coins needed");
+  return hints.length?`<small class="shopProgress">${hints.join(" · ")}</small>`:"";
+}
+function shopEffect(key) {
+  const interval=cafeVisitMs(s)/1000;
+  if(regularUpgrades.includes(key)) return "Each guest visits every "+interval+" seconds";
+  if(key==="coffee1") return "Care interval · 60s → 30s";
+  if(key==="coffee2") return "Care interval · 30s → 10s";
+  if(key==="basket") return free(s)+" free spaces in your café";
+  if(key==="ball") return completed(s)+" guest stories completed · Colors at 5, 15 and 30";
+  return "";
+}
+function stock(keys) {
+  const owned=keys.filter(k=>s.owned.includes(k));
+  const available=keys.filter(k=>!s.owned.includes(k));
+  const cards=list=>'<div class="stock">'+list.map(product).join("")+'</div>';
+  return (available.length?cards(available):"")+(owned.length?
+    `<details class="shopNotes ownedStock" ${available.length?"":"open"}><summary>Owned · ${owned.length}</summary>${cards(owned)}</details>`:"");
 }
 function product(key) {
-  const [name,,baseDesc]=items[key];
-  const desc=key==="regulars"?"Seat one guest. Current care interval: "+cafeVisitMs(s)/1000+" seconds.":baseDesc;
-  const {cost,photos,reason}=purchase(s,key);
+  const [name,,desc,,requires]=items[key];
+  const offer=purchase(s,key);
+  const {cost,reason}=offer;
   const owned=s.owned.includes(key);
+  const effect=owned?"":shopEffect(key);
   let action=btn("buy "+key,"Buy "+price(cost),"primary",!!reason);
   if(owned) {
     action="<strong>Owned ✓</strong>";
-    if(decorations.includes(key)) action=btn("decorate "+key,s.active.includes(key)?"Hide":"Show");
+    if([...decorations,...accessories,"ball","golden","night","lantern"].includes(key)) action=btn("cosmetics","Cosmetics");
     if(key==="garden") action=btn("roses","Visit garden","primary");
-    if(key==="cozy") action+=btn("decorate blanket",s.active.includes("blanket")?"Remove Blanket":"Add Blanket");
-    if(key==="ball") action=btn("ball",s.ballOut?"Put away":"Bring out");
     if(key==="kit") action=btn("kit","Care for All","primary",!activity.kitReady(s,Date.now()));
     if(key==="rail") action=btn("archive","Postcards");
-    if(key==="journal") action=btn("breed","Breeding");
-    if(key==="night" || key==="golden") action=btn("sky "+key,s.sky===key?"Selected ✓":"Select",s.sky===key?"primary":"");
+    if(key==="journal" || key==="finder") action=btn("breed","Breeding");
   }
   const guestSlot=regularUpgrades.indexOf(key);
   const art=["ball","brush","tray","coffee1","coffee2","bench","basket","bow","scarf","rug","plant","cozy","kit"].includes(key)?study(key,.27):
-    projects.includes(key)?projectArt(key):guestSlot>=0?visitorPortrait(activeGuests(s)[guestSlot]):"";
+    key==="finder"?icon("album"):projects.includes(key)?projectArt(key):guestSlot>=0?visitorPortrait(activeGuests(s)[guestSlot]):"";
   return `<div class="product">${art}<div><strong>${name}</strong>
-    <small>${desc}</small><small>${photos?photos+" photos · ":""}${number(cost)} coins ${!owned && reason?"· "+reason:""}</small></div>${action}</div>`;
+    <small>${desc}</small>${effect?"<small>"+effect+"</small>":""}
+    ${owned?"":requirements(offer,requires)}</div>${action}</div>`;
 }
 function yarnColors() {
   return ballColors.map((name,i)=>btn("ballColor "+i,name+(s.ballColor===i?" ✓":""),s.ballColor===i?"primary":"",
@@ -697,27 +764,55 @@ function cosmetics() {
     const name=key==="blanket"?"Blanket":items[key][0];
     return `<div class="product"><strong>${name}</strong>${toggle("decorate "+key,name,s.active.includes(key))}</div>`;
   }).join("");
+  const view=harborView(s);
   const skies=options.skies.map(key=>{
-    const name=key==="day"?"Daylight":items[key][0];
-    return btn("sky "+key,name+(s.sky===key?" ✓":""),s.sky===key?"primary":"",false,'aria-pressed="'+(s.sky===key)+'"');
+    const name=key==="day"?"Daylight":key==="lantern"?"Lantern Night":items[key][0];
+    return btn("sky "+key,name+(view===key?" ✓":""),view===key?"primary":"",false,'aria-pressed="'+(view===key)+'"');
   }).join("");
   const ball=options.ball?`<h3>Yarn Ball</h3><div class="product"><strong>Yarn Ball</strong>${toggle("ball","Yarn Ball",s.ballOut)}</div>
     <div class="tabs">${yarnColors()}</div><small>Unlock colors after 5, 15, and 30 completed guest stories.</small>`:"";
   const rail=options.rail?`<div class="product"><strong>Postcard Rail</strong>${btn("archive","Manage Postcards")}</div>`:"";
+  const wardrobe=options.accessories.length?`<h3>Accessories</h3>
+    ${options.accessories.map(key=>{
+      const cat=s.cats.find(c=>c.wear===key);
+      return '<div class="product"><strong>'+items[key][0]+'</strong>'+(cat?label(cat):"Not worn")+'</div>';
+    }).join("")}
+    ${byId(s,selected)?btn("passport","Dress "+label(byId(s,selected))):""}`:"";
   const content=(decor?"<h3>Decorations</h3>"+decor:"")+
-    (options.skies.length>1?`<h3>Harbor view</h3><div class="tabs">${skies}</div>`:"")+ball+rail;
-  return heading("Cosmetics",content||`<p>Buy decorations or cosmetic projects in the Shop to customize your café.</p>${btn("shop","Visit Shop","primary")}`);
+    (options.skies.length>1?`<h3>Harbor view</h3><div class="tabs">${skies}</div>`:"")+wardrobe+ball+rail;
+  return heading("Cosmetics",content||`<p>Find decorations and harbor views in the Shop.</p>${btn("shop","Visit Shop","primary")}`);
 }
+const shopCategories=[
+  ["shop","Cats"],["care","Care & Play",["brush","ball","tray","basket"]],
+  ["helpers","Café Helpers",["finder",...regularUpgrades,"coffee1","coffee2","kit"]],
+  ["accessories","Accessories",accessories],["decor","Décor",["rug","plant","bunting","bell","lantern","guardian"]],
+  ["rooms","Rooms",["bench"]],["projects","Harbor Projects",projects.filter(k=>k!=="kit")],
+  ["garden","Rose Garden",Garden.upgrades]
+];
 function shop() {
-  const tabs=`<div class="counterBar"><span>${price(s.coins)} coins</span><span>${total(s)} photos</span><span>${free(s)} free spaces</span></div>
-    <div class="tabs shopNav">${[["shop","Cats"],["care","Care & Play"],["decor","Décor"],["projects","Harbor Projects"],["garden","Rose Garden"]].map(([key,title])=>
-      btn("shopTab "+key,title,shopTab===key?"primary":"",false,'aria-pressed="'+(shopTab===key)+'"')).join("")}</div>`;
-  if(shopTab==="decor")return heading("Shop",tabs+'<div class="stock">'+["bow","scarf","rug","plant"].map(product).join("")+'</div>');
+  const tabs=`<div class="tabs shopNav">${shopCategories.map(([key,title])=>
+    btn("shopTab "+key,title,shopTab===key?"primary":"",false,'aria-pressed="'+(shopTab===key)+'"')).join("")}</div>`;
   if(shopTab==="garden")return heading("Rose Garden",tabs+GardenUI.shop());
-  if(shopTab==="projects") {
-    const next=projects.find(k=>!s.owned.includes(k));
-    return heading("Harbor Projects",tabs+(next?"<p>Next project · "+items[next][0]+"</p>":"")+
-      projects.map(product).join("")+(s.sky!=="day"?btn("sky day","Daylight"):""));
+  if(shopTab!=="shop") {
+    const [,title,keys]=shopCategories.find(([key])=>key===shopTab);
+    let intro="Permanent upgrades · Buy once and keep forever.";
+    if(shopTab==="helpers") intro=`Regulars · ${regularCount(s)}/3 · Each regular visits every ${cafeVisitMs(s)/1000}s.${regularCount(s)>1?" Turns are about "+Number((cafeVisitMs(s)/1000/regularCount(s)).toFixed(1))+"s apart.":""}`;
+    if(shopTab==="projects") intro=`${projects.filter(k=>s.owned.includes(k)).length}/${projects.length} projects complete · Find the Café Care Kit in Café Helpers.`;
+    if(shopTab==="decor"||shopTab==="accessories") intro="Permanent purchases · Manage unlocked items in Cosmetics.";
+    if(shopTab==="rooms") intro=`${s.roomCount}/10 rooms · ${free(s)} of ${capacity(s)} spaces free`;
+    let extra="";
+    if(shopTab==="rooms" && s.owned.includes("bench")) {
+      const offer=roomOffer(s);
+      if(!offer) extra="<h3>All 10 rooms open</h3>";
+      else {
+        const {room,cost}=offer;
+        const next=purchase(s,"room",room);
+        extra=`<div class="product">${roomArt(room)}<div><strong>${roomName(room)}</strong>
+          <small>${capacity(s)} → ${room*roomSize} spaces</small>${requirements(next)}</div>
+          ${btn("buy room "+room,"Add room "+price(cost),"primary",!!next.reason)}</div>`;
+      }
+    }
+    return heading(title,tabs+`<p class="shopIntro">${intro}</p>`+extra+stock(keys));
   }
   const cats=Object.keys(bases).map(key=>{
     const {cost,reason}=purchase(s,key);
@@ -728,25 +823,43 @@ function shop() {
       <select data-sex="${key}" aria-label="${key} sex">${Object.keys(sexNames).map(v=>`<option value="${v}" ${pick===v?"selected":""}>${sex({sex:v})}</option>`).join("")}</select>
       ${btn("buy "+key,"Buy "+price(cost),"primary",!!reason)}</div>`;
   }).join("");
-  const offer=roomOffer(s);
-  let expansion="";
-  if(s.owned.includes("bench")) {
-    if(!offer) expansion="<h3>All 10 rooms open</h3>";
-    else {
-      const {room,cost,photos}=offer;
-      const {reason}=purchase(s,"room",room);
-      expansion=`<div class="product">${roomArt(room)}<div><strong>${roomName(room)}</strong>
-        <small>${capacity(s)} → ${room*roomSize} spaces · ${cost} coins · ${photos} photos</small><small>${reason}</small></div>
-        ${btn("buy room "+room,"Add a Room","primary",!!reason)}</div>`;
-    }
-  }
-  if(shopTab==="care")return heading("Shop",tabs+`<div class="stock">${product("brush")}${product("ball")}
-    ${product("tray")}${product("basket")}</div>
-    <details class="shopNotes"><summary>Yarn colors · ${ballColors[s.ballColor]}</summary><div class="tabs">${yarnColors()}</div><small>Unlock colors after 5, 15, and 30 completed guest stories.</small></details>
-    <h3>Café upgrades</h3>${regularUpgrades.map(product).join("")}${product("coffee1")}${product("coffee2")}${product("bench")}${expansion}`);
-  return heading("Shop",tabs+`<p class="shopIntro">${free(s)?"Each purchase rotates the offers. Tap a gene pair for details.":fullMessage}</p>
+  return heading("Shop",tabs+`<p class="shopIntro">${free(s)?"Buying a cat refreshes all offers. Tap a gene pair for details.":fullMessage}${free(s)?requirements(purchase(s,Object.keys(bases)[0])):""}</p>
     <div class="grid bases">${cats}</div>
-    <details class="shopNotes"><summary>Coat guide</summary>Green tiles show mixed pairs. Breed for long hair (ll), dilution (dd), spotted tabby (pp), colorpoint (cc) or a white blaze (SS).</details>`);
+    <details class="shopNotes"><summary>Coat guide</summary>${geneToken("A")} Uppercase · ${geneToken("a")} Lowercase · ${geneToken("-")} No allele. ${geneCopy("Breed for long hair (ll), dilution (dd), spotted tabby (pp), colorpoint (cc) or a white blaze (SS).")}</details>`);
+}
+function renderGuestTips(){
+  const seats=guestSeats[regularCount(s)],guests=regulars(s);
+  const tips=guests.map((_,slot)=>guestTip(s,slot));
+  $("guestTips").innerHTML=tips.map((tip,slot)=>{
+    if(!tip)return "";
+    const name=label(s.guests[guests[slot]]);
+    const title=name+" · "+(tip.ready?"Claim "+tip.pay+" coins":tip.title);
+    return btn("tip "+slot,tip.ready?"✓":"…","tipBubble"+(tip.ready?" ready":""),false,
+      `id="tip${slot}" style="left:${seats[slot]/9.6}%" title="${title}" aria-label="${title}"`);
+  }).join("");
+  const ready=tips.filter(t=>t?.ready).length;
+  $("openMenu").classList.toggle("tipsReady",!!ready);
+  return guests.length?btn("tip",icon("guests")+"<span>Guest hints<small>"+(ready?ready+" ready to claim":tips.filter(Boolean).length+" active")+"</small></span>"):"";
+}
+let tipSlot=0;
+function tipPage(){
+  const guests=regulars(s);
+  const tabs=guests.map((id,i)=>{
+    const tip=guestTip(s,i);
+    return btn("tip "+i,visitorPortrait(id)+label(s.guests[id])+(tip?.ready?" ✓":""),i===tipSlot?"primary":"",false,'aria-pressed="'+(i===tipSlot)+'"');
+  }).join("");
+  const tip=guestTip(s,tipSlot);
+  const header='<div class="tabs tipTabs">'+tabs+'</div>';
+  if(!tip)return heading("Guest hints",header+"<p>All my hints are complete. Thanks for making the café a home!</p>");
+  const {step,slot,title,text,goal,value,link,pay,ready}=tip;
+  const shop=shopCategories.find(([key])=>key===link);
+  const go=shop?btn("hintShop "+link,"Shop · "+shop[1]):btn(link,({breed:"Breeding",album:"Album",cats:"My Cats",guests:"Guests",bayCoffee:"Coffee bar",roses:"Rose Garden"})[link]);
+  return heading("Guest hints",header+`<article class="tipNote">
+    <small>${label(s.guests[guests[slot]])} · Hint ${step+1} of ${tipTrails[slot].length}</small>
+    <h3>${title}</h3><p>“${geneCopy(text)}”</p>
+    <div class="taskline"><strong>${value} / ${goal}</strong>${price(pay)}
+      <progress value="${value}" max="${goal}" aria-label="${title}"></progress></div>
+    ${ready?btn("claimTip "+slot+" "+step,"Claim "+pay+" coins","primary"):go}</article>`);
 }
 function postcard(card) {
   return `<article class="postcard">${portrait(card)}<div><strong>${label(card)}</strong><p>${escapeText(card.text)}</p>
@@ -776,31 +889,35 @@ function guestPage() {
     }).join("")}</div>
     ${s.cards.filter(c=>c.guest===guest).map(postcard).join("")}`);
 }
-const achievementGroups=[
-  ["Getting Started",[0,1,8,9]],
-  ["Breeding & Genetics",[3,4,5,6,38,39,40,41,42,43,44,45,46,47,48,49]],
-  ["Coat Collection",[2,7,12,13,14,15,16]],
-  ["Care & Growth",[17,18,19,20,21,36,37]],
-  ["Café & Community",[22,23,24,25,30]],
-  ["Expansion & Style",[10,11,26,27,28,29,31,32,33,34,35]],
-  ["Special Discoveries",Array.from({length:10},(_,i)=>50+i)]
-];
 function awardPage() {
-  const values=progress(s);
-  const cards=indices=>indices.map(i=>{
+  const values=progress(s),display=trophyList(s).reverse().map(t=>t.index);
+  const tabs=[...achievementGroups,["On display",display]];
+  const shelf=awardGroup===achievementGroups.length;
+  const [title,indices]=tabs[awardGroup];
+  const cards=indices.map(i=>{
     const [name,desc]=achievements[i],at=s.awards[awardId(i)],earned=earnedAward(s,i),amount=values[i];
     const secret=i>=50 && !earned;
-    return `<div class="tile ${earned?"":"locked"}"><div class="badge" style="--medal:${["#f1a674","#73bba7","#c4a4ca","#f5c765"][i%4]}">
-      ${icon(["paw","love","cats","album","award","guests","shop","mad"][i%8])}<span>${awardId(i)}</span></div>
-      <strong>${secret?"???":name}</strong><span>${secret?"Discover a hidden special cat.":i===16 && s.v3WonAt!==undefined && s.wonAt===null?"Completed the original 240-photo album.":desc}</span>
+    const legacy=i===16 && s.v3WonAt!==undefined && s.wonAt===null;
+    const theme=awardTheme(i);
+    const status=secret?"Secret":earned?"✓ "+new Date(at).toLocaleDateString("en-US"):amount?Math.min(...amount)+"/"+amount[1]:"Locked";
+    return `<div class="tile ${earned?"":"locked"}" data-award="${awardId(i)}" style="--medal:${theme.color}">
+      <div class="badge" aria-hidden="true">${awardArt(i,earned,legacy)}</div>
+      <strong>${secret?"???":name}</strong>
+      <span>${secret?"Discover a hidden special cat.":legacy?"Completed the original 240-photo album.":geneCopy(desc)}</span>
       ${amount&&!earned&&!secret?`<progress value="${Math.min(...amount)}" max="${amount[1]}" aria-label="${name}"></progress>`:""}
-      <small>${secret?"Secret":earned?"Earned · "+new Date(at).toLocaleDateString("en-US"):amount?Math.min(...amount)+"/"+amount[1]:"Locked"}</small></div>`;
+      <small>№ ${awardId(i)} · ${status}</small></div>`;
   }).join("");
-  return heading("Achievements · "+awardCount(s)+"/"+achievements.length,`
+  const nav=tabs.map(([name,ids,shape,color],i)=>{
+    const emblem=shape?svg("-13 -13 26 26",`<polygon points="${trophyShapes[shape].join(" ")}" fill="${color}" stroke="#42263a" stroke-width="1.5"/>`):icon("medal");
+    const count=i===achievementGroups.length?ids.length:ids.filter(j=>earnedAward(s,j)).length+"/"+ids.length;
+    return btn("awardsTab "+i,emblem+name+" <small>"+count+"</small>",i===awardGroup?"primary":"",false,'aria-pressed="'+(i===awardGroup)+'"');
+  }).join("");
+  return heading("Achievements · "+display.length+"/"+achievements.length,`
     ${allAchievementsEarned(s)?'<div class="achievement-complete-summary">'+icon("medal")+'<strong>All achievements earned!</strong></div>':""}
-    <div class="trophyBar">${icon("medal")}<div><strong>Trophy cabinet</strong><progress value="${awardCount(s)}" max="${achievements.length}" aria-label="Achievements earned"></progress></div></div>
-    <div class="tabs awardNav">${achievementGroups.map(([title,indices],i)=>btn("awardsTab "+i,title+" <small>"+indices.filter(j=>earnedAward(s,j)).length+"/"+indices.length+"</small>",i===awardGroup?"primary":"",false,'aria-pressed="'+(i===awardGroup)+'"')).join("")}</div>
-    <div class="grid awards cabinet">${cards(achievementGroups[awardGroup][1])}</div>`);
+    <div class="trophyBar">${icon("medal")}<div><strong>Trophy cabinet</strong><progress value="${display.length}" max="${achievements.length}" aria-label="Achievements earned"></progress></div></div>
+    <div class="tabs awardNav">${nav}</div>
+    <h3 class="shelfTitle">${title}${shelf&&indices.length?" · Newest first":""}</h3>
+    ${cards?`<div class="grid awards cabinet">${cards}</div>`:"<p>Your first trophy will appear here when you earn an achievement.</p>"}`);
 }
 function win() {
   return heading("You completed the album!",`<div class="center win">${paw("#d9a033")}
@@ -847,13 +964,28 @@ function nextBirth() {
     closeBirth();
   }
 }
-function confirmMove(c,guest) {
+function confirmMove(c,guest,selling=false) {
   const step=guest===null?null:steps(s,guest);
   const error=adoptionError(s,c,Date.now(),guest,step);
   if(error) return notify(error);
   const pay=guest===null?standardPay:guestPay(c,step);
   const unique=s.cats.filter(p=>sameGenes(p.g,c.g)).length===1;
-  confirmAction=()=>dispatch({type:"adopt",id:c.id,guest,step});
+  confirmAction=()=>{
+    if(!dispatch({type:"adopt",id:c.id,guest,step})) return notify("This offer is no longer available.");
+    if(selling && step!==2) notify(c.name+" found a home · +"+pay+" coins");
+  };
+  if(selling) {
+    const choices=offers(s,c).map(o=>({guest:o.guest,pay:guestPay(c,o.step)}));
+    choices.push({guest:null,pay:standardPay});
+    const options=choices.map(o=>btn("sell "+c.id+" "+(o.guest??"home"),
+      (o.guest===null?"Find a home":label(s.guests[o.guest]))+" · "+o.pay+" coins",
+      o.guest===guest?"ready":"",false,'aria-pressed="'+(o.guest===guest)+'"')).join("");
+    showDialog(confirmBox,heading("Sell "+catLabel(c)+"?",
+      (choices.length>1?'<div class="actions">'+options+'</div>':"")+
+      (unique?"<p>This is the only cat with these genes in your café.</p>":"")+
+      btn("confirm","Sell for "+pay+" coins","primary")+btn("close","Cancel"),"confirmTitle"));
+    return;
+  }
   showDialog(confirmBox,heading("Find a Home",`<p>Move ${catLabel(c)}${guest===null?"":" to "+label(s.guests[guest])} for ${pay} coins?</p>
     ${guest===null?offers(s,c).map(o=>btn("offer "+c.id+" "+o.guest,label(s.guests[o.guest])+" offers "+guestPay(c,o.step)+" coins")).join(""):
       `<p>${rewards[step]} coins + ${rarityBonus(c)} rarity bonus</p>`}
@@ -871,19 +1003,15 @@ function selectCat(id) {
   renderScene();
   advice();
 }
-function showVisits(visits) {
-  const box=$("visitor");
+function showVisit({cat,guest,fed,petted}) {
+  const box=$("visitor"),visitor=s.guests[guest];
+  const verb=fed && petted?"is petting and feeding":fed?"is feeding":"is petting";
+  const here=roomOf(cat)===s.currentRoom;
   box.replaceChildren();
-  for(const {cat,guest,fed,petted} of visits) {
-    const visitor=s.guests[guest];
-    const verb=fed && petted?"is petting and feeding":fed?"is feeding":"is petting";
-    const here=roomOf(cat)===s.currentRoom;
-    if(panel.open) notify(visitor.name+" "+verb+" "+cat.name);
-    else {
-      const name=visits.length===1?`<strong>${label(visitor)}</strong> ${verb} `:"";
-      box.insertAdjacentHTML("beforeend",`<div aria-label="${label(visitor)} ${verb} ${label(cat)}">${visitorPortrait(guest)}<span>${name}${label(cat)}${here?"":" · Room "+roomOf(cat)}</span></div>`);
-      if(here && cat.id===selected) careFeedback(petted?"love":"food",petted?"Purr…":"Yum!");
-    }
+  if(panel.open) notify(visitor.name+" "+verb+" "+cat.name);
+  else {
+    box.innerHTML=`<div>${visitorPortrait(guest)}<span><strong>${label(visitor)}</strong> ${verb} ${label(cat)}${here?"":" · Room "+roomOf(cat)}</span></div>`;
+    if(here && cat.id===selected) careFeedback(petted?"love":"food",petted?"Purr…":"Yum!");
   }
   clearTimeout(visitorTimer);
   visitorTimer=setTimeout(()=>box.replaceChildren(),3400);
@@ -930,15 +1058,19 @@ function dispatch(action,petHold=false) {
     selected=c.id;
     s.currentRoom=roomOf(c);
   }
-  if(type==="buy" && ["regulars","coffee1","coffee2"].includes(key)) nextVisit=Date.now()+cafeVisitMs(s);
-  for(const visit of result.visits||[]) if(visit.petted) petSteps.delete(visit.cat.id);
+  if(type==="buy" && [...regularUpgrades,"coffee1","coffee2"].includes(key)) runGuestTimers=guestTimers(s,Date.now());
+  if(result.visit?.petted) petSteps.delete(result.visit.cat.id);
   if(type==="kit" || type==="pairCare") for(const c of s.cats) if(c.love) petSteps.delete(c.id);
   if(type==="kit") notify("All cats have been fed and petted.");
   if(type==="buy" && key==="room") notify(roomName(s.roomCount)+" is open!");
   save();
   render();
   if(type==="buy"&&key==="garden") GardenUI.unlock();
-  if(result.visits) showVisits(result.visits);
+  if(type==="buy" && key==="finder") {
+    notify("Coat Finder unlocked");
+    if(s.hints && s.target===null) openPanel("breed");
+  }
+  if(result.visit) showVisit(result.visit);
   if(type==="gardenBirth"){
     const {cat,fresh}=result.babies[0];
     notify("Rose Garden · "+(cat.special?"★ "+specialName(cat)+" · ":"")+cat.name+" joined the nursery"+(fresh?" · New coat!":""));
@@ -965,7 +1097,7 @@ function replaceGame(data) {
   s=data;
   GardenUI.reset();
   backfillAchievements(s,Date.now());
-  nextVisit=Date.now()+cafeVisitMs(data);
+  runGuestTimers=guestTimers(s,Date.now());
   $("visitor").replaceChildren();
   lastBuy=bestCache=null;
   queue.length=0;
@@ -1118,7 +1250,7 @@ document.addEventListener("pointercancel",()=>{swipe=null;cancelPet()});
 document.addEventListener("focusout",e=>{if(e.target.id==="petButton") cancelPet()});
 window.addEventListener("blur",cancelPet);
 document.addEventListener("keydown",e=>{
-  if($("greenhouse").open||window.BayUI?.active()||$("drawer").matches(":popover-open"))return;
+  if($("greenhouse").open||$("drawer").matches(":popover-open"))return;
   if(document.body.classList.contains("quiet")){
     if(e.key==="Escape")$("hideUI").click();
     return;
@@ -1182,7 +1314,7 @@ document.addEventListener("click",event=>{
   const [type,key,extra]=button.dataset.action.split(" ");
   const id=Number(key);
   if(button.closest("#drawer") && !["music","room"].includes(type))$("drawer").hidePopover();
-  if(event.detail>1 && ["adopt","confirm","buy","buyAlbum","keep"].includes(type)) return;
+  if(event.detail>1 && ["claimTip","sell","adopt","confirm","buy","buyAlbum","keep"].includes(type)) return;
   switch(type) {
     case "toy": {
       const reason=activity.tapToy(s,Date.now(),key);
@@ -1199,10 +1331,23 @@ document.addEventListener("click",event=>{
     }
     case "roses": GardenUI.open();break;
     case "rose": GardenUI.handle(key,extra);break;
-    case "bay": BayUI.open();break;
-    case "bayCoffee": BayUI.open("coffee");break;
+    case "tip":
+      if(!regularCount(s))break;
+      if(key===undefined){
+        const tips=regulars(s).map((_,i)=>guestTip(s,i));
+        tipSlot=tips.find(t=>t?.ready)?.slot??tips.find(Boolean)?.slot??0;
+      }else tipSlot=id;
+      openPanel("tips");break;
+    case "hintShop":openPanel("shop",key);break;
+    case "claimTip": {
+      const tip=guestTip(s,id);
+      if(tip && dispatch({type,slot:id,step:Number(extra)})){
+        achievementChime();notify("+"+tip.pay+" coins");
+      }
+      break;
+    }
+    case "bayCoffee": BayUI.open();break;
     case "bayAction": BayUI.handle(key,extra);break;
-    case "cast":case "pull":case "again":case "ashore":BayUI.seaAction(type,id);break;
     case "voices":
       jukebox.toggleCats();jukebox.voice(byId(s,selected));renderPanel();break;
     case "signature":{
@@ -1221,7 +1366,18 @@ document.addEventListener("click",event=>{
     case "capture": harbor3D.snapshot();break;
     case "close": button.closest("dialog").close(); break;
     case "cats": case "breed": case "shop": case "guests": case "album":
-    case "awards": case "settings": case "cosmetics": case "win": openPanel(type); break;
+    case "settings": case "cosmetics": case "win": openPanel(type); break;
+    case "parentStep": {
+      const picker=button.closest(".parentPicker").querySelector("select");
+      const count=picker.options.length-1;
+      if(!count)break;
+      const direction=Number(extra);
+      // Skip the empty option. Reuse the dropdown's normal change handler.
+      picker.selectedIndex=picker.selectedIndex===0?(direction<0?count:1):
+        1+(picker.selectedIndex-1+direction+count)%count;
+      picker.dispatchEvent(new Event("change",{bubbles:true}));
+      break;
+    }
     case "step":
       stepCat(id);
       $("profile").querySelector('[data-action="step '+id+'"]')?.focus({preventScroll:true});
@@ -1265,6 +1421,7 @@ document.addEventListener("click",event=>{
     }
     case "clearTarget": showCarriers=false;dispatch({type});break;
     case "discover": {
+      if(!s.owned.includes("finder") || !s.hints || s.target!==null) break;
       const match=discoveryPair(s,Date.now());
       if(!match){notify("No available adult pair. Let resting cats recover first.");break;}
       pair=[match.a.id,match.b.id];
@@ -1321,6 +1478,9 @@ document.addEventListener("click",event=>{
       catPage=0;renderPanel();break;
     }
     case "shopTab": shopTab=key;renderPanel();panel.scrollTop=0;break;
+    case "awards":
+      awardGroup=button.id==="trophies"&&awardCount(s)?achievementGroups.length:0;
+      openPanel("awards");break;
     case "awardsTab": awardGroup=id;renderPanel();panel.scrollTop=0;break;
     case "albumPage": albumPage=id;renderPanel();panel.scrollTop=0;break;
     case "buy":
@@ -1336,6 +1496,11 @@ document.addEventListener("click",event=>{
     }
     case "motion": case "hints": case "decorate": case "ball": case "ballColor": case "kit": case "sky":
     case "lockCat": case "forget": case "rail": dispatch({type,key,id});break;
+    case "sell": {
+      const c=byId(s,id);
+      if(c) confirmMove(c,extra==="home"?null:Number(extra),true);
+      break;
+    }
     case "offer": confirmMove(byId(s,id),Number(extra));break;
     case "adopt": confirmMove(byId(s,id),extra===undefined?null:Number(extra));break;
     case "keep": nextBirth();break;
@@ -1360,11 +1525,11 @@ for(const dialog of [panel,detail,confirmBox]) {
 }
 function tick() {
   window.GardenUI?.tick();
-  if(window.BayUI?.active()||window.GardenUI?.preview())return;
+  if(window.GardenUI?.preview())return;
   const now=Date.now();
   if(!document.hidden && !detail.open && !confirmBox.open && (!panel.open || screen==="breed") &&
-    s.owned.includes("regulars") && now>=nextVisit && s.cats.some(missingCare)) {
-    nextVisit=now+(dispatch({type:"visit"})?cafeVisitMs(s):500);
+    s.owned.includes("regulars")) {
+    runGuestTimers(now,slot=>s.cats.some(missingCare) && dispatch({type:"visit",slot}));
   }
   if(now>=nextDeadline) {
     bestCache=null;
