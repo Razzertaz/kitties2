@@ -23,8 +23,12 @@ jobs:
         with:
           node-version: '24'
       - run: node run-tests.cjs
-      - name: Check offline runtime
+      - name: Check production and preview packages
         run: |
-          for file in index.html style.css studio.css garden.css garden.js greenhouse.js bay.css bay.js voyage.js genetics.js game.js cats.js scene.js sound.js ui.js LICENSE assets/harbor.js; do
-            test -s "$file" && test ! -L "$file" || exit 1
-          done
+          bash .github/assemble.sh HEAD "$RUNNER_TEMP/production"
+          test ! -e "$RUNNER_TEMP/production/preview-tools.js"
+          test ! -e "$RUNNER_TEMP/production/dev.html"
+          if grep -q 'preview-tools.js' "$RUNNER_TEMP/production/index.html"; then exit 1; fi
+          bash .github/assemble.sh HEAD "$RUNNER_TEMP/preview" preview
+          test -s "$RUNNER_TEMP/preview/preview-tools.js"
+          grep -q 'src="preview-tools.js?' "$RUNNER_TEMP/preview/index.html"

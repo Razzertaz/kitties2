@@ -94,7 +94,15 @@ GitHub Pages publishes the checked-in runtime from main after tests pass. Includ
 
 Open **Play preview → Details** in a pull request’s checks to try the game. Passing branches from this repository targeting main get a preview at `https://razzertaz.github.io/kitties2/previews/pr-N/` (replace N with the PR number). Each PR uses a separate save. Closing the PR removes its preview at the next deployment. Forks run tests only.
 
-The publisher runs from main after the test workflow finishes. It copies checked-in runtime files from passing commits and never executes preview code. Update the runtime file list in publish.yml when adding new assets.
+The publisher runs from main after the test workflow finishes. It copies checked-in runtime files from passing commits and never executes preview code. Update the runtime file list in `.github/assemble.sh` when adding new assets. Only the PR preview package includes `preview-tools.js`. Production omits the tools and the local launcher.
+
+### Developer tools
+
+Open **dev.html** directly in the project folder for a local preview. No server is required. If you already serve the project on localhost, open `/index.html?dev=1`. Open **index.html** without the query to return to your regular save.
+
+In a local or PR preview, open **☰ → Developer tools · Preview**. Pick a feature to unlock it with its prerequisites and the minimum number of photos, or unlock all shop items and rooms together. To test purchases yourself, add 50,000 coins or bring the album up to 120 photos. **Complete album** fills every remaining coat photo.
+
+Shortcuts apply to the current preview save and persist after reload. Export a clean copy before using them if you want to restore your progress later. The regular game rejects saves marked as preview-only. **Settings → New Game** resets the current preview.
 
 Based on [Kitties](https://github.com/Razzertaz/kitties/tree/2e571ed). See LICENSE and the three license files under assets. Harbor.png shows a staged café with unlocked cosmetics. No progress from this demo is written to your game.
 
