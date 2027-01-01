@@ -1185,6 +1185,12 @@ document.addEventListener("click",event=>{
   if(button.closest("#drawer") && !["music","room"].includes(type))$("drawer").hidePopover();
   if(event.detail>1 && ["adopt","confirm","buy","buyAlbum","keep"].includes(type)) return;
   switch(type) {
+    case "toy": {
+      const reason=activity.tapToy(s,Date.now(),key);
+      if(reason)notify(reason);
+      paintScene();
+      break;
+    }
     case "quiet": {
       const quiet=document.body.classList.toggle("quiet");
       $("hideUI").setAttribute("aria-pressed",String(quiet));

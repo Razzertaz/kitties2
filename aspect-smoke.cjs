@@ -32,10 +32,10 @@ const sizes=[[320,800],[390,844],[560,770],[780,780],[1050,760],[844,390],[640,3
         if(area==="café")paintScene()
         if(area==="garden")GardenUI.frame(performance.now())
         if(area==="pier")BayUI.frame(performance.now())
-        const selector={"café":".hit,#setSail,#serveCoffee,#trophies","garden":".roseTag","pier":".cast"}[area]
+        const selector={"café":".hit,#setSail,#serveCoffee,#trophies,#tapYarn,#tapSpoon","garden":".roseTag","pier":".cast"}[area]
         const buttons=[...document.querySelectorAll(selector)]
         const bad=[]
-        if(buttons.length!==({"café":18,"garden":12,"pier":3})[area])bad.push("count "+buttons.length)
+        if(buttons.length!==({"café":20,"garden":12,"pier":3})[area])bad.push("count "+buttons.length)
         for(const el of buttons){
           const r=el.getBoundingClientRect()
           const other=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("button")

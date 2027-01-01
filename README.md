@@ -28,7 +28,11 @@ Turn on **Settings → Cat sounds** to hear meows and purrs without music. The m
 
 ## Trophy cabinet
 
-Tap the wooden cabinet on the right wall to open **Awards**. Each achievement adds a trophy, including those earned in previous saves. The cats still play with yarn and the teaspoon on their own.
+Tap the wooden cabinet on the right wall to open **Awards**. Each achievement adds a trophy, including those earned in previous saves.
+
+## Café toys
+
+Tap the **Yarn Ball** on the floor or the **teaspoon** on the Café Regulars’ table. Awake cats play right in the room. One cat can knock the spoon down, a second can bat it away and a third can return it. Reduced Motion uses a stationary paw gesture.
 
 ## Lantern Bay
 

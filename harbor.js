@@ -526,17 +526,55 @@ function furMaterial(part,coat){
   if(coat.special){
     mat.emissiveMap=map
     mat.emissive.set(0xffffff)
-    mat.emissiveIntensity=.32
+    mat.emissiveIntensity=.19
     if(coat.special==='golden'){mat.metalness=.32;mat.roughness=.24}
   }
   mat.userData.local=true
   return mat
 }
-function furBall(p,mat,part,w,h,d){
+// Stretch the existing coat mesh so stripes and patches continue over the ruff.
+function furBall(p,mat,part,w,h,d,long=false){
   const g=new T.SphereGeometry(1,44,32)
   if(part==='body')g.rotateX(-PI/2).rotateZ(PI/2)
   else g.rotateY(-PI/2)
+  if(long){
+    const v=g.attributes.position
+    for(let i=0;i<v.count;i++){
+      const x=v.getX(i),y=v.getY(i),z=v.getZ(i)
+      if(part==='head'){
+        // Three sweeping cheek locks per side. Leave the muzzle and eye sockets alone.
+        const side=Math.pow(Math.abs(x),4)
+        const lock=Math.max(...[.01,-.29,-.55].map(h=>Math.exp(-((y-h)**2)/.012)))
+        const sweep=side*(.16+.205*lock)*Math.exp(-((y+.24)**2)/.28)
+        v.setXYZ(i,x*(1+sweep),y-sweep*.49,z)
+      }else{
+        const crest=Math.exp(-((y-.25)**2)/.16)
+        const wave=.5+.5*cos(12*Math.atan2(x,z))
+        const lift=crest*(.16+.13*wave)
+        v.setXYZ(i,x*(1.12+lift),y-.11*crest*wave,z*(1.05+lift*(z>0?.36:1)))
+      }
+    }
+    g.computeVertexNormals()
+  }
   return shape(p,g,mat,0,0,0,w,h,d)
+}
+
+// A tapered plume with a narrow root, a full middle and a rounded tip.
+// Preserve the tube UVs so the bands stay attached as the tail swings.
+function plume(parent,color,side){
+  const path=new T.CatmullRomCurve3([[0,0,0],[side*.61,.04,-.13],[side*.92,.39,.01],[side*.85,1.04,.04]].map(a=>new T.Vector3(...a)))
+  const g=new T.TubeGeometry(path,32,1,16),v=g.attributes.position
+  for(let i=0;i<=32;i++){
+    const t=i/32,center=path.getPointAt(t)
+    const radius=.145+.18*Math.pow(sin(PI*t),.8)*(.65+.72*t)
+    for(let j=0;j<=16;j++){
+      const k=i*17+j
+      const r=radius*(1+.055*cos(8*tau*j/16+5*t)*sin(PI*t))
+      v.setXYZ(k,center.x+(v.getX(k)-center.x)*r,center.y+(v.getY(k)-center.y)*r,center.z+(v.getZ(k)-center.z)*r)
+    }
+  }
+  g.computeVertexNormals()
+  shape(parent,g,color,0,0,0)
 }
 // A single soft window reflection painted into the pupil stays flush at grazing angles.
 const pupilGeometry=(()=>{
@@ -565,25 +603,29 @@ function kitten(c){
   tail.position.x*=side
   const coat={special:c.special,base,tip,patch,pattern,mark,white,ivory}
   const tailFur=palette||pattern>=0||patch?furMaterial('tail',coat):tip
-  tube(tail,tailFur,long?.205:.136,[0,0,0],[side*.61,.02,-.1],[side*.87,.3,.04],[side*.8,.79,.07])
-  oval(tail,patch||tip,side*.8,.79,.07,long?.207:.137)
+  if(long)plume(tail,tailFur,side)
+  else tube(tail,tailFur,.136,[0,0,0],[side*.61,.02,-.1],[side*.87,.3,.04],[side*.8,.79,.07])
+  oval(tail,patch||tip,side*(long?.85:.8),long?1.04:.79,long?.04:.07,long?.149:.137)
   bake(tail)
   const curl=group(body)
-  tube(curl,tailFur,long?.205:.145,[.24,.39,-.54],[.84,.32,-.37],[1,.21,.08],[.85,.17,.56],[.45,.17,.81],[.14,.18,.89])
-  oval(curl,patch||tip,.14,.18,.89,long?.207:.148)
+  tube(curl,tailFur,long?.245:.145,[.24,.39,-.54],[.84,.32,-.37],[1,.21,.08],[.85,.17,.56],[.45,.17,.81],[.14,.18,.89])
+  oval(curl,patch||tip,.14,.18,.89,long?.247:.148)
   bake(curl)
   const patterned=palette||!point&&(pattern>=0||patch)
   const hip=patterned?furMaterial('haunch',coat):base
-  furBall(trunk,patterned||white===2?furMaterial('body',coat):base,'body',.61,.74,.57)
+  furBall(trunk,patterned||white===2?furMaterial('body',coat):base,'body',.61,.74,.57,long)
   if(white===2||long)oval(trunk,white===2?ivory:base,0,.09,.39,.43,.48,.23)
-  furBall(head,furMaterial('head',coat),'head',.87,.717,.698)
+  furBall(head,furMaterial('head',coat),'head',.87,.717,.698,long)
   for(const d of [-1,1]){
     const ear=group(head,d*.53,.45,0)
     drum(ear,tip,0,.126,0,.068,.72,.345).scale.z=.69
     oval(ear,tip,0,.477,0,.071,.072,.054)
     drum(ear,'#ff9b93',0,.17,.111,.032,.448,.212).scale.z=.48
+    if(long){
+      drum(ear,tip,0,.531,0,.006,.29,.076,8).rotation.z=d*.18
+      drum(ear,tip,d*.065,.481,0,.004,.23,.065,8).rotation.z=-d*.35
+    }
     ears.push(bake(ear))
-    if(long)for(let j of [0,1,2])drum(head,base,d*(.77-j*.048),-.12-j*.113,0,.01,.46,.181).rotation.z=d*(-1.32-j*.31)
     const iris=group(head,d*.344,-.025,.63)
     iris.rotation.y=d*.28
     oval(iris,'#291d31',0,0,0,.158,.187,.079)
@@ -629,8 +671,6 @@ function kitten(c){
   }
   if(palette){
     const light=palette[2]
-    halo(head,0,.1,-.28,3.2,light)
-    halo(trunk,0,0,-.32,2.7,palette[0])
     // Anchor ornaments to articulated parts so they follow naps and head turns.
     if(c.special==='cosmic'){
       const orbit=group(head,0,.74,0)
@@ -896,7 +936,7 @@ function frame(s,cats,selected,activity,now){
     }
     const a=activity.actions.get(c.id),type=a?.type,play=activity.busy(c.id,now)==='play'
     const [u,v]=activity.position(c,now)
-    const x=mapX(worldX(u),insetFor(cats,activity.compact)),z=worldZ(v)
+    let x=mapX(worldX(u),fitInset),z=worldZ(v)
     const lift=Math.max(0,Math.min(1,(49-v)/9))
     const perch=a?.seat===2?.69:a?.seat===3?.9:1.04
     const sizeBoost=1+Math.min(1,framing.depth/10)*(activity.compact?.14:cats.length<4?.45:.22)*(1-lift)
@@ -915,6 +955,20 @@ function frame(s,cats,selected,activity,now){
       const endX=mapX(worldX(a.target[0]+a.side*a.span),fitInset)-a.side*a.span*.136*boardScale
       const heading=Math.atan2(endX-startX,worldZ(a.target[1])-worldZ(a.from[1]))
       gait=pairGait(activity.time,a,life.turn,heading)
+    }
+    const run=activity.run,pass=play&&activity.swat(c.id)
+    if(pass){
+      // The room grows deeper on phones. Aim the left forepaw in world units,
+      // not a percentage of the floor, and face the toy through contact.
+      const ms=activity.time-run.at-pass.at
+      const t=Math.max(0,Math.min(1,1+ms/650,1-(ms-140)/600))
+      const weight=t*t*(3-2*t)
+      const yaw=pass.dir*.93
+      const reach=.77*scale+(run.spoon?.04:.24)
+      const tx=worldX(pass.from[0])-sin(yaw)*reach+cos(yaw)*.24*scale
+      const tz=worldZ(pass.from[1])-(run.spoon?0:.72)-cos(yaw)*reach-sin(yaw)*.24*scale
+      x+=(tx-x)*weight;z+=(tz-z)*weight
+      if(ms>=-310&&ms<=150)gait={yaw,step:Math.max(0,Math.min(1,-ms/310))}
     }
     advancePose(m,x,z,activity.time,scale,sleep,s.reduced,gait)
     if(nature===0&&!a&&!play&&!s.reduced)life.look=limit((cursor-x)*.065,.19)
@@ -936,11 +990,11 @@ function frame(s,cats,selected,activity,now){
     }
     const love=type==='love',eat=type==='food' && m.walk<.25
     const q=t+c.id*2.7
-    // Only the active striker lifts a paw. The other cats wait on all fours.
-    const run=activity.run,pass=play&&activity.swat(c.id)
+    // Only the active striker lifts a paw.
     const contact=pass?pass.at:run?.id===c.id?(run.spoon?spoonTap:run.contact):null
-    const strike=play&&!s.reduced&&contact!=null?Math.max(0,1-Math.abs(activity.time-run.at-contact)/245):0
-    const swat=strike*strike*(3-2*strike)
+    const strike=!play?0:run.reduced?.72:contact==null?0:
+      Math.max(0,1-Math.abs(activity.time-run.at-contact)/245)
+    const swat=strike*strike*(3-2*strike)*(pass&&run.spoon?.36:1)
     const leap=swat*.14*m.walk
     m.root.position.set(x,.072+leap+lift*(activity.run?.spoon && activity.run.id===c.id?1.32:perch),Math.max(-2.87,z))
     m.root.scale.setScalar(scale)
@@ -1001,11 +1055,15 @@ function frame(s,cats,selected,activity,now){
   const [bx,by]=activity.ball
   yarn.position.set(worldX(bx),.43,worldZ(by)-.72)
   yarn.rotation.z=-activity.angle*PI/180
-  const move=activity.run?.spoon
+  if(yarn.visible)project($('tapYarn'),...yarn.position.toArray())
+  const remaining=activity.run?.spoon?activity.run.duration-(activity.time-activity.run.at):Infinity
+  const move=remaining>250&&activity.run?.spoon
+  spoon.scale.setScalar(Math.min(1,Math.abs(remaining-250)/250))
   const fall=move?Math.min(1,Math.max(0,(activity.time-activity.run.at-spoonTap)/(spoonLand-spoonTap))):0
   spoon.position.set(worldX((move?.x??spoonHome(regularCount(s))[0])/9.6),
     1.43-1.335*fall*fall,move?-2.04+(worldZ(move.y/5.7)+2.04)*fall:-2.04)
   spoon.rotation.set(0,move?move.angle*PI/180:.33,fall*2*PI)
+  if(regularCount(s))project($('tapSpoon'),...spoon.position.toArray())
   const targetCabinet=$('trophies')
   project(targetCabinet,cabinet.x,cabinet.y,cabinet.z+.24)
   targetCabinet.style.width=cabinet.width*50*camera.zoom/camera.right+'%'

@@ -188,9 +188,27 @@ class RoomActivity {
   wake(c) {
     this.release(c.id);
   }
+  availableToPlay(cats,now) {
+    return cats.filter(c=>!this.busy(c.id,now) && !["sleep","startled","together","stroll"].includes(this.actions.get(c.id)?.type));
+  }
+  tapToy(state,now,toy) {
+    if(this.run)return;
+    const spoon=toy==="spoon",count=regularCount(state);
+    if(spoon ? !count : !state.ballOut)return;
+    const ready=this.availableToPlay(roomCats(state),now);
+    if(!ready.length)return "Wait for a cat to wake up or finish what it’s doing.";
+    if(!spoon || state.reduced){
+      this.play(ready,now,!spoon,false,null,state.reduced);
+    }else{
+      const leader=ready.find(c=>!adult(c,now))||ready[0];
+      this.playWithSpoon(ready,leader,now,count,false,true);
+    }
+    // Leave time for a replay before an automatic greeting can claim both cats.
+    if(this.run)this.nextSocial=Math.max(this.nextSocial,this.time+this.run.duration+3000);
+  }
   play(cats,now,withBall,spontaneous=false,chosen=null,reduced=false) {
     if(this.run || spontaneous && this.time-this.lastPlay<20000) return false;
-    const ready=cats.filter(c=>!this.busy(c.id,now) && !["sleep","startled","together","stroll"].includes(this.actions.get(c.id)?.type));
+    const ready=this.availableToPlay(cats,now);
     if(chosen && !ready.includes(chosen) || !ready.length) return false;
     const kittens=ready.filter(c=>!adult(c,now));
     const pool=kittens.length?kittens:ready;
@@ -241,25 +259,28 @@ class RoomActivity {
     } while(player);
     r.duration=at;
   }
-  playWithSpoon(cats,kitten,now,count,spontaneous=false) {
-    if(!count || adult(kitten,now) || this.run || spontaneous && this.time-this.lastPlay<20000 || this.busy(kitten.id,now)) return false;
-    const players=cats.filter(c=>c!==kitten && !this.busy(c.id,now) &&
-      !["sleep","startled","together","stroll"].includes(this.actions.get(c.id)?.type)).slice(0,2);
-    if(players.length<2) return false;
+  playWithSpoon(cats,leader,now,count,spontaneous=false,manual=false) {
+    if(!count || this.run || spontaneous && this.time-this.lastPlay<20000)return false;
+    const ready=this.availableToPlay(cats,now);
+    if(!ready.includes(leader))return false;
+    const players=ready.filter(c=>c!==leader).slice(0,2);
+    // Natural encounters still need a kitten and two receivers. A tap can
+    // also invite a lone cat to knock the spoon down, or a pair to pass it.
+    if(!manual && (adult(leader,now)||players.length<2))return false;
     const [x,y]=spoonHome(count);
-    const start=this.position(kitten,now);
+    const start=this.position(leader,now);
     const positions=players.map((c,i)=>({id:c.id,from:this.position(c,now),spot:[i?68:32,54]}));
-    for(const c of [kitten,...players]) this.actions.delete(c.id);
+    for(const c of [leader,...players]) this.actions.delete(c.id);
     const passes=[];
     let from=[x/9.6,59];
-    for(let i=0;i<4;i++) {
+    for(let i=0;i<(players.length===2?4:players.length);i++) {
       const side=i%2;
       const to=[side?43:58,side?59:61];
       passes.push({id:players[side].id,start:positions[side].spot,
         from,to,dir:side?-1:1,at:spoonLand+550+i*900,duration:900,hop:2});
       from=to;
     }
-    this.run={id:kitten.id,start,at:this.time,duration:passes.at(-1).at+1550,passes,
+    this.run={id:leader.id,start,at:this.time,duration:(passes.at(-1)?.at??spoonLand)+1550,passes,
       spoon:{home:[x,y],x,y,angle:-8,positions}};
     this.lastPlay=this.time;
     return true;
@@ -268,9 +289,9 @@ class RoomActivity {
     const {spoon,passes}=this.run;
     const [x,y]=spoon.home;
     const fall=clamp((elapsed-spoonTap)/(spoonLand-spoonTap));
-    if(elapsed<passes[0].at) {
+    if(!passes.length || elapsed<passes[0].at) {
       spoon.x=x;
-      spoon.y=lerp(y,passes[0].from[1]*5.7,fall**2);
+      spoon.y=lerp(y,59*5.7,fall**2);
       spoon.angle=-8+fall*188;
       return;
     }
@@ -554,12 +575,6 @@ function stopScene() {
   if(!document.hidden) startScene();
 }
 function scheduleLitter(cats) { activity.schedule(cats); }
-function rollBall() {
-  if(s.ballOut) {
-    activity.play(roomCats(s),Date.now(),true,false,null,s.reduced);
-    paintScene();
-  }
-}
 // Fill in unlock order so even a first award is visible on the top shelf.
 function trophyList(state){
   const colors=["#e76755","#63c5b7","#bf8bed","#82beed","#ff9c54"]
@@ -621,6 +636,8 @@ function renderScene() {
     pet.setAttribute("aria-label",c.name+" · "+sex(c)+" · "+age(c)+(c.special?" · "+specialName(c):""));
   }
   if(!window.harbor3D && change && cats.length && !activity.busy(cats[0].id,Date.now())) activity.sit(cats[0],s.currentRoom,0,false,true);
+  $("tapYarn").hidden=!s.ballOut;
+  $("tapSpoon").hidden=!regularCount(s);
   const toy=$("ball");
   if(window.harbor3D){
     if(!cats.some(c=>c.id===selected)) harbor3D.closeup(false);
@@ -638,6 +655,7 @@ function paintScene() {
   if(window.BayUI?.active()||$("greenhouse").open)return;
   const now=Date.now();
   activity.syncCare(s,now);
+  $("tapYarn").disabled=$("tapSpoon").disabled=!!activity.run;
   syncCareControls(now);
   if(window.harbor3D){
     harbor3D.frame(s,roomCats(s),selected,activity,now);
@@ -708,19 +726,22 @@ function paintScene() {
   const spoon=$("teaspoon");
   if(spoon) {
     const moving=activity.run?.spoon;
+    const remaining=moving?activity.run.duration-(activity.time-activity.run.at):0;
+    const onFloor=remaining>250;
+    const [sx,sy]=onFloor?
+      [moving.x,moving.y]:spoonHome(regularCount(s));
+    $("tapSpoon").style.left=sx/9.6+"%";
+    $("tapSpoon").style.top=sy/5.7+"%";
     if(moving || spoon.dataset.moving) {
-      const remaining=moving?activity.run.duration-(activity.time-activity.run.at):0;
-      const onFloor=remaining>250;
-      const [x,y]=onFloor?[moving.x,moving.y]:spoonHome(regularCount(s));
-      spoon.setAttribute("transform",`translate(${x} ${y}) rotate(${onFloor?moving.angle:-8})`);
+      spoon.setAttribute("transform",`translate(${sx} ${sy}) rotate(${onFloor?moving.angle:-8})`);
       spoon.style.opacity=moving?clamp(Math.abs(remaining-250)/250):1;
       spoon.dataset.moving=moving?"yes":"";
     }
   }
   const ball=$("ball").firstElementChild;
   if(ball) {
-    ball.style.left=activity.ball[0]+"%";
-    ball.style.top=activity.ball[1]+"%";
+    $("tapYarn").style.left=ball.style.left=activity.ball[0]+"%";
+    $("tapYarn").style.top=ball.style.top=activity.ball[1]+"%";
     ball.firstChild.style.rotate=activity.angle+"deg";
     const hits=activity.run?.hits||0;
     if(ball.dataset.hits!==String(hits)) {
