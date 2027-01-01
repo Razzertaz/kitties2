@@ -1036,40 +1036,6 @@ test("Concurrent manual feeding uses distinct destinations and preserves per-cat
   expect(room.beginCare(3,["food"],clock+2000,false,false,null,1));
   equal(room.carePhase(3,clock+2000).mealSlot,0);
 });
-test("Tapping the teaspoon starts play immediately and lets the player replay it",()=>{
-  const s=bigCafe(4),room=new RoomActivity(()=>.99);
-  action(s,"buy",{key:"regulars"});
-  expect(room.tapSpoon(s,clock).includes("kitten"));
-  const kitten=birthOf(s).babies[0].cat;
-  room.lastPlay=room.time;
-  room.tapSpoon(s,clock);
-  equal(room.run.id,kitten.id);
-  const first=room.run;
-  room.tapSpoon(s,clock);
-  expect(room.run===first);
-  room.frame(s,clock+first.duration,first.duration);
-  expect(!room.run);
-  room.tapSpoon(s,clock+first.duration);
-  equal(room.run.id,kitten.id);
-  expect(room.run!==first);
-});
-test("Tapping the teaspoon only uses available cats in the current room",()=>{
-  const s=bigCafe(2),room=new RoomActivity();
-  action(s,"buy",{key:"regulars"});
-  const kitten=birthOf(s).babies[0].cat;
-  room.beginCare(kitten.id,["love"],clock,true);
-  expect(room.tapSpoon(s,clock).includes("free"));
-  room.finishPet(kitten.id,clock);
-  room.beginCare(1,["food"],clock);
-  expect(room.tapSpoon(s,clock+1250).includes("Two more cats"));
-  expect(!room.run);
-  s.reduced=true;
-  expect(room.tapSpoon(s,clock+2000).includes("Reduced Motion"));
-  s.reduced=false;
-  action(s,"move",{id:kitten.id,room:2},clock+2000);
-  expect(room.tapSpoon(s,clock+2000).includes("Two more cats"));
-  expect(!room.run);
-});
 test("Teaspoon play requires guests, two available cats and full motion",()=>{
   const s=bigCafe(2),room=new RoomActivity(()=>0);
   const kitten=birthOf(s).babies[0].cat;
@@ -2267,7 +2233,7 @@ test("V5 photo slots and sticky goals follow their original genes, including dup
   const loaded=decode(JSON.stringify(s),clock+restMs);
   expect(loaded && loaded.targetSticky);
   equal(loaded.target,30);
-  equal(loaded.playBest,s.playBest);
+  expect(!("playBest" in loaded));
   equal(loaded.album,photos);
   equal(loaded.bredGenes.length,1);
   equal(decode(JSON.stringify(loaded),clock+restMs),loaded);
@@ -2292,50 +2258,6 @@ test("Garden births roll separately for a special coat and preserve the first po
   equal(decode(JSON.stringify(s),clock+restMs),s);
 });
 
-test("Yarn Rally wins ten returns, respects rails and banks a record once",()=>{
-  const r=new PlayRound("ball",false,()=>.83),s=fresh(),before=s.coins;
-  r.start();
-  for(let i=0;i<800&&r.phase!=="done";i++){
-    r.move(r.x-.43);r.step(.045);
-    expect(Math.abs(r.x)<=4.12);
-    r.bank(s);
-  }
-  equal([r.phase,r.score,r.lives,r.bank(s),s.coins],["done",10,3,0,before+20]);
-  expect(validGame(s,clock));
-});
-test("Missing three serves ends the rally even at reduced speed",()=>{
-  const r=new PlayRound("ball",true,()=>.76);
-  r.start();r.move(-5);
-  for(let i=0;i<140;i++)r.step(.1);
-  equal([r.phase,r.score,r.lives],["done",0,0]);
-});
-test("Teaspoon Tunes ignores early taps, repeats missed melodies and extends each success",()=>{
-  const r=new PlayRound("spoon",true,()=>.16),s=fresh();
-  r.start();r.tap(2);
-  const first=[...r.notes];
-  function listen(){
-    for(let i=0;i<100&&r.phase!=="echo";i++)r.step(.1);
-    equal(r.phase,"echo");
-  }
-  listen();r.tap(1);listen();
-  equal(r.notes,first);equal(r.lives,2);
-  for(let length=2;length<=5;length++){
-    listen();equal(r.notes.length,length);
-    for(const i of r.notes)r.tap(i);
-    equal(r.bank(s),5);equal(r.bank(s),0);
-  }
-  equal([r.phase,s.playBest.spoon],["done",4]);
-  r.tap(0);equal(r.score,4);
-});
-test("Play records are optional, bounded and preserved on save",()=>{
-  const s=fresh();
-  expect(validGame(s,clock));
-  s.playBest={ball:10,spoon:4};
-  expect(validGame(JSON.parse(JSON.stringify(s)),clock));
-  for(const record of [null,{ball:12,spoon:0},{ball:0,spoon:5},{ball:-1,spoon:3},{ball:1.2,spoon:0}]){
-    s.playBest=record;expect(!validGame(s,clock));
-  }
-});
 
 test("Personality is random per cat, independent of genes, parents and special coats",()=>{
   const s=fresh(),seen=new Set();
@@ -2348,20 +2270,19 @@ test("Personality is random per cat, independent of genes, parents and special c
   equal(Object.keys(signatures).sort(),specialVariants.map(v=>v.id).sort());
   equal(new Set(Object.values(signatures).map(v=>v[1])).size,10);
 });
-test("Both cats walk home after each social activity and remember three meetings",()=>{
+test("Both cats walk home after each social activity without saving a relationship",()=>{
   const s=fresh(),room=new RoomActivity(()=>.33);
-  for(const [i,kind] of ["rub","tag","nap","groom"].entries()){
+  for(const kind of ["rub","tag","nap","groom"]){
     room.clear();room.nextMoment=room.nextSocial=Infinity;
     expect(room.meet(s,clock,null,kind));
     const a=room.actions.get(1);
     equal(room.position(s.cats[0],clock),a.from);
     room.frame(s,clock,a.out+a.hold*.72);
-    equal(friendLevel(s,2,1),Math.min(3,i+1));
     expect(room.position(s.cats[0],clock)[0]<room.position(s.cats[1],clock)[0]);
     room.frame(s,clock,a.until-room.time);
     for(const c of s.cats)equal(room.position(c,clock),home(c,clock,false));
   }
-  equal(decode(JSON.stringify(s),clock).friendships,[[1,2,3]]);
+  expect(!("friendships" in s));
 });
 test("Petting interrupts a greeting in place and releases the partner",()=>{
   const s=fresh(),room=new RoomActivity(),[a,b]=s.cats;
@@ -2373,7 +2294,6 @@ test("Petting interrupts a greeting in place and releases the partner",()=>{
   equal(room.actions.get(b.id).type,"stroll");
   room.frame(s,clock+2500,2500);
   equal(room.position(b,clock),home(b,clock,false));
-  equal(friendLevel(s,1,2),0);
 });
 test("Reduced motion allows a stationary greeting, excluding sleeping or busy cats",()=>{
   const s=fresh(),room=new RoomActivity(),[a,b]=s.cats;s.reduced=true;
@@ -2381,20 +2301,24 @@ test("Reduced motion allows a stationary greeting, excluding sleeping or busy ca
   expect(!room.meet(s,clock,a));room.wake(b);
   expect(room.meet(s,clock,a));
   room.frame(s,clock,1600);
-  equal(room.position(a,clock),home(a,clock,false));equal(friendLevel(s,1,2),1);
+  equal(room.position(a,clock),home(a,clock,false));expect(!("friendships" in s));
 });
-test("Invalid and duplicate friendships are rejected, and adoption removes only the departing cat's ties",()=>{
+test("Old saves retire social progress and minigame scores without losing coins or awards",()=>{
   const s=fresh();
-  for(const records of [[[2,1,1]],[[1,1,2]],[[1,2,4]],[[1,3,1]],[[1,2,2],[1,2,3]],null]){
-    s.friendships=records;expect(!validGame(s,clock));
-  }
-  const t=fresh();feedPair(t);action(t,"breed",{a:1,b:2,n:1});
-  makeFriends(t,1,2);makeFriends(t,1,3);
-  expect(action(t,"adopt",{id:3,guest:null,step:null}));
-  equal(t.friendships,[[1,2,1]]);
-  expect(validGame(t,clock));
+  s.friendships=[[1,2,3]];s.playBest={ball:7,spoon:3};
+  const restored=decode(JSON.stringify(s),clock);
+  expect(!("friendships" in restored)&&!("playBest" in restored));
+  equal(restored.coins,s.coins);equal(restored.awards,s.awards);
 });
-
+test("The trophy cabinet fills one place per earned award",()=>{
+  const s=fresh();
+  equal(trophyList(s),[]);
+  achievements.forEach((_,i)=>{
+    s.awards[awardId(i)]=clock+i;
+    equal(trophyList(s).length,i+1);
+  });
+  equal(trophyList(s).length,60);
+});
 test("Play partners stay at their meeting points during all three taps",()=>{
   const s=fresh(),room=new RoomActivity();
   expect(room.meet(s,clock,null,"tag"));

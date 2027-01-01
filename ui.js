@@ -113,8 +113,6 @@ function renderHeader() {
   $("bayDoor").innerHTML=`<span><b>Lantern Bay</b><small>${waiting?"Letter ready to seal":chapter===7?"Keeper of the bay":"Fishing · Coffee bar · Letter "+(chapter+1)+"/7"}</small></span><i>›</i>`;
   $("setSail").classList.toggle("letterReady",waiting||!s.bay);
   $("openMenu").classList.toggle("letterReady",waiting||!s.bay);
-  $("playDoors").firstElementChild.hidden=!s.ballOut;
-  $("playDoors").lastElementChild.hidden=!regularCount(s);
   $("gardenDoor").hidden=!s.garden;
   if(s.garden)$("gardenDoor").textContent="Rose Garden · "+s.garden.members.length+"/"+Garden.capacity(s)+(s.garden.nursery.length?" · Nursery "+s.garden.nursery.length:"");
   const menu=[["cats","My Cats","cats",s.cats.length+" / "+capacity(s)],["breed","Breeding","love"],
@@ -192,12 +190,9 @@ function profile() {
 }
 function characterCard(c){
   const [name,about]=temperaments[natureOf(s,c)];
-  const friends=(s.friendships||[]).filter(([a,b])=>a===c.id||b===c.id)
-    .map(([a,b,n])=>[byId(s,a===c.id?b:a),n]).filter(([other])=>other).sort((a,b)=>b[1]-a[1]);
   return `<section class="character"><strong>${name}</strong>
     ${c.special?`<span>✦ ${signatures[c.special][0]}</span>`:""}
     <p>${about}</p>
-    ${friends.length?`<details><summary>${friends.length===1?"Friend":"Friends · "+friends.length} · ${label(friends[0][0])}</summary>${friends.map(([other,n])=>`<div><b>${label(other)}</b><span>${["","Acquaintances","Friends","Best friends"][n]} ${"♥".repeat(n)}</span></div>`).join("")}</details>`:""}
     ${roomOf(c)===s.currentRoom&&roomCats(s).length>1?btn("hello","Say hello"):""}
     ${!s.reduced&&c.special?btn("signature","Show "+signatures[c.special][0]):""}
   </section>`;
@@ -596,7 +591,7 @@ function breeding() {
     const c=byId(s,id);
     return `<div class="parent"><select data-parent="${i}" aria-label="${i===0?"Male parent":"Female parent"}"><option value="">Choose a ${i===0?"male":"female"} cat</option>
       ${grown.filter(p=>p.sex===(i===0?"male":"female")).map(p=>`<option value="${p.id}" ${p.id===id?"selected":""}>${catLabel(p)} · ${sex(p)} · Room ${roomOf(p)}</option>`).join("")}</select>
-      ${c?study("cat-"+c.id,i?-.38:.38)+specialTag(c)+`<span class="lineage">${description(field(c.g,c.sex))}</span>`+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
+      ${c?study("cat-"+c.id,i?-.38:.38)+specialTag(c)+geneRow(c)+`<span class="lineage">${description(field(c.g,c.sex))}</span>`+status(c)+(missingCare(c)?btn("prepare "+c.id,"Care for "+label(c)+" ›","prepare"):'<strong class="prepared">✓ Cared for</strong>'):""}</div>`;
   }).join("");
   let forecast="";
   if(s.hints && valid) {
@@ -1124,7 +1119,7 @@ document.addEventListener("pointercancel",()=>{swipe=null;cancelPet()});
 document.addEventListener("focusout",e=>{if(e.target.id==="petButton") cancelPet()});
 window.addEventListener("blur",cancelPet);
 document.addEventListener("keydown",e=>{
-  if($("playTable").open||$("greenhouse").open||window.BayUI?.active()||$("drawer").matches(":popover-open"))return;
+  if($("greenhouse").open||window.BayUI?.active()||$("drawer").matches(":popover-open"))return;
   if(document.body.classList.contains("quiet")){
     if(e.key==="Escape")$("hideUI").click();
     return;
@@ -1327,12 +1322,6 @@ document.addEventListener("click",event=>{
       catPage=0;renderPanel();break;
     }
     case "shopTab": shopTab=key;renderPanel();panel.scrollTop=0;break;
-    case "study": inspectStudy(key);break;
-    case "spin": {
-      const canvas=detail.querySelector("[data-study]");
-      if(canvas){canvas.dataset.angle=id?(Number(canvas.dataset.angle)+id*Math.PI/6)%(Math.PI*2):0;drawStudy(canvas);}
-      break;
-    }
     case "awardsTab": awardGroup=id;renderPanel();panel.scrollTop=0;break;
     case "albumPage": albumPage=id;renderPanel();panel.scrollTop=0;break;
     case "buy":
@@ -1340,8 +1329,6 @@ document.addEventListener("click",event=>{
       lastBuy={key,time:performance.now()};
       dispatch({type,key,sex:selectedSex[key]||suggestedSex(s),room:Number(extra)});
       break;
-    case "roll": playTableUI.open("ball");break;
-    case "spoon": playTableUI.open("spoon");break;
     case "renameCat": {
       const c=byId(s,id);
       if(!c) break;
@@ -1373,7 +1360,6 @@ for(const dialog of [panel,detail,confirmBox]) {
   });
 }
 function tick() {
-  if($("playTable").open)return;
   window.GardenUI?.tick();
   if(window.BayUI?.active()||window.GardenUI?.preview())return;
   const now=Date.now();
@@ -1411,12 +1397,10 @@ function studyCat(key){
     if(model)return {...model,wear:key};
   }
 }
-function study(key,angle=0,large=false){
-  const c=studyCat(key),title=key.startsWith("cat-")?c.name:items[key]?.[0]||key;
+function study(key,angle=0){
+  const c=studyCat(key);
   const image=c?portrait(c,true):key==="ball"?yarn(0):icon(["tray","kit"].includes(key)?"mad":"shop");
-  const art=`<span class="studyArt">${image}${window.harbor3D?`<canvas aria-hidden="true" data-study="${key}" data-angle="${angle}"></canvas>`:""}</span>`;
-  if(large||!window.harbor3D)return art;
-  return btn("study "+key,art+'<span class="enlarge" aria-hidden="true">⤢</span>',"study",false,'aria-label="Preview '+escapeText(title)+' in 3D"');
+  return `<span class="studyArt">${image}${window.harbor3D?`<canvas aria-hidden="true" data-study="${key}" data-angle="${angle}"></canvas>`:""}</span>`;
 }
 const studyObserver=new IntersectionObserver(entries=>{
   for(const entry of entries){
@@ -1432,15 +1416,6 @@ function drawStudy(canvas){
     harbor3D.preview(canvas,studyCat(key),key,Number(canvas.dataset.angle));
     canvas.parentElement.classList.add("loaded");
   }catch(e){console.warn("Using illustrated preview",e);}
-}
-function inspectStudy(key){
-  const c=studyCat(key),product=items[key];
-  const title=product?product[0]:c.name;
-  showDialog(detail,heading(escapeText(title),`<div class="turntable">
-    ${study(key,0,true)}
-    <div class="actions">${btn("spin -1","↶","",false,'aria-label="Turn left"')}${btn("spin 0","Front")}${btn("spin 1","↷","",false,'aria-label="Turn right"')}</div>
-    <p>${product?product[2]:description(field(c.g,c.sex))}</p>
-    ${product?price(product[1]):geneRow(c)}</div>`,"detailTitle"));
 }
 function askName(c){
   showDialog(detail,heading("Rename cat",`<form id="nameTagForm" data-cat="${c.id}">
@@ -1462,128 +1437,10 @@ detail.addEventListener("submit",e=>{
   detail.close();notify("Name tag updated · "+name);
 });
 for(const dialog of [panel,detail]){
-  dialog.addEventListener("close",()=>dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el)));
+  dialog.addEventListener("close",()=>{
+    if(!dialog.open)dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el));
+  });
 }
 
 render();
 startScene();
-
-const playTableUI=(()=>{
-  const dialog=$("playTable"),board=$("playBoard"),world=$("playWorld"),start=$("playStart");
-  const cups=$("playCups"),hint=$("playHint"),keys=new Set();
-  let round,cat,stage,earned,lastText,paused=false;
-  const names=["Coral","Honey","Mint"];
-  function audioLabel(){
-    $("playSound").textContent=jukebox.active()?"♫ On":"♫ Off";
-    $("playSound").setAttribute("aria-pressed",String(jukebox.active()));
-  }
-  $("playSound").onclick=()=>{jukebox.toggle();audioLabel();renderRoomNav();};
-  function open(kind){
-    if(dialog.open||(kind==="ball"?!s.ballOut:!regularCount(s)))return;
-    const now=Date.now();
-    const available=roomCats(s).filter(c=>!activity.carePhase(c.id,now)&&activity.actions.get(c.id)?.type!=="sleep");
-    cat=available.find(c=>c.id===selected)||available[0];
-    if(!cat)return notify("Choose a room with an awake cat free to play.");
-    cancelPet();
-    round=new PlayRound(kind,s.reduced||matchMedia("(prefers-reduced-motion: reduce)").matches);
-    earned=0;lastText="";paused=false;
-    const ball=kind==="ball";
-    $("playTitle").textContent=ball?"Yarn Rally":"Teaspoon Tunes";
-    board.dataset.kind=kind;audioLabel();
-    cups.innerHTML=ball?"":names.map((name,i)=>`<button aria-label="${name} cup, ${i+1}"><b>${i+1}</b></button>`).join("");
-    dialog.showModal();
-    stage=window.harbor3D?.playStage(world,cat,kind,s.ballColor);
-    if(!stage)world.innerHTML='<div id="playFriend">'+portrait(cat,true)+'</div>'+(ball?'<div id="playYarn">'+yarn(s.ballColor)+'</div><div id="playPaw"></div>':"");
-    frame(0);start.focus();
-  }
-  dialog.addEventListener("close",()=>{
-    keys.clear();stage?.close();stage=null;world.replaceChildren();round=null;
-    lastFrame=null;render();
-  });
-  $("leavePlay").onclick=()=>dialog.close();
-  start.onclick=()=>{
-    if(paused){paused=false;return;}
-    if(round.phase==="done"){
-      round=new PlayRound(round.kind,round.slow);
-      earned=0;
-    }
-    round.start();frame(0);
-  };
-  function point(e){
-    const bounds=board.getBoundingClientRect();
-    round.move(10*((e.clientX-bounds.left)/bounds.width-.5));
-  }
-  board.onpointerdown=e=>{
-    if(round.kind==="ball"){board.setPointerCapture(e.pointerId);point(e);}
-  };
-  board.onpointermove=e=>{if(round.kind==="ball")point(e);};
-  cups.onclick=e=>{
-    const i=[...cups.children].indexOf(e.target.closest("button"));
-    if(i>=0){round.tap(i);frame(0);}
-  };
-  document.addEventListener("keydown",e=>{
-    if(!dialog.open)return;
-    if(e.repeat&&e.key==="Enter")return e.preventDefault();
-    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
-      if(!e.repeat&&round.kind==="ball")round.move(round.paddle+(e.key==="ArrowLeft"?-.55:.55));
-      e.preventDefault();keys.add(e.key);
-    }
-    if(round.kind==="spoon"&&/^[123]$/.test(e.key)&&!e.repeat){
-      round.tap(Number(e.key)-1);frame(0);
-    }
-  });
-  window.addEventListener("keyup",e=>keys.delete(e.key));
-  window.addEventListener("blur",()=>keys.clear());
-  document.addEventListener("visibilitychange",()=>{
-    if(!dialog.open||!document.hidden)return;
-    if(round.phase==="flight")paused=true;
-    if(round.phase==="listen")round.listen();
-  });
-  function frame(dt){
-    const r=round,ball=r.kind==="ball";
-    if(!paused){
-      if(ball)r.move(r.paddle+dt*9*(Number(keys.has("ArrowRight"))-Number(keys.has("ArrowLeft"))));
-      r.step(dt);
-    }
-    const gain=r.bank(s);
-    if(gain){earned+=gain;save();}
-    for(const cue of r.sounds.splice(0)){
-      jukebox.cue(typeof cue==="number"?"cup"+cue:cue==="catch"?"catchBall":cue==="miss"?"missPlay":cue);
-    }
-    const done=r.phase==="done",won=r.score===r.goal;
-    const phase=paused?"pause":r.phase;
-    const info={
-      ready:ball?"Catch 10! Slide with a finger, mouse or ← →.":"Repeat 4 tunes. Tap cups or press 1, 2, 3.",
-      pause:"Ready to keep playing?",flight:"Slide your paw under the yarn",
-      listen:cat.name+" plays · "+r.notes.length+" notes",
-      echo:"Your turn  "+("● ".repeat(r.index)+"○ ".repeat(r.notes.length-r.index)),
-      bravo:"Perfect melody!",retry:ball?"Almost! Next serve…":"Listen again…",
-      done:won?"★  "+cat.name+" loves it!  ★":r.score?"Nice try!":"Give it another go!"
-    }[phase];
-    if(lastText!==info){
-      lastText=info;hint.textContent=info;
-      start.hidden=!(done||phase==="pause"||phase==="ready");
-      start.textContent=done?"Play again":paused?"Resume":ball?"Serve":"Listen";
-      if(done||paused)start.focus({preventScroll:true});
-      if(won)jukebox.cue("garden");
-      for(const b of cups.children)b.disabled=phase!=="echo";
-    }
-    const score=(ball?"Returns ":"Tunes ")+r.score+"/"+r.goal+"  ·  Best "+(s.playBest?.[r.kind]||0)+(earned?"  ·  +"+earned+" coins":"");
-    if($("playScore").textContent!==score)$("playScore").textContent=score;
-    const lives="♥".repeat(r.lives)+"♡".repeat(3-r.lives);
-    if($("playLives").textContent!==lives)$("playLives").textContent=lives;
-    const age=r.time-r.strike,light=age<.43?r.flash:-1;
-    [...cups.children].forEach((b,i)=>b.classList.toggle("lit",i===light));
-    const sparkle=done?won?"★ ★ ★":"":age<.44&&r.effect==="catch"?"✦  +1  ✦":"";
-    if($("playSpark").textContent!==sparkle)$("playSpark").textContent=sparkle;
-    if(stage)stage.draw(r);
-    else{
-      $("playFriend").style.left=50+r.catX*10+"%";
-      if(ball){
-        $("playYarn").style.cssText="left:"+(50+r.x*10)+"%;top:"+(46+r.z*10)+"%";
-        $("playPaw").style.left=50+r.paddle*10+"%";
-      }
-    }
-  }
-  return {open,frame};
-})();

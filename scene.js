@@ -241,17 +241,6 @@ class RoomActivity {
     } while(player);
     r.duration=at;
   }
-  tapSpoon(state,now) {
-    const count=regularCount(state);
-    if(!count || this.run) return;
-    if(state.reduced) return "Turn off Reduced Motion to play with the teaspoon.";
-    const cats=roomCats(state);
-    const kittens=cats.filter(c=>!adult(c,now));
-    if(!kittens.length) return "Bring a kitten into this room to play with the teaspoon.";
-    const kitten=kittens.find(c=>!this.busy(c.id,now));
-    if(!kitten) return "Wait until a kitten is free.";
-    if(!this.playWithSpoon(cats,kitten,now,count)) return "Two more cats need to be awake and free to play.";
-  }
   playWithSpoon(cats,kitten,now,count,spontaneous=false) {
     if(!count || adult(kitten,now) || this.run || spontaneous && this.time-this.lastPlay<20000 || this.busy(kitten.id,now)) return false;
     const players=cats.filter(c=>c!==kitten && !this.busy(c.id,now) &&
@@ -313,19 +302,18 @@ class RoomActivity {
       const left=home(a,now,this.compact),right=home(b,now,this.compact);
       const mid=(left[0]+right[0])/2,row=(left[1]+right[1])/2;
       if(cats.some(other=>other!==a&&other!==b&&walkDistance(this.position(other,now),[mid,row])<22))continue;
-      const bond=friendLevel(state,a.id,b.id);
       const warmth=[a,b].some(cat=>natureOf(state,cat)===1)?1.5:1;
-      const weight=warmth*(1+.18*bond)/(1+walkDistance(p,q)/42);
-      pairs.push({a,b,left,right,mid,row,bond,rank:this.random()*weight});
+      const weight=warmth/(1+walkDistance(p,q)/42);
+      pairs.push({a,b,left,right,mid,row,rank:this.random()*weight});
     }
     if(!pairs.length)return false;
-    const {a,b,left,right,mid,row,bond}=pairs.sort((a,b)=>b.rank-a.rank)[0];
+    const {a,b,left,right,mid,row}=pairs.sort((a,b)=>b.rank-a.rank)[0];
     const types=[natureOf(state,a),natureOf(state,b)];
     const lively=types.some(i=>i===2||i===4)||!adult(a,now)||!adult(b,now);
     const quiet=types.includes(3)||types.includes(5);
     const options=lively?["tag","groom","tag","nap"]:quiet?["nap","groom","rub","nap"]:["groom","nap","tag","rub"];
     if(state.reduced)kind="rub";
-    kind??=bond?options[Math.floor(this.random()*options.length)]:"rub";
+    kind??=options[Math.floor(this.random()*options.length)];
     const size=c=>(adult(c,now)?1:.67)*(this.compact?.83:cats.length<4?1.12:1);
     const span=(size(a)+size(b))*(kind==="tag"?3.74:kind==="nap"?3.85:3.48);
     const out=state.reduced?0:Math.max(850,Math.max(walkDistance(left,[mid-span,row]),walkDistance(right,[mid+span,row]))*(quiet?60:41));
@@ -476,7 +464,7 @@ class RoomActivity {
       }
       if(a.type==="together"&&a.side===1&&!a.met&&this.time>=a.start+a.out+a.hold*.67){
         a.met=true;
-        if(makeFriends(state,id,a.partner))this.events.push({kind:"bond",id,partner:a.partner});
+        this.events.push({kind:"greeting",id});
       }
       if(!visible.has(id)||(!a.phase&&this.time>=a.until)){
         this.release(id);
@@ -572,7 +560,31 @@ function rollBall() {
     paintScene();
   }
 }
+// Fill in unlock order so even a first award is visible on the top shelf.
+function trophyList(state){
+  const colors=["#e76755","#63c5b7","#bf8bed","#82beed","#ff9c54"]
+  return achievements.map((_,i)=>i).filter(i=>earnedAward(state,i))
+    .sort((a,b)=>state.awards[awardId(a)]-state.awards[awardId(b)])
+    .map(i=>i>=50?"#ffdb6e":colors[i%colors.length])
+}
+function renderCabinet(){
+  const button=$("trophies"),key=Object.keys(s.awards).join(",")
+  if(button.dataset.awards===key)return
+  button.dataset.awards=key
+  const list=trophyList(s)
+  button.title="Awards · "+list.length+" / "+achievements.length
+  button.setAttribute("aria-label",button.title)
+  if(window.harbor3D)return
+  const cups=list.map((color,i)=>`<g transform="translate(${14+i%10*15} ${30+Math.floor(i/10)*26})">
+    <path d="M-5 0H5Q5 7 1 9V13H4V15H-4V13H-1V9Q-5 7-5 0" fill="#ffda67"/>
+    <rect x="-5" y="15" width="10" height="4" fill="${color}"/></g>`).join("")
+  button.innerHTML=`<svg viewBox="0 0 163 190" aria-hidden="true">
+    <rect x="3" y="3" width="157" height="184" rx="6" stroke="#965132" stroke-width="6" fill="#21484a"/>
+    <text x="81" y="21" fill="#ffdf86" text-anchor="middle" font-weight="bold">${list.length} / ${achievements.length}</text>
+    ${repeat(6,i=>rect(5,49+i*26,153,4,"#d7894f"))}${cups}</svg>`
+}
 function renderScene() {
+  renderCabinet();
   const change=sceneRoom!==s.currentRoom;
   if(change) {
     activity.clear();
@@ -610,29 +622,20 @@ function renderScene() {
   }
   if(!window.harbor3D && change && cats.length && !activity.busy(cats[0].id,Date.now())) activity.sit(cats[0],s.currentRoom,0,false,true);
   const toy=$("ball");
-  const count=regularCount(s);
-  const spoonButton=$("spoonButton");
-  spoonButton.hidden=!count;
   if(window.harbor3D){
     if(!cats.some(c=>c.id===selected)) harbor3D.closeup(false);
-    toy.innerHTML=s.ballOut?btn("roll","","",false,'id="roll3" aria-label="Start Yarn Rally"'):"";
     paintScene();
     return;
-  }
-  if(count) {
-    const [x,y]=spoonHome(count);
-    spoonButton.style.left=x/9.6+"%";
-    spoonButton.style.top=y/5.7+"%";
   }
   if(!s.ballOut) toy.replaceChildren();
   else if(!toy.firstChild || toy.dataset.color!==String(s.ballColor)) {
     toy.dataset.color=s.ballColor;
-    toy.innerHTML=btn("roll",yarn(s.ballColor),"yarn",false,'aria-label="Start Yarn Rally"');
+    toy.innerHTML=`<span class="yarn" aria-hidden="true">${yarn(s.ballColor)}</span>`;
   }
   paintScene();
 }
 function paintScene() {
-  if(window.BayUI?.active()||$("greenhouse").open||$("playTable").open)return;
+  if(window.BayUI?.active()||$("greenhouse").open)return;
   const now=Date.now();
   activity.syncCare(s,now);
   syncCareControls(now);
@@ -704,7 +707,6 @@ function paintScene() {
   guestSeats[regularCount(s)].forEach((x,slot)=>$("regular"+slot)?.classList.toggle("petting",petting.has(x)));
   const spoon=$("teaspoon");
   if(spoon) {
-    $("spoonButton").disabled=!!activity.run;
     const moving=activity.run?.spoon;
     if(moving || spoon.dataset.moving) {
       const remaining=moving?activity.run.duration-(activity.time-activity.run.at):0;
@@ -730,10 +732,7 @@ function paintScene() {
 }
 function animateScene(time) {
   frameId=null;
-  if($("playTable").open){
-    if(!document.hidden)playTableUI.frame(lastFrame===null?0:Math.min(.1,(time-lastFrame)/1000));
-    lastFrame=document.hidden?null:time;
-  }else if($("greenhouse").open){
+  if($("greenhouse").open){
     if(!document.hidden&&!panel.open&&!confirmBox.open)GardenUI.frame(time);
     lastFrame=null;
   }else if(window.BayUI?.active()){
@@ -743,13 +742,8 @@ function animateScene(time) {
     activity.frame(s,Date.now(),lastFrame===null?0:Math.min(100,time-lastFrame));
     for(const ev of activity.events.splice(0)){
       const c=byId(s,ev.id);
-      if(ev.kind==="bond"){
-        save();
-        if(friendLevel(s,ev.id,ev.partner)===3&&c&&byId(s,ev.partner))
-          notify(c.name+" & "+byId(s,ev.partner).name+" are best friends!");
-      }
       if(c&&ev.kind==="call")activity.chirp={id:c.id,x:activity.position(c,Date.now())[0],at:activity.time};
-      jukebox.voice(c,ev.kind==="bond");
+      jukebox.voice(c,ev.kind==="greeting");
     }
     paintScene();
     lastFrame=time;
@@ -758,123 +752,4 @@ function animateScene(time) {
 }
 function startScene() {
   if(frameId===null) frameId=requestAnimationFrame(animateScene);
-}
-
-// The play table runs on the café's animation clock. Neither game advances in a hidden tab.
-class PlayRound {
-  constructor(kind,slow=false,random=Math.random) {
-    this.kind=kind;
-    this.slow=slow;
-    this.random=random;
-    this.goal=kind==="ball"?10:4;
-    this.score=this.time=this.x=this.paddle=this.catX=this.index=0;
-    this.lives=3;
-    this.z=-1.24;
-    this.phase="ready";
-    this.notes=[];
-    this.flash=-1;
-    this.strike=-1;
-    this.effect="";
-    this.until=0;
-    this.beat=slow?.94:.72;
-    this.sounds=[];
-  }
-  signal(effect,note=-1) {
-    this.effect=effect;
-    this.flash=note;
-    this.strike=this.time;
-    this.sounds.push(note<0?effect:note);
-  }
-  start() {
-    if(this.phase!=="ready")return;
-    if(this.kind==="ball")this.serve();
-    else this.listen(true);
-  }
-  serve() {
-    this.phase="flight";
-    const speed=(3.75+this.score*.37)*(this.slow?.65:1);
-    this.vz=speed;
-    const target=this.x>1?-1:this.x< -1?1:this.random()<.5?-1:1;
-    this.vx=(target*(1.55+this.random()*2.35)-this.x)*speed/4.86;
-    this.signal("swat");
-  }
-  listen(extend=false) {
-    if(extend){
-      if(!this.notes.length)this.notes.push(Math.floor(this.random()*3));
-      const last=this.notes.at(-1);
-      this.notes.push((last+1+Math.floor(this.random()*2))%3);
-    }
-    this.phase="listen";
-    this.index=0;
-    this.until=this.time+.65;
-  }
-  tap(i) {
-    if(this.phase!=="echo"||![0,1,2].includes(i))return;
-    if(i!==this.notes[this.index])return this.miss();
-    this.signal("note",i);
-    if(++this.index===this.notes.length){
-      this.score++;
-      this.phase=this.score===this.goal?"done":"bravo";
-      this.until=this.time+.92;
-    }
-  }
-  miss() {
-    this.signal("miss");
-    this.phase=--this.lives?"retry":"done";
-    this.until=this.time+1.12;
-  }
-  move(x) {
-    this.paddle=Math.max(-3.42,Math.min(3.42,x));
-  }
-  step(dt) {
-    if(this.phase==="ready"||this.phase==="done")return;
-    this.time+=dt;
-    if(this.phase==="retry"&&this.time>=this.until){
-      if(this.kind==="ball"){
-        this.x=this.catX=0;this.z=-1.24;
-        this.serve();
-      }else this.listen();
-    }
-    if(this.phase==="bravo"&&this.time>=this.until)this.listen(true);
-    if(this.phase==="listen"&&this.time>=this.until){
-      if(this.index===this.notes.length){
-        this.index=0;this.phase="echo";
-      }else{
-        this.signal("note",this.notes[this.index++]);
-        this.until=this.time+this.beat;
-      }
-    }
-    if(this.phase!=="flight")return;
-    // Small steps keep the collision plane stable on slower GPUs.
-    while(dt>0&&this.phase==="flight"){
-      const slice=Math.min(.008,dt);dt-=slice;
-      this.x+=this.vx*slice;this.z+=this.vz*slice;
-      if(Math.abs(this.x)>4.12){
-        this.x=Math.sign(this.x)*(8.24-Math.abs(this.x));
-        this.vx*=-1;
-      }
-      if(this.vz<0){
-        this.catX+=(this.x*.88-this.catX)*Math.min(1,slice*(this.z<0?35:10));
-        if(this.z<=-1.24){this.z=-1.24;this.serve();}
-      }else if(this.z>=3.62){
-        this.z=3.62;
-        const offset=this.x-this.paddle;
-        if(Math.abs(offset)>1.43){this.miss();break;}
-        this.signal("catch");
-        if(++this.score===this.goal){this.phase="done";break;}
-        this.vz*=-1;
-        this.vx=offset*Math.abs(this.vz)*.78;
-      }
-    }
-  }
-  bank(state) {
-    if(!this.score)return 0;
-    const best=state.playBest??={ball:0,spoon:0};
-    const gain=Math.max(0,this.score-best[this.kind])*(this.kind==="ball"?2:5);
-    if(gain){
-      best[this.kind]=this.score;
-      state.coins+=gain;
-    }
-    return gain;
-  }
 }
