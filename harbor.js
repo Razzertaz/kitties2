@@ -725,19 +725,52 @@ function plume(parent,color,side){
   g.computeVertexNormals()
   shape(parent,g,color,0,0,0)
 }
-// A single soft window reflection painted into the pupil stays flush at grazing angles.
-const pupilGeometry=(()=>{
-  const g=new T.SphereGeometry(1,36,26),p=g.attributes.position
-  const ink=new T.Color('#21192b'),light=new T.Color('#fff1dc'),tint=new T.Color()
-  const rgb=new Float32Array(p.count*3)
-  for(let i=0;i<p.count;i++){
-    const u=(p.getX(i)+.29)/.24,v=(p.getY(i)-.34)/.19
-    const glow=p.getZ(i)>0 ? .8*Math.exp(-((u*u+v*v)**2)):0
-    tint.copy(ink).lerp(light,glow).toArray(rgb,i*3)
+// Use the head's own UVs so even a blinking eye follows the exact cheek contour.
+// Only the opening changes during a blink. The coat texture stays on the GPU.
+function faceMaterial(coat,iris,lid){
+  const mat=furMaterial('head',coat)
+  const opening={value:1}
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.eyeOpening=opening
+    shader.uniforms.irisColor={value:new T.Color(iris)}
+    shader.uniforms.lidColor={value:new T.Color(lid)}
+    shader.fragmentShader=`
+      uniform float eyeOpening;
+      uniform vec3 irisColor;
+      uniform vec3 lidColor;
+      float eyeMask(float radius){
+        float edge=clamp(fwidth(radius)*0.55,0.008,0.65);
+        return 1.0-smoothstep(1.0-edge,1.0+edge,radius);
+      }
+    `+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      // The face is centred on the 512-unit coat map. Mirror the eyes but
+      // keep the window reflection on the same side of both pupils.
+      vec2 faceUV=(vMapUv-0.5)*512.0;
+      vec2 p=vec2(abs(faceUV.x)-33.5,faceUV.y+5.5)/vec2(16.0,43.0);
+      float coverage;
+      vec3 eye;
+      if(eyeOpening>0.0){
+        p.y/=eyeOpening;
+        coverage=eyeMask(length(p));
+        float iris=eyeMask(length((p+vec2(0.0,0.08))/0.88));
+        float pupil=eyeMask(length((p-vec2(0.0,0.08))/vec2(0.67,0.73)));
+        eye=mix(vec3(0.022,0.012,0.031),irisColor*(0.89-0.22*p.y),iris);
+        eye=mix(eye,vec3(0.015,0.010,0.024),pupil);
+        vec2 glint=(vec2(p.x*sign(faceUV.x),p.y)-vec2(-0.2,0.33))/vec2(0.155,0.14);
+        eye=mix(eye,vec3(1.0,0.88,0.72),0.9*eyeMask(length(glint)));
+      }else{
+        // A relaxed downward curve for sleep, an upward arch for pets.
+        float arch=(eyeOpening<0.0?-1.0:1.0)*(0.18-0.43*p.x*p.x);
+        coverage=eyeMask(length(vec2(max(0.0,abs(p.x)-0.75),p.y-arch))/0.12);
+        eye=lidColor;
+      }
+      diffuseColor.rgb=mix(diffuseColor.rgb,eye,coverage);
+      totalEmissiveRadiance*=1.0-coverage;
+    `)
   }
-  g.setAttribute('color',new T.BufferAttribute(rgb,3))
-  return g
-})()
+  return {mat,opening}
+}
 function kitten(c){
   const id=field(c.g,c.sex),[col,,inherited,long,marks,points]=parts(id)
   const palette=specialFur[c.special]
@@ -747,7 +780,7 @@ function kitten(c){
   const root=group(scene),body=group(root),head=group(body,0,1.42,.09)
   const trunk=group(body),collar=group(body),shade=group(body)
   shadow(shade,0,.03,.87,.61,.025)
-  const tail=group(body,.36,.33,-.28),feet=[],eyes=[],ears=[],lids=[]
+  const tail=group(body,.36,.33,-.28),feet=[],ears=[]
   const side=c.id%2?1:-1
   tail.position.x*=side
   const coat={special:c.special,base,tip,patch,pattern,mark,white,ivory}
@@ -764,7 +797,8 @@ function kitten(c){
   const hip=patterned?furMaterial('haunch',coat):base
   furBall(trunk,patterned||white===2?furMaterial('body',coat):base,'body',.61,.74,.57,long)
   if(white===2||long)oval(trunk,white===2?ivory:base,0,.09,.39,.43,.48,.23)
-  furBall(head,furMaterial('head',coat),'head',.87,.717,.698,long)
+  const face=faceMaterial(coat,eye,col===0?'#ead6ae':'#352538')
+  furBall(head,face.mat,'head',.87,.717,.698,long)
   for(const d of [-1,1]){
     const ear=group(head,d*.53,.45,0)
     drum(ear,tip,0,.126,0,.068,.72,.345).scale.z=.69
@@ -775,16 +809,6 @@ function kitten(c){
       drum(ear,tip,d*.065,.481,0,.004,.23,.065,8).rotation.z=-d*.35
     }
     ears.push(bake(ear))
-    const iris=group(head,d*.344,-.025,.63)
-    iris.rotation.y=d*.28
-    oval(iris,'#291d31',0,0,0,.158,.187,.079)
-    oval(iris,eye,0,-.015,.026,.14,.164,.063)
-    shape(iris,pupilGeometry,'#21192b',0,.016,.055,.107,.136,.054)
-    eyes.push(bake(iris))
-    const lid=group(head,d*.344,-.018,.656)
-    lid.rotation.y=d*.39
-    tube(lid,col===0?'#ead6ae':'#352538',.021,[-.12,-.02,0],[-.06,.02,.02],[0,.032,.024],[.06,.02,.02],[.12,-.02,0])
-    lids.push(bake(lid))
     oval(head,'#e58d85',d*.502,-.202,.542,.089,.043,.028).rotation.y=d*.52
     oval(head,white===2?ivory:col===0?'#81717c':'#ffe1b9',d*.093,-.206,.671,.134,.103,.061)
     tube(head,dark,.014,[0,-.211,.738],[d*.059,-.258,.734],[d*.125,-.232,.733])
@@ -853,7 +877,7 @@ function kitten(c){
   const ring=shape(root,new T.TorusGeometry(.98,.023,7,72),basic('#fff2ae'),0,.036,0)
   ring.rotation.x=PI/2
   lightModel(root)
-  return {root,body,trunk,jaw,motes,shade,collar,curl,side,head,tail,feet,ears,eyes,lids,meal,ring,hearts,id,special:c.special,wear:c.wear}
+  return {root,body,trunk,jaw,motes,shade,collar,curl,side,head,tail,feet,ears,eyeOpening:face.opening,meal,ring,hearts,id,special:c.special,wear:c.wear}
 }
 
 // Two segments join a shoulder or hip to a planted paw. Knees and
@@ -914,13 +938,12 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
   if(garden&&!sleep)m.head.rotation.y+=garden.gaze
   m.head.position.set(-.31*nap,(eat?1.08:1.42)-.15*walk-.62*nap+bob+.028*sin(2.4*q)*(1-nap),.09+.66*walk+.35*nap)
   const blink=reduced?1:Math.min(1-(garden?.blink||0),Math.abs(q%4.5-2.5)*11)
-  const closed=sleep||nap>.55||love||blink<.2
-  m.eyes.forEach(e=>{e.visible=!closed;e.scale.y=blink})
-  m.lids.forEach(e=>{e.visible=closed;e.scale.y=sleep?-1:1})
+  const opening=Math.min(blink,1-(life?.blink||0))
+  m.eyeOpening.value=sleep?-1:nap>.55||love||opening<.2?0:opening
   m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.22*nap+(sleep?0:.26*Math.pow(Math.max(0,sin(q*3+i)),16))))
   poseLegs(m,play,bob,garden?.reach,life)
   if(life){
-    const {bow,stretch,tilt,twist,blink:slow,lean,wag,jump,pitch,look,twitch,mouth,face}=life
+    const {bow,stretch,tilt,twist,lean,wag,jump,pitch,look,twitch,mouth,face}=life
     m.trunk.rotation.set(.58*stretch,twist,twist*.31)
     m.trunk.position.y+=.076*stretch-.15*bow
     m.trunk.position.z+=.08*stretch
@@ -952,11 +975,6 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
     })
     m.body.position.y=jump
     m.shade.position.y=-jump
-    if(slow>0&&!closed)m.eyes.forEach((e,i)=>{
-      e.scale.y=Math.min(blink,1-slow)
-      e.visible=e.scale.y>.21
-      m.lids[i].visible=!e.visible
-    })
   }
 }
 

@@ -5,8 +5,24 @@ async function living(browser){
   const p=await newPage(browser,{width:720,height:520})
   const errors=[]
   p.on('pageerror',e=>{errors.push(e);console.log(String(e),e.stack?.slice(0,320))})
+  p.on('console',m=>{if(m.type()==="error" && /shader/i.test(m.text()))errors.push(m.text())})
   await p.goto(url)
   await p.waitForSelector("#view canvas")
+  await p.evaluate(()=>{
+    const canvas=document.createElement("canvas")
+    const cat={...s.cats[0],g:genes("bb dd aa Ll Ss o- Pp Cc"),special:null,wear:""}
+    // The 288px study is read bottom-up, before the CSS flip.
+    const pixels=(x,y,w,h)=>canvas.getContext("2d").getImageData(x,y,w,h).data
+    harbor3D.preview(canvas,cat,"face",0)
+    for(const x of [114,174]){
+      const [red,,,alpha]=pixels(x,147,1,1)
+      if(alpha<240 || red>80)throw Error("Missing pupil in front view")
+    }
+    // Above the muzzle the head ends at x=211. Allow a pixel for antialiasing.
+    harbor3D.preview(canvas,cat,"face",Math.PI/2)
+    const edge=pixels(213,152,4,14)
+    if(edge.some((value,i)=>i%4===3 && value>127))throw Error("Eye protrudes from face in profile")
+  })
   await p.evaluate(()=>{stopScene();openPanel("passport")})
   const nature=await p.locator(".character strong").innerText()
   assert.equal(await p.locator('[data-action="hello"]').count(),0)
