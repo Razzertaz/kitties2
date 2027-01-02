@@ -4,7 +4,13 @@ export function paintFur(ctx,part,coat){
   paintCoat(ctx,part,coat)
   const {base,tip,white,ivory,special}=coat
   if(part==='haunch'||part==='foreleg'){
-    if(base!==tip){
+    if(base!==tip && !special){
+      const fade=ctx.createLinearGradient(0,240,0,390)
+      fade.addColorStop(0,base)
+      fade.addColorStop(1,tip)
+      ctx.fillStyle=fade
+      ctx.fillRect(0,240,512,272)
+    }else if(base!==tip){
       ctx.fillStyle=tip
       ctx.fillRect(0,320,512,192)
     }
