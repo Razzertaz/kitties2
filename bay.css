@@ -12,29 +12,150 @@ body:not(.engine) #guestTips{inset:0 10% 20%}
   background:inherit;rotate:45deg;border:solid #794f39;border-width:0 2px 2px 0}
 #guestTips .ready{background:#ffcf65;padding-bottom:0}
 #guestTips .tipBubble:hover{background:#ffe5a0}
-.tipTabs svg{width:34px}
-.tipTabs button{flex:auto;min-width:0;overflow-wrap:anywhere}
-.tipTabs small{display:block;color:inherit;font-weight:600}
-.missionWish{margin-top:12px;padding:16px 20px;background:#edf5eb;border:1px solid #b7d5c6;border-radius:20px;color:#24534c}
-.missionWish h3{margin:4px 0}
+
+/* Guest wishes and missions */
+#panel[data-screen=guests]{margin-block:5dvh auto;scrollbar-gutter:stable}
+.tabs.tipTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tabs.tipTabs button{padding:7px;gap:8px;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.tipTabs button>:first-child{width:44px;flex:none}
+.tipTabs button[data-action=archive]>svg{width:32px}
+.tipTabs button>span:last-child{text-align:left}
+.tipTabs small{display:block;color:inherit;font-size:13px;font-weight:600}
+.tipTabs b{display:inline-block;width:1.25em;text-align:center;border-radius:50%;background:#ffcf65;color:#215b58}
+.guestStory{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px}
+.guestStory>:is(.missionWish,.tipNote){margin:0;padding:16px 20px;border-radius:20px}
+.guestStory h3{margin:6px 0}
+.guestStory>*>strong{font-size:14px}
+.tipNote{background:#fff5da;border:1px solid #e1c89d;color:#64412d}
+.tipNote p{font:17px/1.4 Georgia,serif}
+.missionWish{background:#edf5eb;border:1px solid #b7d5c6;color:#24534c}
 .missionWish>small{display:block}
+.missionWish>small:first-child{margin-bottom:8px;color:#406a63}
 .missionWish>p{font-size:14px;margin:12px 0 0}
-.wishCat{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #c8ded1;margin-top:10px;padding-top:8px;overflow-wrap:anywhere}
-.wishCat>svg{width:100%;height:auto}
+.missionWish .pager{gap:6px;margin:12px 0 0;font-size:14px}
+.missionWish .pager button{padding:6px 9px}
+.wishCat{display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid #c8ded1;margin-top:10px;padding-top:8px;overflow-wrap:anywhere}
+.wishCat>:first-child{width:100%;height:auto}
 .wishCat small{display:block;margin-top:3px;line-height:1.35}
+.wishCat .wishBonus{color:#8e4d14}
 .wishCat button{gap:6px;white-space:nowrap}
-.wishLink{margin-top:10px;color:#22594e;background:#fffdf5;border-color:#bdd7c7}
-@media(max-width:480px){
- .missionWish{padding:12px}
- .wishCat{grid-template-columns:48px minmax(0,1fr);gap:6px}
- .wishCat button,.missionWish .wishLink{grid-column:1/-1;width:100%}
+@media(min-width:840px){
+ .guestStory:has(.tipNote){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
 }
-.tipNote{background:#fff5da;border:1px solid #e1c89d;border-radius:20px;padding:20px}
-.tipNote p{font:18px/1.5 Georgia,serif;color:#64412d}
-.tipNote h3{margin:8px 0}
+@media(max-width:720px){
+ .tabs.tipTabs button{flex-direction:column;gap:3px;font-size:14px}
+ .tipTabs button>span:last-child{text-align:center}
+ .tipTabs button>:first-child{width:36px}
+}
+@media(max-width:490px){
+ .tabs.tipTabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .tabs.tipTabs button{flex-direction:row;gap:5px;font-size:13px;padding:5px}
+ .tipTabs button>span:last-child{text-align:left}
+ .tipTabs small{font-size:12px}
+ .guestStory>:is(.missionWish,.tipNote){padding:12px}
+ .tipNote p{font-size:16px}
+ .wishCat{grid-template-columns:56px minmax(0,1fr);gap:6px}
+ .wishCat button{grid-column:1/-1;width:100%}
+}
+
+/* Postcard archive and café display */
+#scene .railPhoto {
+  position:absolute;z-index:39;top:18.88%;width:5.2%;height:9.7%;min-width:0;min-height:0;
+  transform:translate(-50%,-50%);padding:0;border:none;border-radius:4px;
+  background:transparent;box-shadow:none;
+}
+#scene .railPhoto:is(:hover,:focus-visible) {
+  outline:2px solid #fff3ae;outline-offset:1px;box-shadow:0 0 14px #ffe692bb;
+}
+.closeup .railPhoto,.quiet .railPhoto {display:none}
+#panel .postcard,#detail .postcard {
+  --paper:#fffae9;--ink:#235a57;
+  display:grid;grid-template-columns:37% minmax(0,1fr);align-items:stretch;gap:0;
+  background:linear-gradient(var(--paper),var(--paper)) padding-box,
+    repeating-linear-gradient(130deg,#cf5e51 0 13px,#fff9e2 13px 25px,#277570 25px 38px,#fff9e2 38px 50px) border-box;
+  padding:0;border:6px solid transparent;border-radius:8px;
+  box-shadow:0 1px 3px #452a1e35,0 6px 12px #5625070c;margin:18px auto;
+  color:#533726;overflow-wrap:anywhere;max-width:760px;
+}
+#detail:has(.postcard){width:min(820px,96vw)}
+.postcard .mailPreview {
+  display:grid;background:none;border:0;padding:0;min-width:0;border-radius:0;box-shadow:none;
+  grid-template-columns:100%;align-items:stretch;cursor:zoom-in;
+}
+.postcard .mailPreview:hover:not(:disabled){background:transparent;transform:scale(1.025)}
+.mailPhoto {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+  margin:12px;min-width:0;border:5px solid white;box-shadow:0 2px 6px #362a1f42;
+  background:radial-gradient(circle at 79% 21%,#fff5bf 0 10%,transparent 10.5%),
+    linear-gradient(#73c8ce,#ffdda2 58%,#62aea9 58%,#a7d6bb 74%,white 74%);
+  transform:rotate(-1.5deg);color:var(--ink);
+}
+.postcard .mailPhoto .cat {
+  width:100%;max-width:215px;height:auto;aspect-ratio:1;align-self:center;
+  filter:drop-shadow(0 3px 4px #40252440);
+}
+.mailPhoto strong {font:700 clamp(17px,2.4vw,25px)/1.15 Fraunces,Georgia,serif;padding:5px;max-width:100%}
+.mailPhoto small {font-size:13px;font-weight:800;letter-spacing:.04em}
+.mailNote {
+  padding:4px clamp(10px,2vw,24px);margin:14px 0;border-left:1px solid #dfb999;
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+}
+.mailNote header {
+  color:var(--ink);font-size:13px;letter-spacing:.13em;text-transform:uppercase;
+  width:100%;margin:0;flex-wrap:nowrap;line-height:1.4;
+}
+.mailNote header small {display:block;font-size:11px;color:#865545}
+.mailStamp {
+  position:relative;display:grid;place-items:center;flex:none;
+  background:#358278;border:3px dotted #fff9db;outline:1px solid #b39261;
+  width:42px;height:47px;rotate:7deg;
+}
+.mailStamp:before {
+  content:"";position:absolute;inset:40% 54% auto auto;border:3px double #462f2670;
+  width:29px;height:29px;border-radius:50%;
+}
+.mailNote p {
+  font:italic clamp(16px,1.8vw,19px)/1.55 Georgia,serif;letter-spacing:.005em;
+  background:linear-gradient(transparent calc(100% - 1px),#d6b98b80 0) 0 0/100% 1.55em;
+  margin:10px 0;
+}
+.mailNote cite {font-size:14px;color:var(--ink);font-style:normal}
+.mailNote button {margin-top:14px;align-self:flex-end;font-size:14px}
+#panel .postcard.foil,#detail .postcard.foil {
+  --paper:#fff4db;--ink:#6d344c;
+  border-width:8px;
+  background:linear-gradient(125deg,#fff1d2,#fff7e2 47%,#ffe5cf) padding-box,
+    linear-gradient(116deg,#b97d29,#ffdc6b 28%,#fffbe9 32%,#ffb96a 38%,#e08799 56%,#b4e3df 76%,#fff7aa 90%,#bb822e) border-box;
+  box-shadow:0 0 0 1px #ae7337,0 6px 18px #ee9f4f3d;
+}
+.foil .mailPhoto {
+  color:#fff1b1;border-color:#805480;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 49%,#ffe39c,#cc80a1 40%,#504078 69%,#312657);
+}
+.foil .mailPhoto small {color:#ffd47d;padding:2px 0 6px}
+.foil .mailPhoto:before,.foil .mailPhoto:after {
+  content:"✦";position:absolute;top:12%;left:10%;color:#fff7c0;
+  text-shadow:0 0 7px #fff6a5,1.5em -1em #ffe18f;pointer-events:none;
+}
+.foil .mailPhoto:after {left:auto;top:48%;right:5%;font-size:22px;text-shadow:-.4em -1.6em #fff7c0}
+.foil .mailStamp {background:#6e4372;outline-color:#ae6a36;border-color:#ffda8f}
+@media(prefers-reduced-motion:no-preference) {
+  .foil .mailPhoto:after,.foil .mailPhoto:before {animation:mailGlint 2.7s ease-in-out infinite alternate}
+  .foil .mailPhoto:after {animation-delay:-2.7s}
+  @keyframes mailGlint {to{opacity:.42;scale:.74}}
+}
+@media(max-width:570px) {
+  #panel .postcard,#detail .postcard {grid-template-columns:minmax(0,1fr)}
+  .mailPhoto {margin:9px 10px 0}
+  .postcard .mailPhoto .cat {max-width:142px}
+  #detail .postcard .mailPhoto .cat {max-width:214px}
+  .mailNote {margin:8px 0;padding:6px 12px;border:0}
+  .mailNote button {width:100%;margin-top:10px}
+}
+
 #serveCoffee:is(:hover,:focus-visible):after{content:"Coffee bar";white-space:nowrap;position:absolute;bottom:93%;background:#194542;color:ivory;border-radius:22px;font-size:13px;padding:5px 12px}
 #scene #serveCoffee:hover{background:transparent;transform:translate(-50%,-50%)}
-.orders,.ingredients,.serveRow,.recipe{display:flex;gap:8px;align-items:center}
+.ingredients,.serveRow,.recipe{display:flex;gap:8px;align-items:center}
 .orderText p{font:italic 17px/1.49 Georgia,serif;color:#6e493a}
 #openMenu{position:relative}
 #openMenu.tipsReady:after{content:"";position:absolute;top:3px;left:8px;width:9px;height:9px;border-radius:50%;background:#ffbf68;border:2px solid #13413d}
@@ -49,14 +170,26 @@ body:not(.engine) #guestTips{inset:0 10% 20%}
 .taskline progress::-webkit-progress-bar{background:#ebd7b4}
 .taskline progress::-webkit-progress-value{background:#26766d;border-radius:10px}
 .wide{width:100%;margin:12px 0 0}
-.orders button{flex:1;flex-direction:column;align-self:stretch;line-height:1.15;gap:4px;padding:12px 5px}
-.orders button.chosen{background:#f9ddaf;border-color:#c2874a;color:#663817}
+.orders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.orders button{--accent:#22665b;flex-direction:column;align-self:stretch;justify-content:start;line-height:1.15;gap:6px;padding:10px 4px;border-top:4px solid var(--accent)}
+.orders button:nth-child(2){--accent:#934813}
+.orders button:nth-child(3){--accent:#734480}
+.orders button.chosen{background:#f9ddaf;box-shadow:inset 0 0 0 1px var(--accent)}
+.orders button:disabled{opacity:.72}
+.orders b{color:var(--accent)}
+.orders button span{margin-top:auto;border-radius:20px;background:#fff2ca;color:#77421e;padding:4px 8px;font-size:14px}
 .orders small{font-size:13px}
+.orderUnlock{text-align:center;font-size:14px;color:#764321}
 .counter{display:grid;grid-template-columns:1fr 38%;background:linear-gradient(#fff3d8 76%,#d09868 76%);border-radius:20px;margin-top:14px;min-height:240px;overflow:hidden}
 .orderText{margin:18px;background:#fffdf6;border-radius:6px;padding:19px;box-shadow:0 7px 18px #3f240c24;align-self:center;transform:rotate(-1deg)}
 .recipe{flex-wrap:wrap;gap:6px 12px}
 .recipe span{display:flex;gap:5px;align-items:center;font-size:14px}
 .recipe .done{color:#147663}
+.recipeBook summary{font-weight:800}
+.recipeBook>small{display:block;margin:6px 0 10px}
+.bookEntry{display:grid;grid-template-columns: minmax(155px,1fr) 3fr;gap:6px 14px;align-items:center;padding:9px;border-top:1px solid #d5dac4}
+.bookEntry strong{font-size:14px}
+.bookEntry[aria-current]{background:#ffebbe;color:#693613;border-radius:10px}
 .ingredient i,.recipe i{width:26px;height:26px;border-radius:50%;display:block;border:1px solid #572a252b;box-shadow:inset 0 -3px 0 #4623141a}
 .recipe i{width:16px;height:16px}
 .cupArt{position:relative;display:grid;place-content:center;isolation:isolate}
@@ -71,13 +204,16 @@ body:not(.engine) #guestTips{inset:0 10% 20%}
 .serveRow{justify-content:center}
 .barFeedback{text-align:center;margin:10px auto;color:#85502e}
 @media(max-width:680px){
+  .bookEntry{grid-template-columns:minmax(0,1fr)}
+  .bookEntry .recipe{display:flex;gap:5px 10px}
   .orders button{font-size:13px}
   .orderText p{font-size:15px;line-height:1.3}
   .ingredients{grid-template-columns:repeat(3,1fr);gap:6px}
   .ingredient{font-size:13px;padding:6px;flex-direction:row}
   .ingredient i{width:18px;height:18px}
   .orders{gap:4px}
-  .orders small{font-size:11px}
+  .orders small,.orders button span{font-size:11px}
+  .orders button span{padding:4px}
   .orderText{padding:11px;margin:9px}
   .counter{grid-template-columns:1fr 31%;min-height:195px}
   .cupArt{transform:scale(.49)}
@@ -91,6 +227,7 @@ body:not(.engine) #guestTips{inset:0 10% 20%}
 }
 .glass div{display:grid;place-items:center;font-size:13px;font-weight:800;color:white;text-shadow:0 1px 3px #241205,0 0 3px #241205}
 .clue{font-size:15px;margin-block:6px}
+.ingredients.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ingredients.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:680px){
   .ingredients.four{grid-template-columns:repeat(2,1fr)}

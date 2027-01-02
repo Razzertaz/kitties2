@@ -30,12 +30,11 @@ export function advancePose(m,x,z,time,scale,asleep,reduced,garden=null){
   m.nap=reduced?Number(asleep):approach(m.nap||0,asleep&&!moving?1:0,moving?10:2.6)
 }
 
-export function headAngles(asleep,nap,walk,cursor,x,q,eat,love,reduced,side=1){
+export function headAngles(asleep,nap,walk,q,eat,love,side=1){
   const alert=asleep?0:1-nap
-  const gaze=reduced?0:Math.max(-.35,Math.min(.35,(cursor-x)*.065))
   return [
     (eat?.56+.12*Math.sin(12*q):-.16+.048*Math.sin(q*2))*alert+.085*nap,
-    (gaze+.125*Math.sin(q*1.38))*alert*(1-walk)+side*.14*nap,
+    .125*Math.sin(q*1.38)*alert*(1-walk)+side*.14*nap,
     (love?.27*Math.sin(q*5):.069*Math.cos(q))*alert-side*.18*nap
   ]
 }
@@ -44,12 +43,15 @@ export function headAngles(asleep,nap,walk,cursor,x,q,eat,love,reduced,side=1){
 const unit=x=>Math.min(1,Math.max(0,x))
 const smooth=x=>unit(x)**2*(3-2*unit(x))
 const bell=(t,a,b,c,d)=>smooth((t-a)/(b-a))*smooth((d-t)/(d-c))
-export function livingPose(time,id,nature,a,reduced=false,exchange=null){
+export function livingPose(time,id,nature,a,reduced=false,exchange=null,pointerOffset=0){
   const v={look:0,tilt:0,pitch:0,bow:0,stretch:0,left:0,right:0,wash:0,blink:0,
     mouth:0,twitch:0,wag:0,jump:0,twist:0,lean:0,turn:0,face:0,nap:false,spark:0,joy:0,tap:0,guard:0,shift:0}
   if(reduced||a?.type==='sleep')return v
   const t=time/1000,q=t+id*1.713
   const idle=!a||['sit','habit','moment'].includes(a.type)
+  if(nature===0&&(!a||a.type==='sit'||a.type==='habit')){
+    v.look=Math.max(-.54,Math.min(.54,pointerOffset*.13))
+  }
   v.wag=[.22,.14,.3,.05,.33,.09,.11][nature]*Math.sin(q*(nature===3?.89:2.16))
   v.twitch=idle?.24*Math.max(0,Math.sin(q*1.43))**32*Math.sin(32*q):0
   if(idle){
@@ -138,6 +140,29 @@ export function livingPose(time,id,nature,a,reduced=false,exchange=null){
     case 'twirl':case 'sway':
       v.twist=w*rock*.34;v.tilt=-.28*w*rock;v.wag=w*rock*.55
       v.jump=a.kind==='twirl'?.18*w*Math.abs(rock):0;break
+    case 'surf':
+      v.bow=w*(.4+.38*rock);v.tilt=.28*w*Math.cos(3.4*u);v.wag=w*rock*.46;break
+    case 'buzz':
+      v.twitch=w*.31*Math.sin(16*u);v.wag=w*.42*Math.sin(12*u);v.look=w*.35*rock;break
+    case 'skip':
+      v.jump=.37*(bell(u,.6,1,1.05,1.48)+bell(u,1.65,2.05,2.1,2.53))
+      v.left=v.jump*1.6;v.tilt=.38*bell(u,2.53,2.9,3.8,4.4);break
+    case 'pluck':
+      v.left=bell(u,.25,1.1,3.4,4);v.pitch=-.33*w+.63*bell(u,1.6,2.1,3.5,4.2)
+      v.wash=bell(u,1.5,2,3.4,4);v.mouth=v.wash*Math.max(0,beat);v.look=-v.wash*.3;break
+    case 'bow':
+      v.bow=bell(u,.35,1.75,2.68,4.18);v.pitch=.38*v.bow;v.blink=v.bow;v.twist=.11*w;break
+    case 'fish':
+      v.bow=.55*w;v.pitch=.37*w;v.look=-.3*w;v.left=w*Math.max(0,beat);v.twitch=v.left*.22;break
+    case 'follow':
+      v.look=.55*w*rock;v.pitch=w*(.25-.19*u);v.tilt=.23*w*Math.cos(u*3.4);break
+    case 'flutter':
+      v.left=v.right=w*(.52+.4*Math.sin(u*11));v.tilt=.2*w*rock;v.wag=w*rock*.35;break
+    case 'shade':
+      v.pitch=-.42*w;v.left=bell(u,.65,1.3,3.25,4);v.wash=v.left;v.blink=v.left*.87;v.tilt=-.24*w;break
+    case 'rise':
+      v.bow=bell(u,0,.9,1.83,2.2);v.jump=.81*bell(u,1.9,2.44,2.6,3.32)
+      v.left=v.right=v.jump;v.pitch=-.4*v.jump;v.twist=.3*w*rock;break
     default:v.pitch=-.19*w;v.look=.47*w*Math.sin(u*2);v.tilt=.24*w*rock
   }
   if(!['look','stretch','peek','pounce','wash','knead','yawn'].includes(a.kind))v.spark=w

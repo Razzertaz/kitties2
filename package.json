@@ -5,6 +5,7 @@
   "main": "index.html",
   "scripts": {
     "test": "node run-tests.cjs && node --test tests/cat-model.test.mjs",
+    "balance": "node balance.cjs",
     "build": "esbuild harbor.js --bundle --minify --outfile=assets/harbor.js",
     "test:layout": "node aspect-smoke.cjs",
     "smoke": "node run-smoke.cjs",

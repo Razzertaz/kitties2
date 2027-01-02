@@ -2,14 +2,18 @@
 
 // Garden guests keep their café seats. Only explicitly invited adults take part.
 const Garden=(()=>{
-  const upgrades=["garden","extension","fountain","pavilion","matchmaker","nursery8","nursery12"];
+  const upgrades=["garden","extension","fountain","pavilion","matchmaker","starRoses","wishingWell1","wishingWell2","nursery8","nursery12"];
   const capacity=s=>s.owned.includes("pavilion")?12:s.owned.includes("extension")?8:4;
   const nurseryCapacity=s=>s.owned.includes("nursery12")?12:s.owned.includes("nursery8")?8:4;
   const hasSpace=s=>!!s.garden && s.garden.nursery.length<nurseryCapacity(s);
   const chance=s=>s.owned.includes("fountain")?.25:.15;
+  const wellChance=s=>s.owned.includes("wishingWell2") ? .5 : s.owned.includes("wishingWell1") ? .25 : 0;
   // Old saves assigned every nursery cat a real seat. Preserve even oversized
   // litters, but block new arrivals until the player has room for them.
   function migrate(s){
+    // The original 10,000-coin well already gave the full 50% effect.
+    const well=s.owned.indexOf("wishingWell");
+    if(well>=0)s.owned.splice(well,1,"wishingWell1","wishingWell2");
     const g=s.garden;
     if(!g?.nursery?.length)return true;
     const babies=g.nursery.map(id=>byId(s,id));
@@ -95,5 +99,5 @@ const Garden=(()=>{
       }
     };
   }
-  return {upgrades,capacity,nurseryCapacity,hasSpace,chance,migrate,valid,change,missingOdds,pairs,attempt,timer};
+  return {upgrades,capacity,nurseryCapacity,hasSpace,chance,wellChance,migrate,valid,change,missingOdds,pairs,attempt,timer};
 })();

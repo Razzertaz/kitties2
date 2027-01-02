@@ -13,7 +13,7 @@ const previewTools=previewId && (()=>{
       let missing=count-total(next);
       for(const id of fields){
         if(missing<=0)break;
-        if(next.album[id] || id===next.target && count<fields.length)continue;
+        if(next.album[id] || id===next.target && count<albumSize)continue;
         const g=targets[id].map((allowed,i)=>(allowed||variants[i])[0]);
         next.album[id]={name:"Preview",g,at:now};
         missing--;
@@ -32,7 +32,10 @@ const previewTools=previewId && (()=>{
     }
     if(action==="coins")next.coins+=bonus;
     else if(action==="photos")photos(shopPhotos);
-    else if(action==="album")photos(fields.length);
+    else if(action==="album"){
+      photos(albumSize);
+      for(const variant of specialVariants)register(next,{...next.cats[0],name:"Preview",special:variant.id},now);
+    }
     else if(action==="all"){
       keys.forEach(unlock);
       while(roomOffer(next))unlock("room");
@@ -54,7 +57,7 @@ const previewTools=previewId && (()=>{
     const options=choices.map(([key,name])=>`<option value="${key}">${escapeText(name)}</option>`).join("");
     showDialog(detail,heading("Developer tools",`
       <p>${previewId.toUpperCase()} · Using a shortcut makes this save preview-only. Export it first to keep a clean copy.</p>
-      <div class="actions">${price(s.coins)} · ${total(s)} / ${fields.length} photos · ${s.roomCount} / 10 rooms
+      <div class="actions">${price(s.coins)} · ${total(s)} / ${albumSize} photos · ${s.roomCount} / 10 rooms
         ${s.garden?" · Nursery "+s.garden.nursery.length+"/"+Garden.nurseryCapacity(s):""}</div>
       <h3>Unlock a feature</h3>
       <small>Includes required upgrades and photos. Keeps your coin balance.</small>

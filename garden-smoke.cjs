@@ -14,6 +14,7 @@ async function garden(browser){
     await click("shop")
     await click("shopTab garden")
     assert(await p.locator('[data-action="buy garden"]').isDisabled())
+    assert.equal(await p.locator('#panel .product').count(),1)
     const original=await p.evaluate(()=>JSON.stringify(s))
     await click("rose tour")
     await p.waitForSelector("#roseGate .gateSign")
@@ -27,7 +28,7 @@ async function garden(browser){
         if(total(s)>=120)break
         if(!s.album[id])s.album[id]={name:"Clover",at:Date.now(),g:targets[id].map((v,i)=>v?.[0]||variants[i][0])}
       }
-      s.coins=36000
+      s.coins=53500
       finish(s,Date.now());render()
       return validGame(s)
     }))
@@ -43,13 +44,23 @@ async function garden(browser){
     await fit()
     assert.match(await p.locator(".roseBanner").innerText(),/15%/)
     assert.match(await p.locator(".roseBanner").innerText(),/0\/4 beds/)
-    assert(await p.locator('[data-action="buy nursery12"]').isDisabled())
+    assert.equal(await p.locator('[data-action="buy nursery12"],[data-action="buy pavilion"]').count(),0)
     await click("buy nursery8")
     assert.match(await p.locator(".roseBanner").innerText(),/0\/8 beds/)
     await click("buy nursery12")
     assert.match(await p.locator(".roseBanner").innerText(),/0\/12 beds/)
-    for(const key of ["extension","fountain","pavilion","matchmaker"])await click("buy "+key)
+    assert.match(await p.locator(".roseBanner").innerText(),/1\.68%/)
+    for(const key of ["extension","fountain","pavilion","matchmaker","starRoses"])await click("buy "+key)
+    assert.equal(await p.locator('[data-action="buy wishingWell2"]').count(),0)
+    await click("buy wishingWell1")
+    assert.equal(await p.evaluate(()=>s.coins),7500)
+    assert.match(await p.locator(".roseBanner").innerText(),/Wishing Well I · 25%/)
+    await fit()
+    await click("buy wishingWell2")
+    assert.match(await p.locator(".roseBanner").innerText(),/Wishing Well II · 50%/)
     assert.match(await p.locator(".roseBanner").innerText(),/12 adults[\s\S]*25%/)
+    assert.match(await p.locator(".roseBanner").innerText(),/3\.36%/)
+    await fit()
     await p.keyboard.press("Escape")
     await p.waitForSelector("#gardenView canvas")
     await click("rose pause")
@@ -57,7 +68,7 @@ async function garden(browser){
     await p.evaluate(()=>{
       for(const c of s.cats)c.food=c.love=true
       const attempt=Garden.attempt
-      Garden.attempt=(s,now,busy,turn)=>attempt(s,now,busy,turn,()=>0,()=>.5)
+      Garden.attempt=(s,now,busy,turn)=>attempt(s,now,busy,turn,()=>0,()=>.5,()=>.02)
       render()
     })
     await click("rose pause")
@@ -74,6 +85,7 @@ async function garden(browser){
     assert.equal(await p.locator("#pet3").count(),0)
     await p.reload()
     assert.deepEqual(await p.evaluate(()=>[s.garden.members,s.garden.nursery,s.garden.born,s.coins]),[[1,2],[3],1,1500])
+    assert.deepEqual(await p.evaluate(()=>[byId(s,3).special,specialOdds(s,true).newRate]),["lagoon",306])
     assert.equal(await p.locator("#pet3").count(),0)
     await p.click("#openMenu")
     await click("cats")

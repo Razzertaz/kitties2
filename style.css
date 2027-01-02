@@ -87,7 +87,7 @@ dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
 .close {font-size:28px;padding:0;width:44px}
 .tabs,.actions {flex-wrap:wrap;margin:8px 0 16px}
 .grid {display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.tile,.parent,.guide,.postcard,.product {border:1px solid var(--line);border-radius:16px;background:#fff3df;padding:14px}
+.tile,.parent,.guide,.product {border:1px solid var(--line);border-radius:16px;background:#fff3df;padding:14px}
 .tile,.parent {display:flex;flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;gap:7px;min-width:0;font-size:14px;overflow-wrap:anywhere}
 .tile>span,.tile>strong,.tile>small {max-width:100%}
 .tile>strong {font-size:16px}
@@ -122,9 +122,6 @@ dialog::backdrop {background:#3022388c;backdrop-filter:blur(4px)}
 .product button {flex-shrink:0}
 .product>svg {width:58px}
 .matches .product strong {margin-right:auto}
-.postcard {display:flex;gap:18px;align-items:center;background:repeating-linear-gradient(135deg,#fff3df 0 12px,#e49071 12px 24px,#fff3df 24px 36px,#5f9e98 36px 48px);padding:8px;margin:12px 0}
-.postcard>div {background:var(--light);padding:15px;flex:1;border-radius:10px}
-.postcard>svg {width:100px;background:#ffe7c0;border-radius:12px}
 .badge {width:88px;height:88px;background:var(--medal);border-radius:50%;border:5px double var(--light);outline:2px solid var(--medal);display:grid;place-items:center;position:relative;margin:8px}
 .badge>svg {width:86%;height:86%}
 .locked .badge {outline:1px dashed #d3b9a2;border-color:#967e80;background:#e6d9cd}
@@ -173,9 +170,6 @@ td,th {border:1px solid var(--line);padding:8px}
   .parent select {padding:6px;font-size:14px}
   .product {flex-wrap:wrap;font-size:14px}
   .product button {margin-left:auto}
-  .postcard {gap:6px}
-  .postcard>svg {width:70px}
-  .postcard>div {padding:9px}
   .family {grid-template-columns:repeat(6,1fr)}
   .tabs {gap:6px}
   .tabs button {font-size:14px;padding:7px 10px}

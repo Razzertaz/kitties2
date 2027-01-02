@@ -12,11 +12,17 @@ window.GardenUI=(()=>{
     const now=Date.now();
     return Garden.pairs(s,now,id=>activity.busy(id,now),timer.turn);
   }
+  function coatChances(odds){
+    const discovery=odds.missing.length?odds.newRate/100+"% chance of a special coat missing from your album":"All special coats collected";
+    const well=odds.redirect?`<br>Wishing Well ${odds.redirect===.5?"II":"I"} · ${odds.redirect*100}% chance to replace a repeat special with a missing one.`:"";
+    return `<p><strong>Garden kittens · ${odds.rate/100}% chance of a special coat</strong><br>${discovery}.${well}</p>`;
+  }
   function shop(){
     const preview=!s.garden?button("tour","Visit the garden gate","tour"):"";
     return `<section class="roseBanner"><div class="overline">120 coat photos · Endgame</div>
       <h3>Room for ${Garden.capacity(s)} adults</h3><p>Invite adults, fill their bowls and hearts, then let them choose a partner.
       Each ready pair has a ${Garden.chance(s)*100}% chance every 30 seconds. At most one kitten arrives per round.</p>
+      ${coatChances(specialOdds(s,true))}
       <p><strong>Nursery · ${nurseryCount()} beds occupied</strong><br>Only Take home uses a café space. Births stop when all beds are occupied.</p>
       <small>Active while you play in the café or garden. No offline births or automatic adoptions.</small>${preview}</section>`+
       stock(Garden.upgrades.filter(k=>k!=="garden"||!room.open));
@@ -163,11 +169,11 @@ window.GardenUI=(()=>{
         ${!s.owned.includes("nursery12")?button("tab shop","Expand nursery"):""}`;
       choices=g.nursery.map(id=>byId(s,id));
     }else{
-      const pairs=livePairs();
+      const pairs=livePairs(),odds=specialOdds(s,true);
       header=`<p>Guests keep their café seats. Invite at least one adult of each sex. Both need food, affection and time to rest after a birth.</p>
         ${s.owned.includes("kit")?btn("kit","Care for all","",!activity.kitReady(s,Date.now())):""}
         ${members.length?'<div class="roseGrid">'+members.map(card).join("")+'</div>':""}
-        ${pairs.length?'<h3>Ready pairs</h3>'+pairs.map(({a,b})=>'<div>'+catLabel(a)+' × '+catLabel(b)+' · '+percent(Garden.missingOdds(s,a,b))+' chance of a new coat</div>').join(""):""}
+        ${pairs.length?'<h3>Ready pairs</h3>'+pairs.map(({a,b})=>'<div>'+catLabel(a)+' × '+catLabel(b)+' · '+ordinaryPercent(Garden.missingOdds(s,a,b),1,odds.rate)+' chance of a new regular coat</div>').join("")+coatChances(odds):""}
         <h3>Invite from the café</h3>${members.length===limit?"<p>Garden full. Remove a guest or expand the garden.</p>":""}
         <input id="roseQuery" placeholder="Search by name or coat" aria-label="Search by name or coat" value="${escapeText(query)}">`;
       choices=breedingCandidates(s,Date.now()).filter(c=>!g.members.includes(c.id)&&
