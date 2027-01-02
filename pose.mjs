@@ -5,9 +5,12 @@ export function pawStep(cycle,front,right){
   // Each hind paw lands shortly before the front paw on the same side.
   const phase=(cycle+(right?.5:0)+(front?.8:0))%1
   const stance=.6,span=strideLength*stance
-  if(phase<stance)return {reach:span/2-phase*strideLength,lift:0}
+  // Peel the heel off the ground before the toes leave. The wrist folds
+  // on the backswing, then the toes extend just before landing.
+  const roll=(front?.72:.51)*bell(phase,.49,.69,.702,.885)-.16*bell(phase,.82,.92,.93,1)
+  if(phase<stance)return {reach:span/2-phase*strideLength,lift:0,roll}
   const swing=(phase-stance)/(1-stance)
-  return {reach:span*(swing*swing*(3-2*swing)-.5),lift:.19*Math.sin(Math.PI*swing)**2}
+  return {reach:span*(swing*swing*(3-2*swing)-.5),lift:.165*Math.sin(Math.PI*swing)**2,roll}
 }
 
 export function advancePose(m,x,z,time,scale,asleep,reduced,garden=null){
@@ -27,13 +30,13 @@ export function advancePose(m,x,z,time,scale,asleep,reduced,garden=null){
   m.nap=reduced?Number(asleep):approach(m.nap||0,asleep&&!moving?1:0,moving?10:2.6)
 }
 
-export function headAngles(asleep,nap,walk,cursor,x,q,eat,love,reduced){
+export function headAngles(asleep,nap,walk,cursor,x,q,eat,love,reduced,side=1){
   const alert=asleep?0:1-nap
   const gaze=reduced?0:Math.max(-.35,Math.min(.35,(cursor-x)*.065))
   return [
     (eat?.56+.12*Math.sin(12*q):-.16+.048*Math.sin(q*2))*alert+.085*nap,
-    (gaze+.125*Math.sin(q*1.38))*alert*(1-walk)+.14*nap,
-    (love?.27*Math.sin(q*5):.069*Math.cos(q))*alert-.18*nap
+    (gaze+.125*Math.sin(q*1.38))*alert*(1-walk)+side*.14*nap,
+    (love?.27*Math.sin(q*5):.069*Math.cos(q))*alert-side*.18*nap
   ]
 }
 

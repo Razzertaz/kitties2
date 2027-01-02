@@ -2,7 +2,8 @@ import {gardenBeat,gardenSeats,gardenPath} from './garden-pose.mjs'
 import {paintFur,specialFur} from './coats.mjs'
 import {cafeFrame,gardenFrame,floorDepth,floorRow} from './framing.mjs'
 import * as T from 'three'
-import {advancePose,headAngles,pawStep,livingPose,pairGait,batPose,tablePounce} from './pose.mjs'
+import {createLeg,poseLegs,headGeometry,torsoGeometry,earGeometry,noseGeometry,createTail,poseTail} from './cat-model.mjs'
+import {advancePose,headAngles,livingPose,pairGait,batPose,tablePounce} from './pose.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -664,7 +665,7 @@ function harbor(s){
 
 function furMaterial(part,coat){
   const card=document.createElement('canvas')
-  card.width=part==='haunch'?128:part==='tail'?256:512
+  card.width=part==='head'||part==='body'?512:256
   card.height=part==='head'?512:part==='body'?256:128
   const ctx=card.getContext('2d')
   ctx.scale(card.width/512,card.height/512)
@@ -680,50 +681,6 @@ function furMaterial(part,coat){
   }
   mat.userData.local=true
   return mat
-}
-// Stretch the existing coat mesh so stripes and patches continue over the ruff.
-function furBall(p,mat,part,w,h,d,long=false){
-  const g=new T.SphereGeometry(1,44,32)
-  if(part==='body')g.rotateX(-PI/2).rotateZ(PI/2)
-  else g.rotateY(-PI/2)
-  if(long){
-    const v=g.attributes.position
-    for(let i=0;i<v.count;i++){
-      const x=v.getX(i),y=v.getY(i),z=v.getZ(i)
-      if(part==='head'){
-        // Three sweeping cheek locks per side. Leave the muzzle and eye sockets alone.
-        const side=Math.pow(Math.abs(x),4)
-        const lock=Math.max(...[.01,-.29,-.55].map(h=>Math.exp(-((y-h)**2)/.012)))
-        const sweep=side*(.16+.205*lock)*Math.exp(-((y+.24)**2)/.28)
-        v.setXYZ(i,x*(1+sweep),y-sweep*.49,z)
-      }else{
-        const crest=Math.exp(-((y-.25)**2)/.16)
-        const wave=.5+.5*cos(12*Math.atan2(x,z))
-        const lift=crest*(.16+.13*wave)
-        v.setXYZ(i,x*(1.12+lift),y-.11*crest*wave,z*(1.05+lift*(z>0?.36:1)))
-      }
-    }
-    g.computeVertexNormals()
-  }
-  return shape(p,g,mat,0,0,0,w,h,d)
-}
-
-// A tapered plume with a narrow root, a full middle and a rounded tip.
-// Preserve the tube UVs so the bands stay attached as the tail swings.
-function plume(parent,color,side){
-  const path=new T.CatmullRomCurve3([[0,0,0],[side*.61,.04,-.13],[side*.92,.39,.01],[side*.85,1.04,.04]].map(a=>new T.Vector3(...a)))
-  const g=new T.TubeGeometry(path,32,1,16),v=g.attributes.position
-  for(let i=0;i<=32;i++){
-    const t=i/32,center=path.getPointAt(t)
-    const radius=.145+.18*Math.pow(sin(PI*t),.8)*(.65+.72*t)
-    for(let j=0;j<=16;j++){
-      const k=i*17+j
-      const r=radius*(1+.055*cos(8*tau*j/16+5*t)*sin(PI*t))
-      v.setXYZ(k,center.x+(v.getX(k)-center.x)*r,center.y+(v.getY(k)-center.y)*r,center.z+(v.getZ(k)-center.z)*r)
-    }
-  }
-  g.computeVertexNormals()
-  shape(parent,g,color,0,0,0)
 }
 // Use the head's own UVs so even a blinking eye follows the exact cheek contour.
 // Only the opening changes during a blink. The coat texture stays on the GPU.
@@ -747,7 +704,12 @@ function faceMaterial(coat,iris,lid){
       // The face is centred on the 512-unit coat map. Mirror the eyes but
       // keep the window reflection on the same side of both pupils.
       vec2 faceUV=(vMapUv-0.5)*512.0;
-      vec2 p=vec2(abs(faceUV.x)-33.5,faceUV.y+5.5)/vec2(16.0,43.0);
+      vec2 cheek=vec2(abs(faceUV.x),faceUV.y);
+      float muzzle=length((cheek-vec2(6.0,-54.0))/vec2(20.0,39.0));
+      float blush=length((cheek-vec2(49.0,-51.0))/vec2(12.0,15.0));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0,0.82,0.6),0.38*(1.0-smoothstep(0.35,1.26,muzzle)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.96,0.27,0.23),0.48*(1.0-smoothstep(0.5,1.0,blush)));
+      vec2 p=(cheek-vec2(34.0,-9.0))/vec2(16.0,43.0);
       float coverage;
       vec3 eye;
       if(eyeOpening>0.0){
@@ -758,7 +720,7 @@ function faceMaterial(coat,iris,lid){
         eye=mix(vec3(0.022,0.012,0.031),irisColor*(0.89-0.22*p.y),iris);
         eye=mix(eye,vec3(0.015,0.010,0.024),pupil);
         vec2 glint=(vec2(p.x*sign(faceUV.x),p.y)-vec2(-0.2,0.33))/vec2(0.155,0.14);
-        eye=mix(eye,vec3(1.0,0.88,0.72),0.9*eyeMask(length(glint)));
+        eye=mix(eye,vec3(1.0,0.98,0.9),0.9*eyeMask(length(glint)));
       }else{
         // A relaxed downward curve for sleep, an upward arch for pets.
         float arch=(eyeOpening<0.0?-1.0:1.0)*(0.18-0.43*p.x*p.x);
@@ -780,48 +742,30 @@ function kitten(c){
   const root=group(scene),body=group(root),head=group(body,0,1.42,.09)
   const trunk=group(body),collar=group(body),shade=group(body)
   shadow(shade,0,.03,.87,.61,.025)
-  const tail=group(body,.36,.33,-.28),feet=[],ears=[]
+  const feet=[],ears=[]
   const side=c.id%2?1:-1
-  tail.position.x*=side
   const coat={special:c.special,base,tip,patch,pattern,mark,white,ivory}
   const tailFur=palette||pattern>=0||patch?furMaterial('tail',coat):tip
-  if(long)plume(tail,tailFur,side)
-  else tube(tail,tailFur,.136,[0,0,0],[side*.61,.02,-.1],[side*.87,.3,.04],[side*.8,.79,.07])
-  oval(tail,patch||tip,side*(long?.85:.8),long?1.04:.79,long?.04:.07,long?.149:.137)
-  bake(tail)
-  const curl=group(body)
-  tube(curl,tailFur,long?.245:.145,[.24,.39,-.54],[.84,.32,-.37],[1,.21,.08],[.85,.17,.56],[.45,.17,.81],[.14,.18,.89])
-  oval(curl,patch||tip,.14,.18,.89,long?.247:.148)
-  bake(curl)
-  const patterned=palette||!point&&(pattern>=0||patch)
-  const hip=patterned?furMaterial('haunch',coat):base
-  furBall(trunk,patterned||white===2?furMaterial('body',coat):base,'body',.61,.74,.57,long)
-  if(white===2||long)oval(trunk,white===2?ivory:base,0,.09,.39,.43,.48,.23)
+  const tail=createTail(long,material(tailFur))
+  body.add(tail.mesh)
+  const hip=furMaterial('haunch',coat),arm=furMaterial('foreleg',coat)
+  const torso=shape(trunk,torsoGeometry(long),furMaterial('body',coat),0,0,0)
   const face=faceMaterial(coat,eye,col===0?'#ead6ae':'#352538')
-  furBall(head,face.mat,'head',.87,.717,.698,long)
+  shape(head,headGeometry(long),face.mat,0,0,0)
   for(const d of [-1,1]){
-    const ear=group(head,d*.53,.45,0)
-    drum(ear,tip,0,.126,0,.068,.72,.345).scale.z=.69
-    oval(ear,tip,0,.477,0,.071,.072,.054)
-    drum(ear,'#ff9b93',0,.17,.111,.032,.448,.212).scale.z=.48
-    if(long){
-      drum(ear,tip,0,.531,0,.006,.29,.076,8).rotation.z=d*.18
-      drum(ear,tip,d*.065,.481,0,.004,.23,.065,8).rotation.z=-d*.35
-    }
+    const ear=group(head,d*.54,.388,-.061)
+    shape(ear,earGeometry(tip),tip,0,0,0)
     ears.push(bake(ear))
-    oval(head,'#e58d85',d*.502,-.202,.542,.089,.043,.028).rotation.y=d*.52
-    oval(head,white===2?ivory:col===0?'#81717c':'#ffe1b9',d*.093,-.206,.671,.134,.103,.061)
-    tube(head,dark,.014,[0,-.211,.738],[d*.059,-.258,.734],[d*.125,-.232,.733])
-    for(let i of [0,1])tube(head,col===0?ivory:'#684445',.009,[d*.57,-.19-.076*i,.474],[d*.785,-.2-.108*i,.43],[d*1.013,-.156-.21*i,.383])
+    tube(head,dark,.015,[0,-.213,.832],[d*.064,-.278,.794],[d*.128,-.271,.758],[d*.173,-.228,.758])
+    for(const i of [0,1])tube(head,col===0?ivory:'#684445',.011,
+      [d*.586,-.207-.074*i,.505],[d*.851,-.181-.129*i,.493],[d*1.099,-.168-.201*i,.422])
     for(const front of [false,true]){
-      const thigh=front?oval(body,base,0,0,0,1):furBall(body,hip,'haunch',1,1,1)
-      const shin=oval(body,point?tip:base,0,0,0,1)
-      const paw=oval(body,white?ivory:tip,0,0,0,.187,.142,.222)
-      feet.push({d,front,thigh,shin,paw})
+      const leg=createLeg(front,d,front?arm:hip)
+      body.add(leg.mesh)
+      feet.push(leg)
     }
   }
-  oval(head,'#6f3a47',0,-.174,.743,.085,.057,.044)
-  oval(head,'#ffaca7',0,-.16,.767,.069,.038,.03)
+  shape(head,noseGeometry(),'#6b3540',0,-.177,.837)
   if(c.wear){
     const cloth=c.wear==='bow'?rose:'#64dbc0'
     oval(collar,cloth,0,.88,.032,.64,.144,.597)
@@ -831,7 +775,7 @@ function kitten(c){
     }else box(collar,cloth,.22,.64,.572,.21,.56,.11,.053).rotation.z=.34
   }
   bake(head);bake(collar)
-  const jaw=group(head,0,-.282,.678)
+  const jaw=group(head,0,-.282,.781)
   oval(jaw,'#501f38',0,0,0,.097,.122,.042)
   oval(jaw,'#ff93a1',0,-.067,.026,.067,.041,.022)
   bake(jaw);jaw.visible=false
@@ -877,83 +821,46 @@ function kitten(c){
   const ring=shape(root,new T.TorusGeometry(.98,.023,7,72),basic('#fff2ae'),0,.036,0)
   ring.rotation.x=PI/2
   lightModel(root)
-  return {root,body,trunk,jaw,motes,shade,collar,curl,side,head,tail,feet,ears,eyeOpening:face.opening,meal,ring,hearts,id,special:c.special,wear:c.wear}
-}
-
-// Two segments join a shoulder or hip to a planted paw. Knees and
-// elbows bend in opposite directions and the paw remains parallel to the floor.
-function segment(mesh,x,y,z,endY,endZ,r){
-  mesh.position.set(x,(y+endY)/2,(z+endZ)/2)
-  mesh.rotation.x=Math.atan2(z-endZ,y-endY)
-  mesh.scale.set(r,Math.hypot(y-endY,z-endZ)/2+r*.66,r)
-}
-function poseLegs(m,strike,bob,lift=0,life){
-  const {walk,nap,cycle}=m
-  for(const {d,front,thigh,shin,paw} of m.feet){
-    const step=pawStep(cycle,front,d>0)
-    const bat=front&&life?.bat?.side===d?life.bat:null
-    const swat=front&&d<0?(strike ? .29*strike : .38*lift):0
-    const guard=front&&life?Math.max(0,d*life.guard):0
-    const tap=guard?life.tap:0
-    const raise=front&&life?(d<0?life.left:life.right):0
-    const stretch=life?.stretch||0
-    const px=d*(front?.24+.035*walk:.495-.185*walk)
-    let pz=.1*guard+.49*tap+(front?.424+.071*walk:.104-.636*walk)+walk*step.reach+swat+.24*raise+(front?.52:-.14)*stretch
-    let py=.145+guard*(.34-.095*(life?.height||0))+.05*(guard-tap)+walk*step.lift+swat+raise*(.24+.52*(life?.wash||0))
-    if(bat){
-      pz=lerp(pz,bat.forward,bat.weight)
-      py=lerp(py,bat.height,bat.weight)
-    }
-    const az=front?.35+.105*walk+.12*tap:-.063-.442*walk
-    const ay=(front?.68:.46)+(front?.26:.48)*walk+bob+(front?-.29:.41)*stretch-(front?.19:.09)*(life?.bow||0)
-    const ky=(ay+py)*.5-.105*guard+.05*tap
-    const kz=(az+pz)*.5+(front?-1:1)*(.05+.095*walk)
-    segment(thigh,px,ay,az,ky,kz,front?.175:.28-.066*walk)
-    segment(shin,px,ky,kz,py,pz,.165-.023*walk)
-    for(const part of [thigh,shin]){
-      part.position.y*=1-.56*nap
-      part.scale.multiplyScalar(1-.48*nap)
-    }
-    paw.rotation.x=-.58*guard+.41*tap
-    paw.position.set(px+(front?-.31:.24)*nap,py,pz+nap*(front?.24:-.25))
-  }
+  return {root,body,trunk,torso,jaw,motes,shade,collar,side,head,tail,feet,ears,eyeOpening:face.opening,meal,ring,hearts,id,special:c.special,wear:c.wear}
 }
 
 function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
-  const {walk,nap,cycle,side}=m
+  const {walk,nap,cycle}=m
   const bob=.033*walk*Math.cos(cycle*2*tau)
   const breath=.016*Math.sin(q*(sleep?1.8:2.68))
+  // Curl towards the resting tail, so it never sweeps through the sleeper.
+  const side=garden?.tailSide??m.side
+  const seated=poseLegs(m,play,bob,garden?.reach,life,side)
+  m.torso.morphTargetInfluences[0]=seated
   m.body.rotation.y=m.yaw
   m.shade.scale.set(1-.25*walk,1,1+.69*walk+.23*nap)
-  m.trunk.position.set(.19*nap,.68+.26*walk-.23*nap+bob,-.08-.12*nap)
+  m.trunk.position.set(side*.19*nap,.68+.26*walk-.23*nap+bob,-.08-.12*nap)
   m.trunk.scale.set(1-.17*walk+.41*nap,1-.34*walk-.38*nap+breath,1+.68*walk+.2*nap)
   m.collar.visible=nap<.5
-  m.collar.position.set(0,.14*walk+bob,.34*walk)
+  m.collar.position.set(0,.14*walk+bob+.097*seated,.34*walk+.104*seated)
+  m.collar.scale.set(1-.216*seated,1,1-.175*seated)
   m.collar.rotation.x=.18*walk
-  m.tail.visible=nap<.5
-  m.curl.visible=!m.tail.visible
-  m.tail.position.set(side*(.36-.32*walk),.33+.67*walk,-.28-.45*walk)
-  m.tail.rotation.set(.22*sin(2*q)*(1-walk),side*1.5*walk,side*.54*walk+.18*cos(q*2.3),'YZX')
-  m.head.rotation.set(...headAngles(sleep,nap,walk,garden?m.x:cursor,m.x,q,eat,love,reduced))
+  m.head.rotation.set(...headAngles(sleep,nap,walk,garden?m.x:cursor,m.x,q,eat,love,reduced,side))
   if(garden&&!sleep)m.head.rotation.y+=garden.gaze
-  m.head.position.set(-.31*nap,(eat?1.08:1.42)-.15*walk-.62*nap+bob+.028*sin(2.4*q)*(1-nap),.09+.66*walk+.35*nap)
+  m.head.position.set(-side*.31*nap,(eat?1.08:1.42)-.15*walk-.62*nap+bob+.028*sin(2.4*q)*(1-nap),.09+.66*walk+.35*nap)
+  if(!eat){
+    m.head.position.y+=.115*seated
+    m.head.position.z+=.171*seated
+  }
   const blink=reduced?1:Math.min(1-(garden?.blink||0),Math.abs(q%4.5-2.5)*11)
   const opening=Math.min(blink,1-(life?.blink||0))
   m.eyeOpening.value=sleep?-1:nap>.55||love||opening<.2?0:opening
   m.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*(.33+.22*nap+(sleep?0:.26*Math.pow(Math.max(0,sin(q*3+i)),16))))
-  poseLegs(m,play,bob,garden?.reach,life)
   if(life){
-    const {bow,stretch,tilt,twist,lean,wag,jump,pitch,look,twitch,mouth,face}=life
+    const {bow,stretch,tilt,twist,lean,jump,pitch,look,twitch,mouth,face}=life
     m.trunk.rotation.set(.58*stretch,twist,twist*.31)
-    m.trunk.position.y+=.076*stretch-.15*bow
-    m.trunk.position.z+=.08*stretch
-    m.trunk.scale.z+=.27*stretch
-    m.tail.position.y+=.48*stretch
-    m.tail.rotation.z+=wag
-    m.tail.rotation.y+=twist
+    m.trunk.position.y+=.19*stretch-.15*bow
+    m.trunk.scale.y-=.31*stretch
+    m.trunk.scale.x-=.16*stretch
+    m.trunk.scale.z+=.69*stretch
     m.head.position.x+=lean
     m.head.position.y-=.49*stretch+.29*bow
-    m.head.position.z+=.49*stretch+.17*bow+life.shift
+    m.head.position.z+=.67*stretch+.17*bow+life.shift
     m.trunk.position.z+=life.shift*.62
     m.collar.position.z+=life.shift*.8
     m.collar.position.y-=.33*stretch+.22*bow
@@ -976,6 +883,7 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
     m.body.position.y=jump
     m.shade.position.y=-jump
   }
+  poseTail(m,q,reduced,life,garden)
 }
 
 const models=new Map()
@@ -1580,6 +1488,9 @@ function makeGarden(s,nursery,narrow,stamp){
       m.root.position.set(px,nursery?.33:.048,pz)
       m.root.scale.setScalar(size)
       m.bed.position.set(px,0,pz);m.bed.scale.set(scale,1,scale)
+      // Rest tails outside the pair. Fold them back in a crowded row.
+      beat.tailSide=-side
+      beat.tailFold=spacing<2.5?.96:.44
       poseBody(m,q,nursery,false,false,false,s.reduced,beat)
       if(!nursery){
         m.head.position.x+=side*(.131*beat.lean+.024*beat.rub)
@@ -1588,13 +1499,6 @@ function makeGarden(s,nursery,narrow,stamp){
         m.head.rotation.x+=.1*beat.lean+.053*beat.rub
         m.body.rotation.z=-side*.036*beat.lean+.064*beat.paw
         m.ears[side>0?0:1].rotation.z+=side*beat.ear*.27
-        // Rest tails outside the pair. Fold them back in a crowded row.
-        const mirror=-side*m.side
-        m.tail.scale.x=mirror
-        m.tail.position.x*=mirror
-        m.tail.rotation.y=mirror*m.tail.rotation.y-side*(1-m.walk)*(spacing<2.5?.96:.44)
-        m.tail.rotation.z*=mirror
-        m.tail.rotation.x+=.13*beat.lean*sin(t*2.5+c.id)
         m.head.rotation.x+=.38*beat.sniff
         m.head.position.y-=.12*beat.sniff
         m.head.position.z+=.14*beat.sniff
@@ -1602,7 +1506,6 @@ function makeGarden(s,nursery,narrow,stamp){
         const stir=Math.max(0,cos(q*.71))**36
         m.ears[0].rotation.z+=.19*stir*sin(q*9)
         m.head.position.y+=.018*sin(q*1.8)
-        m.curl.rotation.y=.035*stir
       }
       m.hearts.visible=side===1&&beat.heart>0&&beat.heart<1
       if(m.hearts.visible)m.hearts.children.forEach((heart,j)=>{

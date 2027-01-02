@@ -1,6 +1,41 @@
 // Wrap the body around the spine, the face around the crown and the tail along its curve.
 // Drawing coordinates use a 512-unit square. The actual texture resolution follows the part.
-export function paintFur(ctx,part,{base,tip,patch,pattern,mark,white,ivory,special}){
+export function paintFur(ctx,part,coat){
+  paintCoat(ctx,part,coat)
+  const {base,tip,white,ivory,special}=coat
+  if(part==='haunch'||part==='foreleg'){
+    if(base!==tip){
+      ctx.fillStyle=tip
+      ctx.fillRect(0,320,512,192)
+    }
+    if(white){
+      ctx.fillStyle=ivory
+      ctx.fillRect(0,391,512,121)
+    }
+    // Occlusion in the grooves between toes, including at café scale.
+    for(const x of [224,288]){
+      ctx.fillStyle='#341b293d'
+      ctx.beginPath();ctx.ellipse(x,465,6,43,0,0,Math.PI*2);ctx.fill()
+    }
+  }
+  if(part==='body'&&!special){
+    // The front pole of the torso sits in the centre of the bib.
+    if(white===2){
+      for(const x of [0,512]){
+        ctx.fillStyle=ivory
+        ctx.beginPath();ctx.ellipse(x,401,100,107,0,0,Math.PI*2);ctx.fill()
+      }
+      ctx.fillRect(0,430,512,82)
+    }else{
+      const bib=ctx.createLinearGradient(0,405,0,483)
+      bib.addColorStop(0,'#ffefcc00');bib.addColorStop(1,'#ffefcc38')
+      ctx.fillStyle=bib
+      ctx.fillRect(0,405,512,107)
+    }
+  }
+}
+
+function paintCoat(ctx,part,{base,tip,patch,pattern,mark,white,ivory,special}){
   if(special)return paintSpecial(ctx,special,part)
   const point=base!==tip
   function spot(color,x,y,w,h,angle=0){
@@ -15,6 +50,7 @@ export function paintFur(ctx,part,{base,tip,patch,pattern,mark,white,ivory,speci
   }
   ctx.fillStyle=part==="tail"?tip:base
   ctx.fillRect(0,0,512,512)
+  if(part==="foreleg")return
   if(part==="tail"){
     if(patch){
       spot(patch,155,250,73,340,.11)
@@ -111,7 +147,6 @@ export function paintFur(ctx,part,{base,tip,patch,pattern,mark,white,ivory,speci
     ctx.restore()
   }
   if(pattern===0||pattern===1)spot(mark,256,237,11,195)
-  if(white===2)for(const x of [0,512])spot(ivory,x,384,100,107)
 }
 
 // Pigment, extremities, reflected light. Textures live on the moving meshes.
