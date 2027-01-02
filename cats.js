@@ -43,6 +43,14 @@ function facePattern(type,mark) {
 
 // Tinted body fur keeps white socks and blazes visible on even the palest points.
 const pointCoats=["#ead9c5","#f2ddc2","#e0e3e9","#ecdee6","#f7dfb9","#f6e5cb"];
+function pointPaws(coat,point,top,bottom) {
+  const id="pointPaws-"+(++specialArtSequence);
+  // Keep the fade aligned across both pairs of paws.
+  const defs=`<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${top}" y2="${bottom}">
+    <stop stop-color="${coat}"/><stop offset="1" stop-color="${point}"/>
+  </linearGradient></defs>`;
+  return {defs,fill:`url(#${id})`};
+}
 function pointMask(point,patch,type,mark) {
   const mask="M38 61C43 44 61 48 69 40Q81 29 93 40C101 48 119 44 124 61Q132 80 110 91Q98 105 81 105Q64 105 52 91Q30 80 38 61Z";
   return path(mask,point,point+"40",7)+
@@ -156,10 +164,11 @@ function cat(id,accessory="",shadow=true,special="") {
   if(striped && !colorpoint) body+=pattern("M37 124L48 132M31 141L44 146M125 124L114 132M131 141L118 146");
   if(marbled && !colorpoint) body+=path("M43 116C60 128 39 130 35 141C31 154 47 157 45 144M119 116C102 128 123 130 127 141C131 154 115 157 117 144","none",mark,6);
   if(spotted && !colorpoint) body+=repeat(6,i=>oval([41,35,42,121,127,120][i],[124,138,150][i%3],5,6,mark));
-  for(const x of [38,124]) body+=oval(x,171,19,11,white?cream:point,'stroke="#36283a" stroke-width="3"');
+  const paws=colorpoint?pointPaws(coat,point,138,171):null;
+  if(paws) body+=paws.defs;
+  for(const x of [38,124]) body+=oval(x,171,19,11,white?cream:(paws?.fill??point),'stroke="#36283a" stroke-width="3"');
   for(const x of [62,100]) {
-    body+=`<g class="foot">`+path(`M${x-12} 137V165Q${x-22} 184 ${x} 184Q${x+22} 184 ${x+12} 165V137`,coat,ink,3)+
-      (colorpoint?path(`M${x-12} 143Q${x} 149 ${x+12} 143V165Q${x+21} 184 ${x} 184Q${x-21} 184 ${x-12} 165Z`,point):"")+
+    body+=`<g class="foot">`+path(`M${x-12} 137V165Q${x-22} 184 ${x} 184Q${x+22} 184 ${x+12} 165V137`,paws?.fill??coat,ink,3)+
       (white?path(`M${x-10} 154Q${x} 158 ${x+10} 154V166Q${x+19} 182 ${x} 182Q${x-19} 182 ${x-10} 166Z`,cream):"")+
       path(`M${x-5} 181V176M${x+5} 181V176`,"none",ink,2)+"</g>";
   }
@@ -568,7 +577,9 @@ function sleepingCat(id,wear="",special="") {
   if(striped) body+=path("M92 154L88 175M112 160L110 179M135 161L137 178M158 151L166 168","none",mark,5);
   if(marbled) body+=path("M101 158Q110 166 104 177M139 160Q152 166 148 174","none",mark,7);
   if(spotted) body+=oval(95,167,6,6,mark)+oval(120,172,6,5,mark)+oval(148,166,6,6,mark)+oval(168,151,5,6,mark);
-  body+=oval(52,169,32,13,white?cream:point,'stroke="#36283a" stroke-width="3"');
+  const paws=colorpoint && !white?pointPaws(coat,point,149,173):null;
+  if(paws) body+=paws.defs;
+  body+=oval(52,169,32,13,white?cream:(paws?.fill??point),'stroke="#36283a" stroke-width="3"');
   body+=path(long?"M19 112L17 77L44 92Q64 85 81 93L104 77L102 112L115 135L106 134L112 145L101 144Q83 172 37 159L16 148L8 151L12 139L5 137Z":"M19 112L17 77L44 92Q64 85 81 93L104 77L102 112Q121 150 81 161Q39 172 20 151Q8 141 19 112Z",coat,ink,3);
   if(colorpoint) body+=path("M20 110L19 80L42 93Q29 98 20 110ZM101 110L102 80L82 94Q94 98 101 110Z",point)+
     '<g transform="translate(-5 67) scale(.8 .86)">'+pointMask(point,patch,patternType,mark)+'</g>';
