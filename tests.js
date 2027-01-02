@@ -48,6 +48,7 @@ function drawFor(id) {
 }
 function photos(s,n,skip=-1) {
   for(const id of fields) if(total(s)<n && id!==skip && !s.album[id]) s.album[id]={name:"Clover",g:allGenes(id),at:clock};
+  for(const v of specialVariants) if(total(s)<n && n>fields.length) register(s,{...s.cats[0],special:v.id},clock);
   finish(s,clock);
 }
 function bigCafe(n=150) {
@@ -188,14 +189,14 @@ test("Corner advice uses current cat names, care state and live progression",()=
   s.born=1;
   s.hints=false;
   tip=adviceTip(s,clock,ids);
-  expect(tip.type==="progress" && tip.text.includes(total(s)+"/"+fields.length));
+  expect(tip.type==="progress" && tip.text.includes(total(s)+"/500"));
   s.target=fields[0];
   tip=adviceTip(s,clock,ids);
   expect(tip.type==="goal" && tip.text.includes("Breeding Goal #1"));
   s.target=null;
   s.wonAt=clock;
   tip=adviceTip(s,clock,ids);
-  expect(tip.type==="won" && tip.text.includes(String(fields.length)));
+  expect(tip.type==="won" && tip.text.includes("500"));
 });
 test("Corner advice offers the brush only when affordable and not owned",()=>{
   const s=fresh();
@@ -514,6 +515,7 @@ test("Alma's last request, Rosa and stale confirmations",()=>{
 test("Thirty guest rotations and archive round trip",()=>{
   const s=storyCafe(32);
   expect(completed(s)>=30);
+  equal(new Set(s.cards.map(c=>c.text)).size,s.cards.length);
   for(const g of Object.values(s.guests)) {
     expect(g.requests.every(w=>fields.some(id=>wishMatches(id,w))));
     equal(new Set(g.requests).size,3);
@@ -522,6 +524,53 @@ test("Thirty guest rotations and archive round trip",()=>{
   equal(new Set(activeGuests(s).map(id=>s.guests[id].name)).size,3);
   const torbies=fields.filter(id=>wishMatches(id,"Torbie"));
   expect(torbies.length>0 && torbies.every(id=>parts(id)[0]>=6 && parts(id)[1]===1 && parts(id)[4]!==2));
+});
+test("Special homes pay a premium and send a postcard without fulfilling a guest wish",()=>{
+  const s=fresh();
+  feedPair(s);
+  const kitten=action(s,"breed",{a:1,b:2,n:1},clock,()=>.75,()=>.75,()=>0).babies[0].cat;
+  const before=s.coins;
+  equal([kitten.special,homePay(kitten)],["rainbow",100]);
+  expect(moveHome(s,kitten.id));
+  equal([s.coins,fulfilledWishes(s),activeGuests(s),completed(s)],[before+100,0,[0,1,2],0]);
+  expect(!earnedAward(s,8));
+  unchanged(s,()=>moveHome(s,kitten.id));
+  const [card]=s.cards;
+  equal([card.guest,card.step,card.special],[null,null,"rainbow"]);
+  expect(card.text.includes(kitten.name) && card.text.includes("rainbow"));
+  photos(s,24);
+  s.coins=items.rail[1];
+  expect(action(s,"buy",{key:"rail"}) && action(s,"rail",{id:kitten.id}));
+  equal(decode(JSON.stringify(s),clock),s);
+  for(const change of [{step:2},{special:undefined},{guest:0}]) {
+    equal(decode(JSON.stringify({...s,cards:[{...card,...change}]}),clock),null);
+  }
+  const now=clock+restMs;
+  feedPair(s,1,2,now);
+  const second=action(s,"breed",{a:1,b:2,n:1},now,()=>.75,()=>.75,()=>0).babies[0].cat;
+  const pay=guestPay(second,0);
+  equal(pay,rewards[0]+rarityBonus(second)+150);
+  expect(moveHome(s,second.id,0,now));
+  equal([s.coins,fulfilledWishes(s),steps(s,0),s.cards.length],[pay,1,1,2]);
+  expect(earnedAward(s,8));
+  equal(decode(JSON.stringify(s),now),s);
+  s.cards[1].text=card.text;
+  const loaded=decode(JSON.stringify(s),now);
+  expect(loaded.cards[0].text===card.text && loaded.cards[1].text!==card.text);
+  equal(decode(JSON.stringify(loaded),now),loaded);
+});
+test("Postcard notes vary by special coat and stay distinct for recurring names",()=>{
+  const s=fresh(),kitten={name:"Socks $&",id:12};
+  for(const {id:special} of specialVariants) {
+    const text=postcardText(s,{...kitten,special},null,null);
+    expect(text.includes(kitten.name) && !text.includes("undefined"));
+    s.cards.push({text});
+  }
+  for(let id=1;id<=64;id++){
+    const text=postcardText(s,{...kitten,id,special:"rainbow"},null,null);
+    s.cards.push({text});
+  }
+  equal(new Set(s.cards.map(c=>c.text)).size,s.cards.length);
 });
 test("Best offer, ordinary adoption and duplicate payment",()=>{
   const s=fresh();
@@ -876,6 +925,8 @@ test("V3 postcards, ancestry, collected goals and completed albums survive migra
   equal([migrated.v3WonAt,migrated.wonAt,migrated.cards[0].g[7]],[clock,null,"Cc"]);
   equal(decode(JSON.stringify(migrated),now),migrated);
   for(const id of fields.slice(baseFieldCount)) migrated.album[id]={name:"Pearl",at:now,g:allGenes(id)};
+  expect(!finish(migrated,now).won);
+  for(const v of specialVariants)register(migrated,{...migrated.cats[0],special:v.id},now);
   expect(finish(migrated,now).won && !finish(migrated,now).won);
   equal(decode(JSON.stringify(migrated),now),migrated);
   const storage=storageFor(old);
@@ -884,11 +935,10 @@ test("V3 postcards, ancestry, collected goals and completed albums survive migra
   equal(storage.getItem(legacyKey),old);
 });
 function nearComplete(s,last) {
-  for(const id of fields) if(id!==last && !s.album[id]) s.album[id]={name:"Clover",g:allGenes(id),at:clock};
-  finish(s,clock);
+  photos(s,499,last);
 }
 function assertWon(s,result) {
-  equal(total(s),480);
+  equal(total(s),500);
   equal(result.won,true);
   expect(result.awards.includes(16));
   const loaded=decode(JSON.stringify(s),clock);
@@ -896,24 +946,78 @@ function assertWon(s,result) {
   equal(finish(loaded,clock+1).won,false);
   equal(loaded.wonAt,clock);
 }
-test("One victory at 480 by birth",()=>{
+test("One victory at 500 by birth",()=>{
   const s=fresh(),last=baseFieldCount+22;
   nearComplete(s,last);
-  equal(total(s),479);
+  equal(total(s),499);
   const result=birthOf(s);
   equal(field(result.babies[0].cat.g),last);
   assertWon(s,result);
 });
-test("One victory at 480 by shop purchase",()=>{
+test("One victory at 500 by shop purchase",()=>{
   const s=fresh(),last=field(shopGenes(s,"Saffron"));
   nearComplete(s,last);
-  equal(total(s),479);
+  equal(total(s),499);
   const result=purchaseCat(s,"Saffron");
   equal(field(s.cats.at(-1).g),last);
   assertWon(s,result);
 });
-test("One victory at 480 through repeated breeding",()=>{
+test("Only the last missing special completes the album and its mission",()=>{
+  const s=fresh();
+  photos(s,480);
+  equal([total(s),s.wonAt,earnedAward(s,16)],[480,null,false]);
+  equal(decode(JSON.stringify(s),clock),s);
+  photos(s,499);
+  equal(progress(s)[16],[499,500]);
+  feedPair(s);
+  const result=action(s,"breed",{a:1,b:2,n:1},clock,()=>0,()=>.75,()=>.01679);
+  equal(result.babies[0].cat.special,"phoenix");
+  assertWon(s,result);
+  s.owned.push(...regularUpgrades);
+  s.tipSteps=[0,0,7];
+  const tip=guestTip(s,2);
+  equal([tip.value,tip.goal,tip.ready],[500,500,true]);
+});
+test("Earlier 480-photo winners retain their medal and can complete the expanded album once",()=>{
+  const old=fresh();
+  photos(old,488);
+  old.wonAt=old.awards["17"]=clock;
+  const s=decode(JSON.stringify(old),clock+1);
+  equal([s.regularWonAt,s.wonAt,total(s),s.awards["17"]],[clock,null,488,clock]);
+  equal(decode(JSON.stringify(s),clock+1),s);
+  for(const v of specialVariants.slice(8))register(s,{...s.cats[0],special:v.id},clock+2);
+  const result=finish(s,clock+2);
+  expect(result.won && !result.awards.includes(16));
+  equal([s.wonAt,s.awards["17"]],[clock+2,clock]);
+  equal(decode(JSON.stringify(s),clock+3),s);
+  expect(!finish(s,clock+3).won);
+});
+test("A 490-photo winner keeps old trophies and can win at 500",()=>{
+  const old=fresh();
+  photos(old,490);
+  old.regularWonAt=clock;
+  old.wonAt=clock+1;
+  old.awards["17"]=clock;
+  old.awards["61"]=clock+1;
+  const incomplete=JSON.parse(JSON.stringify(old));
+  register(incomplete,{...incomplete.cats[0],special:"phoenix"},clock+2);
+  equal(decode(JSON.stringify(incomplete),clock+2),null);
+  const s=decode(JSON.stringify(old),clock+2);
+  equal([s.previousAlbumWonAt,s.wonAt,total(s)],[clock+1,null,490]);
+  equal(s.awards,old.awards);
+  equal(achievements[60][0],"Open for Coffee");
+  equal(achievements[65][0],"Garden in Full Bloom");
+  equal(specialAwardIndices,[50,51,52,53,54,55,56,57,58,59,66,67,68,69,70,71,72,73,74,75]);
+  equal(decode(JSON.stringify(s),clock+2),s);
+  for(const v of specialVariants.slice(10))register(s,{...s.cats[0],special:v.id},clock+3);
+  const result=finish(s,clock+3);
+  expect(result.won && !result.awards.includes(16));
+  equal(result.awards,[66,67,68,69,70,71,72,73,74,75,goldenNeko]);
+  equal(decode(JSON.stringify(s),clock+3),s);
+});
+test("One victory at 500 through repeated breeding",()=>{
   const s=carriers();
+  for(const v of specialVariants)register(s,{...s.cats[0],special:v.id},clock);
   let now=clock+80000,wins=0;
   moveHome(s,1,null,now);
   moveHome(s,2,null,now);
@@ -926,10 +1030,10 @@ test("One victory at 480 through repeated breeding",()=>{
     moveHome(s,result.babies[0].cat.id,null,now);
     now+=20000;
   }
-  equal([total(s),wins],[480,1]);
+  equal([total(s),wins],[500,1]);
   equal(decode(JSON.stringify(s),now),s);
   const all=carriers();
-  photos(all,480);
+  photos(all,500);
   all.coins=2500;
   for(const key of ["brush","tray","bench","basket","bow","rug"]) action(all,"buy",{key},clock+1000000);
   action(all,"wear",{id:1,key:"bow"},clock+1000000);
@@ -1243,7 +1347,7 @@ test("English labels, wishes and descriptions",()=>{
   expect(cafe(s).includes("BAKERY"));
 });
 test("Economy and ten-minute simulations",()=>{
-  equal([...upgrades,"ball",...projects].reduce((n,k)=>n+items[k][1],0),6887);
+  equal(Object.values(items).reduce((n,item)=>n+item[1],0),62859);
   equal(Array.from({length:9},(_,i)=>roomOffer({roomCount:i+1}).cost).reduce((a,b)=>a+b),3960);
   equal(9*standardPay+rewards.reduce((a,b)=>a+b),170);
   const runs=paceTrials();
@@ -1812,7 +1916,7 @@ test("A Full House requires a litter of exactly three kittens",()=>{
 });
 test("Expanded achievement IDs and progress match the original save format",()=>{
   const s=bigCafe(150);
-  equal(achievements.length,66);
+  equal(achievements.length,82);
   equal(progress(s).length,achievements.length);
   equal(achievements[16][0],"Every Color in the Harbor");
   for(const id of ["27","28","29","30"]) expect(Object.hasOwn(s.awards,id));
@@ -1876,18 +1980,18 @@ test("Guest milestones and a full postcard rail earn their new achievements",()=
 });
 test("The last achievement completes the medal and survives reload",()=>{
   const s=fresh();
-  photos(s,480);
+  photos(s,499);
   // Previously earned goals remain earned even if their live criteria no longer hold.
-  for(let i=0;i<achievements.length;i++) if(i!==59)s.awards[awardId(i)]=clock;
-  equal(awardCount(s),achievements.length-1);
+  for(let i=0;i<achievements.length;i++) if(i!==75 && i!==16)s.awards[awardId(i)]=clock;
+  equal(awardCount(s),achievements.length-2);
   expect(!allAchievementsEarned(s));
   const dad=genes("Bb Dd Aa Ll Ss O- Pp Cc");
   const mom=genes("Bb Dd Aa Ll Ss Oo Pp Cc");
   const tortiePoint=genes("Bb Dd Aa Ll Ss Oo Pp cc");
   const litter=Array.from({length:3},()=>({cat:{g:tortiePoint,sex:"female",parents:[{g:dad,sex:"male"},{g:mom,sex:"female"}]}}));
-  s.specialCats.stardust={name:"Nova",g:[...tortiePoint],sex:"female",at:clock,special:"stardust"};
+  s.specialCats.phoenix={name:"Nova",g:[...tortiePoint],sex:"female",at:clock,special:"phoenix"};
   const result=finish(s,clock+1,litter);
-  equal(result.awards,[59]);
+  equal(result.awards,[16,75]);
   expect(allAchievementsEarned(s));
   const loaded=decode(JSON.stringify(s),clock+2);
   expect(loaded && allAchievementsEarned(loaded));
@@ -1934,7 +2038,7 @@ function paceTrials() {
         moveHome(s,c.id,null,now);
       }
       action(s,"pairCare",{a:5,b:mom},now);
-      const result=action(s,"breed",{a:5,b:mom,n},now,random,random);
+      const result=action(s,"breed",{a:5,b:mom,n},now,random,random,random);
       if(!result) {waiting+=5;continue;}
       for(const {cat:c} of result.babies) {
         if(keep && free(s)>0) continue;
@@ -1952,11 +2056,11 @@ function paceTrials() {
   });
 }
 test("Special coat rolls are weighted, cosmetic and never inherited",()=>{
-  equal(specialVariants.length,10);
+  equal(specialVariants.length,20);
   equal(specialChanceTotal,168);
-  equal(specialVariants.map(v=>v.weight),[40,32,24,20,16,12,8,8,4,4]);
+  equal(specialVariants.map(v=>v.weight),Array(2).fill([30,22,16,10,3,1,.5,.5,.5,.5]).flat());
   equal(rollSpecial(()=>0),"rainbow");
-  equal(rollSpecial(()=>.01679),"stardust");
+  equal(rollSpecial(()=>.01679),"phoenix");
   equal(rollSpecial(()=>.0168),null);
   expect(cat(0,"",true,"rainbow").includes("specialRainbow"));
   expect(sleepingCat(0,"","rainbow").includes("specialRainbow"));
@@ -1991,6 +2095,48 @@ test("Special coat rolls are weighted, cosmetic and never inherited",()=>{
   const migrated=decode(JSON.stringify(old),clock+1);
   expect(migrated && migrated.version===6 && Object.keys(migrated.specialCats).length===0);
 });
+test("A special photo leaves the ordinary goal locked until a regular kitten is born",()=>{
+  const s=carriers(),now=clock+80000,id=baseFieldCount+6;
+  const count=total(s);
+  expect(!s.album[id] && action(s,"target",{id},now));
+  const shinyBirth=(coat,time)=>{
+    feedPair(s,5,6,time);
+    return action(s,"breed",{a:5,b:6,n:1},time,drawFor(coat),()=>.75,()=>0);
+  };
+  const first=shinyBirth(id,now);
+  const kitten=first.babies[0].cat;
+  equal(field(kitten.g),id);
+  expect(first.babies[0].fresh && !first.matched && !s.album[id]);
+  equal([total(s),s.target,s.specialCats.rainbow.name],[count+1,id,kitten.name]);
+  equal(decode(JSON.stringify(s),now),s);
+  expect(moveHome(s,kitten.id,0,now));
+  equal(s.cards[0].special,"rainbow");
+  equal(decode(JSON.stringify(s),now),s);
+  const duplicate=shinyBirth(id+1,now+restMs);
+  expect(!duplicate.babies[0].fresh && !s.album[id+1]);
+  equal(total(s),count+1);
+  equal(s.specialCats.rainbow.name,kitten.name);
+  const plain=birthOf(s,5,6,drawFor(id),1,now+2*restMs);
+  expect(plain.matched && plain.babies[0].fresh);
+  equal([s.target,total(s),s.album[id].name],[null,count+2,plain.babies[0].cat.name]);
+  expect(action(s,"target",{id},now+2*restMs));
+  const repeat=shinyBirth(id,now+3*restMs);
+  expect(!repeat.matched && !repeat.babies[0].repeatGoalMatch);
+  equal(decode(JSON.stringify(s),now+3*restMs),s);
+  delete s.specialCats.rainbow;
+  equal(decode(JSON.stringify(s),now+3*restMs),null);
+});
+test("A special parent passes on ordinary genes even when its ordinary photo is missing",()=>{
+  const s=fresh();
+  feedPair(s);
+  const mother=action(s,"breed",{a:1,b:2,n:1},clock,()=>0,()=>.75,()=>0).babies[0].cat;
+  expect(mother.special && !s.album[field(mother.g)]);
+  const expected=inherit(s.cats[0].g,mother.g,"female",()=>.75);
+  const baby=birthOf(s,1,mother.id,()=>.75,1,clock+growthMs).babies[0].cat;
+  equal(baby.g,expected);
+  expect(!baby.special && s.album[field(expected)]);
+  equal(decode(JSON.stringify(s),clock+growthMs),s);
+});
 test("Special coat overlays preserve the original cat face and paws",()=>{
   for(const key of specialVariants.map(v=>v.id)) {
     const standing=cat(0,"",true,key);
@@ -2019,9 +2165,12 @@ test("Special coat overlays preserve the original cat face and paws",()=>{
   }
 });
 test("Secret special album entries and achievements reveal only discovered variants",()=>{
+  equal(specialVariants.map(v=>v.number),Array.from({length:20},(_,i)=>481+i));
+  equal(ordinaryPercent(ways),"98.32%");
+  equal(ordinaryPercent(ways,2),"99.97%");
   const s=fresh();
   expect(Object.keys(s.specialCats).length===0);
-  for(let i=50;i<60;i++) expect(!earnedAward(s,i));
+  for(const i of specialAwardIndices) expect(!earnedAward(s,i));
   s.specialCats.cosmic={name:"Nova",g:[...full],sex:"female",at:clock,special:"cosmic"};
   finish(s,clock+1);
   expect(earnedAward(s,52));
@@ -2231,7 +2380,7 @@ test("All guest trails reach the endgame, including garden-only births",()=>{
   s.born=100;s.adopted=30;s.roomCount=2;
   s.cards=Array.from({length:10},()=>({step:2}));
   s.bay={orders:Bay.drinks.map(()=>1),specials:0};
-  for(const id of fields)s.album[id]={};
+  photos(s,500);
   for(let slot=0;slot<3;slot++){
     s.garden.born=0;
     for(let step=0;step<tipTrails[slot].length;step++){
@@ -2260,7 +2409,8 @@ test("Former campaign rewards migrate once with the coffee orders and combined l
   const loaded=decode(JSON.stringify(s),clock+4*restMs);
   equal(loaded.coins,s.coins);
   equal(loaded.tipSteps,[3,2,2]);
-  equal(loaded.bay,{specials:1,orders:s.bay.orders});
+  equal(loaded.bay.orders,[...s.bay.orders,0]);
+  equal(loaded.bay.specials,1);
   equal(loaded.active,["bunting","bell","guardian"]);
   equal(loaded.sky,"lantern");
   equal(decode(JSON.stringify(loaded),clock+4*restMs),loaded);
@@ -2281,7 +2431,7 @@ test("Lantern Night is one purchase and one sky independent of decorations",()=>
   expect(action(s,"sky",{key:"lantern"}));
   equal(decode(JSON.stringify(s),clock),s);
 });
-test("Orders need the right ticket and layers, with every recipe available in one rotation",()=>{
+test("Basic tickets draw with replacement and every serving pays eight coins",()=>{
   const s=fresh();
   photos(s,8);
   equal(Bay.serve(s,0,"001"),0);
@@ -2289,36 +2439,96 @@ test("Orders need the right ticket and layers, with every recipe available in on
   equal(guestTip(s,1).link,"helpers");
   s.owned.push("coffee1");
   equal(guestTip(s,1).link,"bayCoffee");
+  expect(Bay.start(s,()=>0));
   equal(Bay.serve(s,0,"010"),0);
+  equal(Bay.serve(s,1,"113"),0);
   equal(Bay.serve(s,5,"030"),0);
-  expect(!s.bay);
-  for(let i=0;i<9;i++)equal(Bay.serve(s,i,Bay.drinks[i][1]),6);
-  equal(Bay.variety(s.bay),9);
-  equal(Bay.serve(s,0,"001"),2);
+  equal(Bay.serve(s,0,"001",()=>0),8);
+  equal(Bay.variety(s.bay),1);
+  const before=s.coins;
+  for(let i=0;i<10;i++)equal(Bay.serve(s,i,Bay.drinks[i][1],()=>((i+1)%10+.5)/10),8);
+  equal(s.coins,before+80);
+  equal(Bay.variety(s.bay),10);
+  equal(Bay.serve(s,0,"001"),8);
   equal(decode(JSON.stringify(s),clock),s);
 });
 test("Secret orders have exactly one solution, persist and reward only a correct glass",()=>{
   const s=fresh();
   photos(s,8);
   s.owned.push("regulars","coffee1");
+  Bay.start(s,()=>0);
   expect(!Bay.solve(s,Bay.special(s).answer));
-  Bay.serve(s,0,"001");Bay.serve(s,1,"113");
+  expect(!Bay.solve(s,Bay.special(s,3).answer,3));
+  Bay.serve(s,0,"001",()=>.15);Bay.serve(s,1,"113");
   function permutations(xs){
     if(!xs.length)return [""];
     return xs.flatMap(x=>permutations(xs.filter(i=>i!==x)).map(rest=>x+rest));
   }
-  for(let i=0;i<120;i++){
-    const order=Bay.special(s);
+  equal(Bay.board(s.bay).map(t=>t.pay),[8,21,36]);
+  for(let i=0;i<120;i++)for(const size of [4,3]){
+    const order=Bay.special(s,size);
+    const other=Bay.special(s,7-size);
+    equal(new Set(order.choices).size,size);
     const matches=permutations(order.choices).filter(x=>order.clues.every(c=>c.test(x)));
     equal(matches,[order.answer]);
     const before=s.coins;
-    expect(!Bay.solve(s,[...order.answer].reverse().join("")));
+    expect(!Bay.solve(s,[...order.answer].reverse().join(""),size));
+    expect(!Bay.solve(s,other.answer,size));
     equal(s.coins,before);
-    if(i%20===0)equal(Bay.special(decode(JSON.stringify(s),clock)).answer,order.answer);
-    expect(Bay.solve(s,order.answer));
-    equal(s.coins,before+12);
+    if(i%20===0)equal(Bay.special(decode(JSON.stringify(s),clock),size).answer,order.answer);
+    expect(Bay.solve(s,order.answer,size,()=>((i+1)%10+.5)/10));
+    equal(s.coins,before+(size===3?21:36));
+    equal(Bay.special(s,7-size).answer,other.answer);
+    if(i===0&&size===4)equal(Bay.board(decode(JSON.stringify(s),clock).bay).slice(1).map(t=>t.solved),[0,1]);
   }
-  equal(s.bay.specials,120);
+  equal(s.bay.specials,240);
+  equal(Bay.board(s.bay).slice(1).map(t=>t.solved),[120,120]);
+  s.bay.three=241;
+  expect(!Bay.valid(s));
+});
+test("Three named recipe books keep repeats, progress and the hundredth drink separate",()=>{
+  const s=fresh();
+  photos(s,8);
+  s.owned.push("regulars","coffee1");
+  Bay.start(s,()=>0);
+  const serve=(tier,next)=>{
+    const ticket=Bay.board(s.bay)[tier],draw=()=>(next+.5)/10;
+    if(tier)expect(Bay.solve(s,Bay.special(s,ticket.size).answer,ticket.size,draw));
+    else equal(Bay.serve(s,ticket.id,Bay.drinks[ticket.id][1],draw),8);
+  };
+  backfillAchievements(s,clock);
+  for(let tier=0;tier<3;tier++){
+    const book=()=>Bay.book(s.bay,tier);
+    equal(book().length,10);
+    equal(new Set(book().map(r=>r.name)).size,10);
+    expect(book().every(r=>!r.recipe));
+    serve(tier,0);serve(tier,1);
+    equal(Bay.variety(s.bay,tier),1);
+    expect(book()[0].recipe&&book().slice(1).every(r=>!r.recipe));
+    for(let i=1;i<9;i++)serve(tier,i+1);
+    expect(!backfillAchievements(s,clock).includes(78+tier));
+    serve(tier,0);
+    equal(backfillAchievements(s,clock),[78+tier]);
+    equal(new Set(book().map(r=>r.recipe)).size,10);
+    equal(book().map(r=>r.name),book().map(r=>r.name).sort((a,b)=>a.localeCompare(b)));
+  }
+  for(let i=33;i<99;i++)serve(1,0);
+  equal(progress(s)[81],[99,100]);
+  equal(backfillAchievements(s,clock),[]);
+  serve(2,0);
+  equal(backfillAchievements(s,clock),[81]);
+  equal(backfillAchievements(s,clock),[]);
+  equal(decode(JSON.stringify(s),clock),s);
+  s.bay.known[0][0]=s.bay.known[0][1];
+  expect(!Bay.valid(s));
+});
+test("Legacy coffee saves recover matching secret recipes and retain serving totals",()=>{
+  const s=fresh();
+  s.bay={orders:Array(9).fill(1),specials:20000,three:10000};
+  const loaded=decode(JSON.stringify(s),clock);
+  equal([0,1,2].map(t=>Bay.variety(loaded.bay,t)),[9,10,10]);
+  equal(progress(loaded)[81],[20009,100]);
+  equal(decode(JSON.stringify(loaded),clock),loaded);
 });
 function roseCafe(n=2){
   const s=fresh();
@@ -2336,13 +2546,14 @@ test("The garden costs 5000 at 120 photos and upgrades require ownership",()=>{
   unchanged(s,()=>action(s,"buy",{key:"garden"}));
   photos(s,120);
   unchanged(s,()=>action(s,"buy",{key:"extension"}));
+  for(const key of ["starRoses","wishingWell1","wishingWell2"])unchanged(s,()=>action(s,"buy",{key}));
   s.coins--;
   unchanged(s,()=>action(s,"buy",{key:"garden"}));
   s.coins++;
   expect(action(s,"buy",{key:"garden"}));
   equal(s.coins,0);
   equal(Garden.capacity(s),4);
-  s.coins=29500;
+  s.coins=47000;
   unchanged(s,()=>action(s,"buy",{key:"pavilion"}));
   for(const key of Garden.upgrades.slice(1)){
     expect(action(s,"buy",{key}));
@@ -2528,19 +2739,123 @@ test("V5 photo slots and sticky goals follow their original genes, including dup
   equal(loaded.bredGenes.length,1);
   equal(decode(JSON.stringify(loaded),clock+restMs),loaded);
 });
-test("All ten rates match the complete 10,000-slot distribution",()=>{
+test("All twenty rates match the complete 20,000-slot distribution",()=>{
   const counts={};
-  for(let i=0;i<10000;i++){
-    const key=rollSpecial(()=>(i+.5)/10000);
+  for(let i=0;i<20000;i++){
+    const key=rollSpecial(()=>(i+.5)/20000);
     counts[key]=(counts[key]||0)+1;
   }
-  equal(counts,{rainbow:40,golden:32,cosmic:24,aurora:20,frost:16,sakura:12,ember:8,moonlight:8,prism:4,stardust:4,null:9832});
+  for(const v of specialVariants)equal(counts[v.id],2*v.weight);
+  equal(counts.null,19664);
+});
+test("The last regular photos redirect café repeats without changing special or garden rates",()=>{
+  const s=fresh();
+  photos(s,474);
+  register(s,{...s.cats[0],special:"rainbow"},clock);
+  const draw=(...values)=>rollCoat(s,()=>values.shift());
+  equal(draw(0,0,0),"rainbow");
+  photos(s,476);
+  equal(specialOdds(s).redirect,.5);
+  equal(draw(0,.499,0),"golden");
+  equal(draw(0,.5,0),"rainbow");
+  for(const id of fields)if(!s.album[id])s.album[id]={name:"Clover",at:clock,g:allGenes(id)};
+  equal(draw(0,.999,0),"golden");
+  equal(draw(.0168,0,0),null);
+  equal(specialOdds(s,true).redirect,0);
+  equal(specialOdds(s).newRate,168);
+  photos(s,500);
+  equal(specialOdds(s).newRate,0);
+  equal(draw(0),"rainbow");
+});
+test("Star Roses doubles every garden special rate without changing manual breeding",()=>{
+  const s=roseCafe();
+  equal(specialOdds(s,true).rate,168);
+  expect(action(s,"buy",{key:"starRoses"}));
+  equal([s.coins,specialOdds(s,true).rate,Garden.chance(s)],[37500,336,.15]);
+  const counts={};
+  for(let i=0;i<10000;i++){
+    const key=rollCoat(s,()=>(i+.5)/10000,true);
+    counts[key]=(counts[key]||0)+1;
+  }
+  for(const v of specialVariants)equal(counts[v.id],2*v.weight);
+  equal(counts.null,9664);
+  equal(rollCoat(s,()=>.0336,true),null);
+  feedPair(s);
+  const manual=action(s,"breed",{a:1,b:2,n:1},clock,()=>0,()=>.75,()=>.02).babies[0].cat;
+  expect(!manual.special);
+  feedPair(s,1,2,clock+restMs);
+  const garden=Garden.attempt(s,clock+restMs,undefined,0,()=>0,()=>.75,()=>.02).babies[0].cat;
+  equal(garden.special,"lagoon");
+  equal(garden.g,manual.g);
+  equal(decode(JSON.stringify(s),clock+restMs),s);
+});
+test("Wishing Well I redirects one in four repeats only in the garden and requires 4000 coins",()=>{
+  const s=roseCafe();
+  unchanged(s,()=>action(s,"buy",{key:"wishingWell2"}));
+  s.coins=3999;
+  unchanged(s,()=>action(s,"buy",{key:"wishingWell1"}));
+  s.coins++;
+  expect(action(s,"buy",{key:"wishingWell1"}));
+  equal(s.coins,0);
+  register(s,{...s.cats[0],special:"rainbow"},clock);
+  const roll=(...values)=>rollCoat(s,()=>values.shift(),true);
+  equal(roll(0,.2499,0),"golden");
+  equal(roll(0,.25,0),"rainbow");
+  equal(roll(.0168),null);
+  equal(specialOdds(s).redirect,0);
+  equal(specialOdds(s,true).newRate,145.5);
+  equal(decode(JSON.stringify(s),clock),s);
+  s.coins=5999;
+  unchanged(s,()=>action(s,"buy",{key:"wishingWell2"}));
+  s.coins++;
+  expect(action(s,"buy",{key:"wishingWell2"}));
+  equal([s.coins,specialOdds(s,true).redirect],[0,.5]);
+});
+test("A legacy Wishing Well keeps both levels without a second charge",()=>{
+  const old=roseCafe();
+  old.owned.push("wishingWell");
+  old.coins-=10000;
+  const s=decode(JSON.stringify(old),clock);
+  equal(s.owned,["garden","wishingWell1","wishingWell2"]);
+  equal([s.coins,specialOdds(s,true).redirect],[35000,.5]);
+  equal(decode(JSON.stringify(s),clock),s);
+  for(const key of ["wishingWell1","wishingWell2"])unchanged(s,()=>action(s,"buy",{key}));
+  s.owned.splice(1,1);
+  equal(decode(JSON.stringify(s),clock),null);
+});
+test("Wishing Well II redirects half of repeats only, with weighted missing coats and no extra specials",()=>{
+  const s=roseCafe();
+  expect(action(s,"buy",{key:"wishingWell1"}));
+  expect(action(s,"buy",{key:"wishingWell2"}));
+  equal(s.coins,35000);
+  const roll=(...values)=>rollCoat(s,()=>values.shift(),true);
+  equal(roll(.0168),null);
+  equal(roll(0),"rainbow");
+  register(s,{...s.cats[0],special:"rainbow"},clock);
+  equal(specialOdds(s,true).newRate,153);
+  equal(roll(0,.5),"rainbow");
+  equal(roll(0,.499,.15),"golden");
+  equal(roll(0,0,.16),"cosmic");
+  equal(roll(.004,0,.99),"golden");
+  equal(roll(.02,0,0),null);
+  for(const v of specialVariants.slice(1,-1))register(s,{...s.cats[0],special:v.id},clock);
+  expect(action(s,"buy",{key:"starRoses"}));
+  const loaded=decode(JSON.stringify(s),clock);
+  equal(specialOdds(loaded,true).newRate,168.5);
+  feedPair(loaded);
+  const draws=[.02,.49,0];
+  const {cat,fresh}=Garden.attempt(loaded,clock,undefined,0,()=>0,()=>.75,()=>draws.shift()).babies[0];
+  expect(fresh && cat.special==="phoenix");
+  equal(specialOdds(loaded,true).newRate,0);
+  equal(rollCoat(loaded,()=>0,true),"rainbow");
+  equal(decode(JSON.stringify(loaded),clock),loaded);
 });
 test("Garden births roll separately for a special coat and preserve the first portrait",()=>{
   const s=roseCafe(6);
   for(const now of [clock,clock+restMs]){
     feedPair(s,1,2,now);
-    const baby=Garden.attempt(s,now,undefined,0,()=>0,()=>.75,()=>.008).babies[0].cat;
+    const {cat:baby,fresh}=Garden.attempt(s,now,undefined,0,()=>0,()=>.75,()=>.006).babies[0];
+    equal(fresh,now===clock);
     equal(baby.special,"cosmic");
     equal(s.specialCats.cosmic.at,clock);
   }
@@ -2558,7 +2873,7 @@ test("Personality is random per cat, independent of genes, parents and special c
   }
   equal(seen.size,7);
   equal(Object.keys(signatures).sort(),specialVariants.map(v=>v.id).sort());
-  equal(new Set(Object.values(signatures).map(v=>v[1])).size,10);
+  equal(new Set(Object.values(signatures).map(v=>v[1])).size,20);
 });
 test("Both cats walk home after each social activity without saving a relationship",()=>{
   const s=fresh(),room=new RoomActivity(()=>.33);
@@ -2611,23 +2926,44 @@ test("Every award has one category, a distinct badge and a matching shelf silhou
     return art;
   });
   equal(new Set(images).size,achievements.length);
-  for(let i=50;specialAward(i);i++){
+  for(const i of specialAwardIndices){
     equal(awardArt(i,false),awardArt(50,false));
     expect(images[i].includes("special-cat-art"));
   }
-  expect(awardArt(16,true,true).includes(">240<"));
-  expect(awardArt(16,true).includes(">480<"));
+  expect(awardArt(16,true,240).includes(">240<"));
+  expect(awardArt(16,true,480).includes(">480<"));
+  expect(awardArt(16,true).includes(">500<"));
   expect(awardArt(6,true).includes(fur[3]));
   expect(awardArt(38,true).includes(fur[2]));
   expect(awardArt(39,true).includes(fur[5]));
   expect(awardArt(41,true).includes("#76ddff"));
   expect(awardArt(46,true).includes("#76ddff"));
 });
+test("The two maneki-neko unlock independently of album completion and backfill once",()=>{
+  const regular=fresh(),shiny=fresh();
+  photos(regular,479);
+  expect(!earnedAward(regular,whiteNeko));
+  photos(regular,480);
+  expect(earnedAward(regular,whiteNeko)&&!earnedAward(regular,goldenNeko));
+  for(const v of specialVariants.slice(0,-1))register(shiny,{...shiny.cats[0],special:v.id},clock);
+  finish(shiny,clock);
+  expect(!earnedAward(shiny,goldenNeko));
+  register(shiny,{...shiny.cats[0],special:specialVariants.at(-1).id},clock);
+  finish(shiny,clock);
+  expect(earnedAward(shiny,goldenNeko)&&!earnedAward(shiny,whiteNeko));
+  for(const [state,index] of [[regular,whiteNeko],[shiny,goldenNeko]]){
+    expect(!state.wonAt&&trophySlots[index].row===-1&&trophyArt(index).includes("luckyPaw"));
+    delete state.awards[awardId(index)];
+    equal(backfillAchievements(state,clock+1),[index]);
+    equal(backfillAchievements(state,clock+2),[]);
+    equal(decode(JSON.stringify(state),clock+2),state);
+  }
+});
 test("Trophies keep unique shelf and crown positions across save order and reload",()=>{
   const s=fresh();
   equal(new Set(trophySlots.map(t=>t.row+"/"+t.col)).size,achievements.length);
-  equal(trophySlots.filter(t=>t.row<0).length,6);
-  for(const {row,col} of trophySlots)expect(row>=-1&&row<6&&col>=0&&col<(row<0?6:trophyColumns));
+  equal(trophySlots.filter(t=>t.row<0).length,8);
+  for(const {row,col} of trophySlots)expect(row>=-1&&row<trophyRows&&col>=0&&col<(row<0?8:trophyColumns));
   s.awards={"01":clock,"48":clock+1,"61":clock+2};
   const fixed=placedTrophies(s).find(t=>t.index===60);
   s.pendingTrophies=["01","48"];
@@ -2646,8 +2982,9 @@ test("The trophy cabinet fills one place per earned award",()=>{
     s.awards[awardId(i)]=clock+i;
     equal(trophyList(s).length,i+1);
   });
-  equal(trophyList(s).length,66);
-  equal(trophyColumns*6+crownAwards.length,achievements.length);
+  equal(trophyList(s).length,82);
+  equal(trophyRows,8);
+  equal(trophySlots.slice(-4).map(t=>[t.row,t.col]),[[7,3],[7,4],[7,5],[7,6]]);
 });
 test("Play partners stay at their meeting points during all three taps",()=>{
   const s=fresh(),room=new RoomActivity();
@@ -2685,5 +3022,6 @@ if(typeof document!=="undefined") {
       " requests · "+trial.adoptions+" adoptions · "+trial.waiting+"s waiting · "+purchases.join(", ");
     document.getElementById("pace").append(text);
   }
-  document.getElementById("portraits").innerHTML=fields.map(id=>`<div class="tile">${cat(id)}<strong>#${id+1}</strong>${description(id)}</div>`).join("");
+  document.getElementById("portraits").innerHTML=fields.map(id=>`<div class="tile">${cat(id)}<strong>#${id+1}</strong>${description(id)}</div>`).join("")+
+    specialVariants.map(v=>`<div class="tile">${cat(0,"",false,v.id)}<strong>#${v.number} · ${v.name}</strong>${signatures[v.id][2]}</div>`).join("");
 }

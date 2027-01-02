@@ -165,8 +165,61 @@ async function cafe2D(browser){
  await fallback.waitForFunction(()=>s.pendingTrophies.length===0)
  assert.equal(await fallback.locator("#trophies .prizeCup").count(),1)
  assert.equal(await fallback.locator("#awardBanner button").count(),0)
+ await fallback.click("#crown47")
+ assert.equal(await fallback.locator(".prizeStudy .prizeCup").evaluate(el=>getComputedStyle(el).animationName),"trophyShine")
+ await fallback.click(".prizeMotion")
+ assert.equal(await fallback.locator(".prizeStudy .prizeCup").evaluate(el=>getComputedStyle(el).animationPlayState),"paused")
+ await fallback.keyboard.press("Escape")
  await fallback.click("#trophies")
  await fallback.waitForSelector(".cabinet")
+ const ordinary=await fallback.evaluate(()=>{
+   const [a,b]=s.cats
+   a.food=a.love=b.food=b.love=true
+   const {cat}=breed(s,a,b,1,Date.now(),()=>0,()=>.75,()=>0).babies[0]
+   selected=cat.id
+   openPanel("passport")
+   return description(field(cat.g,cat.sex))
+ })
+ assert.equal(await fallback.innerText(".coatNumber"),"№ 481")
+ assert.equal(await fallback.locator(".passport .geneToken").count(),8)
+ await fallback.evaluate(()=>{renderHeader();openPanel("album")})
+ assert.equal(await fallback.textContent('#menu [data-action="album"] small'),"3 / 500")
+ assert.equal(await fallback.innerText("#panel #heading"),"Album · 3/500")
+ await fallback.click('[data-action="coatType 2"]')
+ assert.equal(await fallback.innerText("#panel #heading"),"Album · 3/500")
+ const tiles=fallback.locator(".secrets .tile")
+ assert.deepEqual(await tiles.locator("small").allTextContents(),
+   Array.from({length:20},(_,i)=>"#"+(481+i)+" · "+(i?"Undiscovered":"Collected")))
+ assert(!(await tiles.first().innerText()).includes(ordinary))
+ assert.deepEqual(await tiles.locator("strong + span").allTextContents(),["Twists and hops in a sparkling dance."])
+ await tiles.first().click()
+ const photo=await fallback.innerText("#detail")
+ assert(photo.includes("#481 · 0.3% per kitten") && !photo.includes(ordinary))
+ assert(photo.includes("Genetics remain ordinary and this visual effect cannot be inherited."))
+ await fallback.evaluate(()=>{
+   detail.close()
+   for(const v of specialVariants)register(s,{...s.cats[0],special:v.id},Date.now())
+   renderPanel()
+ })
+ const captions=tiles.locator("strong + span")
+ assert.equal(await fallback.innerText("#panel #heading"),"Album · 22/500")
+ assert.equal(new Set(await captions.allTextContents()).size,20)
+ for(const width of [320,980]){
+   await fallback.setViewportSize({width,height:790})
+   assert(await captions.evaluateAll(lines=>lines.every(line=>
+     line.innerText.trim() && line.scrollWidth<=line.clientWidth+1 &&
+     line.getBoundingClientRect().bottom<=line.parentElement.getBoundingClientRect().bottom)))
+ }
+ assert.deepEqual(errors,[])
+ await fallback.evaluate(()=>{
+   for(const id of fields)if(!s.album[id])s.album[id]={name:"Clover",g:targets[id].map((v,i)=>(v||variants[i])[0]),at:Date.now()}
+   finish(s,Date.now())
+   renderHeader()
+   openPanel("win")
+ })
+ assert.equal(await fallback.textContent('#menu [data-action="album"] small'),"500 / 500")
+ assert.equal(await fallback.locator(".family > svg").count(),500)
+ assert.equal(await fallback.locator(".family .special-cat-art").count(),20)
  assert.deepEqual(errors,[])
  console.log("2D fallback passed")
 }

@@ -41,8 +41,8 @@ export function paintFur(ctx,part,coat){
   }
 }
 
-function paintCoat(ctx,part,{base,tip,patch,pattern,mark,white,ivory,special}){
-  if(special)return paintSpecial(ctx,special,part)
+function paintCoat(ctx,part,{base,tip,patch,pattern,mark,white,ivory,special,motif}){
+  if(special)return paintSpecial(ctx,special,part,motif)
   const point=base!==tip
   function spot(color,x,y,w,h,angle=0){
     ctx.fillStyle=color
@@ -168,10 +168,10 @@ export const specialFur={
   prism:['#967afa','#e052ab','#91ffff'],
   stardust:['#6651ab','#272557','#ffe9a4']
 }
-function paintSpecial(ctx,key,part){
-  const [base,tip,light]=specialFur[key]
+function paintSpecial(ctx,key,part,motif){
+  const [base,tip,light]=motif?.palette||specialFur[key]
   const gradient=ctx.createLinearGradient(90,0,422,512)
-  const colors=key==='rainbow'?['#ff3162','#ff9236','#ffe637','#49d880','#3acaff','#7256fe','#e055cd']:[tip,base,light,base,tip]
+  const colors=key==='rainbow'?['#ff3162','#ff9236','#ffe637','#49d880','#3acaff','#7256fe','#e055cd']:motif?[tip,base,base,tip]:[tip,base,light,base,tip]
   colors.forEach((v,i)=>gradient.addColorStop(i/(colors.length-1),v))
   ctx.fillStyle=gradient
   ctx.fillRect(0,0,512,512)
@@ -181,6 +181,22 @@ function paintSpecial(ctx,key,part){
   const disc=(x,y,r,color)=>{
     ctx.fillStyle=color
     ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill()
+  }
+  if(motif){
+    const shape=new Path2D(motif.shape),detail=new Path2D(motif.detail)
+    for(let row=0;row<6;row++)for(let col=0;col<7;col++){
+      const x=22+col*75+row%2*34,y=44+row*86
+      if(part==='head'&&Math.abs(x-256)<104&&y>178&&y<370)continue
+      ctx.save();ctx.translate(x,y);ctx.rotate((rand()-.5)*.8)
+      const size=1.6+rand()*1.25
+      ctx.scale(size,size)
+      ctx.lineWidth=1.5;ctx.strokeStyle=tip;ctx.stroke(shape)
+      ctx.fillStyle=light;ctx.fill(shape)
+      ctx.fillStyle=motif.accent;ctx.fill(detail)
+      ctx.restore()
+      disc(x+24,y+31,3,light)
+    }
+    return
   }
   if(key==='cosmic'||key==='stardust'){
     ctx.fillStyle=tip;ctx.fillRect(0,0,512,512)

@@ -32,6 +32,15 @@ async function living(browser){
       if(x<222||x>edge+1)throw Error("Broken eye contour in profile")
       edge=Math.min(edge,x)
     }
+    const colors=new Set()
+    for(const v of specialVariants.slice(10)){
+      harbor3D.preview(canvas,{...cat,special:v.id},"face",0)
+      const data=pixels(80,100,128,100)
+      let rgb=0
+      for(let i=0;i<data.length;i+=4)rgb+=data[i]*65536+data[i+1]*256+data[i+2]
+      if(!rgb||colors.has(rgb))throw Error("Missing or repeated special texture: "+v.name)
+      colors.add(rgb)
+    }
   })
   await p.evaluate(()=>{stopScene();openPanel("passport")})
   const nature=await p.locator(".character strong").innerText()
@@ -67,12 +76,23 @@ async function living(browser){
   await p.evaluate(()=>openPanel("settings"))
   assert.equal(await p.locator('[data-action="motion"]').count(),0)
   assert.equal(await p.inputValue("#graphics"),"Balanced")
+  const idleLimit=p.getByRole("switch",{name:"Limit FPS when idle"})
+  assert.equal(await idleLimit.getAttribute("aria-checked"),"true")
+  await idleLimit.click()
+  assert.equal(await idleLimit.getAttribute("aria-checked"),"false")
+  assert.equal(await p.evaluate(()=>sceneRate(graphics,true)),60)
   await p.selectOption("#graphics","Performance")
   assert(await p.evaluate(()=>panel.scrollWidth<=panel.clientWidth+1))
   await p.reload()
   await p.evaluate(()=>openPanel("settings"))
   assert.equal(await p.inputValue("#graphics"),"Performance")
+  assert.equal(await idleLimit.getAttribute("aria-checked"),"false")
+  assert.equal(await p.evaluate(()=>sceneRate(graphics,true)),30)
   await p.selectOption("#graphics","High")
+  assert.equal(await p.evaluate(()=>sceneRate(graphics,true)),Infinity)
+  await idleLimit.click()
+  assert.equal(await idleLimit.getAttribute("aria-checked"),"true")
+  assert.equal(await p.evaluate(()=>sceneRate(graphics,true)),30)
   await p.selectOption("#graphics","Balanced")
   await p.click('[data-action="voices"]')
   assert(await p.evaluate(()=>jukebox.voices()))
@@ -80,7 +100,7 @@ async function living(browser){
   await p.evaluate(()=>{
     stopScene()
     for(const c of s.cats)c.food=c.love=true
-    const c=breed(s,s.cats[0],s.cats[1],1,Date.now(),()=>.25,()=>.75,()=>.008).babies[0].cat
+    const c=breed(s,s.cats[0],s.cats[1],1,Date.now(),()=>.25,()=>.75,()=>.006).babies[0].cat
     selected=c.id;render();openPanel("passport")
   })
   assert.match(await p.locator(".character").innerText(),/Stargazer/)

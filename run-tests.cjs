@@ -18,6 +18,16 @@ function poseTest(name,check) {
   try { check(); results.push({name,ok:true}); }
   catch(error) { results.push({name,ok:false,error:error.message}); }
 }
+poseTest("A new café can earn all upgrades, all rooms and all 500 photos without preview grants",()=>{
+  const {simulate,profiles,itemCost,roomCost}=require("./balance.cjs");
+  const run=simulate(77,profiles.steady);
+  assert.equal(itemCost+roomCost,66819);
+  assert.equal(Object.keys(run.purchases).length,44);
+  assert.ok(run.at.wellLevel1>run.purchases.starRoses && run.at.wellLevel1<run.at.bothBoosts);
+  assert.equal(run.photos,500);
+  assert.ok(run.at.upgrades && run.at.album && run.at.bothBoosts && run.gardenBorn);
+  assert.equal(run.at.both,Math.max(run.at.upgrades,run.at.album));
+});
 function previewRuntime(url) {
   const location=new URL(url,"https://razzertaz.github.io");
   const runtime=vm.createContext({structuredClone,location,URLSearchParams});
@@ -88,7 +98,9 @@ poseTest("Preview photos preserve breeding goals until the full album wins",()=>
   assert.equal(total(partial),120);
   assert.equal(partial.target,s.target);
   const full=decode(JSON.stringify(previewTools.apply(partial,"album")));
-  assert.equal(total(full),fields.length);
+  assert.equal(total(full),500);
+  assert.equal(Object.keys(full.album).length,fields.length);
+  assert.equal(Object.keys(full.specialCats).length,20);
   assert.ok(full.wonAt);
   assert.equal(full.target,null);
   for(const id of s.starterFields)assert.deepEqual(full.album[id],s.album[id]);
@@ -113,10 +125,23 @@ poseTest("Scene pacing follows graphics and idle settings without drift",()=>{
     assert.equal(next(9000,deadline,fps),9000+1000/fps);
   }
 });
-poseTest("Sleeping heads ignore the pointer and idle animation",()=>{
-  const angles=(sleep,x,t)=>headAngles(sleep,Number(sleep),0,x,0,t,false,false,false);
-  assert.deepEqual(angles(true,-8,0),angles(true,8,7));
-  assert.notDeepEqual(angles(false,-8,0),angles(false,8,0));
+poseTest("The idle limit changes the frame deadline after 15 seconds and wakes on input",()=>{
+  const runtime=vm.createContext({achievements:[],whiteNeko:76,goldenNeko:77,prizeFlight:true,requestAnimationFrame:()=>1,performance:{now:()=>16000}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"scene.js"),"utf8"),runtime);
+  const frame=vm.runInContext(`(ms,enabled)=>{
+    limitIdleFps=enabled;
+    nextSceneTime=0;
+    animateScene(ms);
+    return nextSceneTime;
+  }`,runtime);
+  assert.equal(frame(14999,true),14999+1000/60);
+  assert.equal(frame(15000,true),15000+1000/30);
+  assert.equal(frame(15000,false),15000+1000/60);
+  vm.runInContext("limitIdleFps=true;wakeScene()",runtime);
+  assert.equal(frame(16000,true),16000+1000/60);
+});
+poseTest("Sleeping heads ignore idle animation",()=>{
+  assert.deepEqual(headAngles(true,1,0,0,false,false),headAngles(true,1,0,7,false,false));
 });
 poseTest("A planted paw stays in place and the gait never lifts all four feet",()=>{
   const reach=phase=>pawStep(phase,false,false).reach+phase*strideLength;
@@ -240,6 +265,15 @@ poseTest("Body markings differ from the face, keep points pale and reserve white
 
 
 const {livingPose,pairGait,batPose,tablePounce}=require("./pose.mjs");
+poseTest("Only awake, idle Curious cats turn their heads toward the pointer",()=>{
+  const look=(nature,x,a=null,reduced=false)=>livingPose(1000,1,nature,a,reduced,null,x).look;
+  for(const a of [null,{type:"sit"},{type:"habit"}]){
+    assert.ok(look(0,-8,a)<0&&look(0,8,a)>0);
+    for(let n=1;n<7;n++)assert.equal(look(n,-8,a),look(n,8,a));
+  }
+  assert.equal(look(0,8,{type:"sleep"}),0);
+  assert.equal(look(0,8,null,true),0);
+});
 poseTest("Toy strikes lead with a raised paw and meet the spoon at table height for every size",()=>{
   const beat=vm.runInContext("toyBeat",context);
   for(const size of [.55,.75,1,1.12,1.62]){
@@ -290,7 +324,7 @@ poseTest("Playmates take turns and meet at each beat with mirrored paws and plan
   }
 });
 poseTest("Living Cats poses stay finite and keep sleeping cats still",()=>{
-  for(const kind of ["wash","knead","look","pounce","peek","yawn","stretch","stars","sing","wish","pride","drift","glint","twirl","petal","spark","sway"]){
+  for(const kind of ["wash","knead","look","pounce","peek","yawn","stretch",...vm.runInContext("Object.values(signatures).map(v=>v[1])",context)]){
     for(let ms=0;ms<=4400;ms+=50){
       const pose=livingPose(ms,2,1,{type:"moment",kind,start:0});
       assert.ok(Object.values(pose).every(v=>typeof v==="boolean"||Number.isFinite(v)));

@@ -1,72 +1,86 @@
 "use strict";
 
 window.BayUI=(()=>{
-  let tab="coffee",ticket=0,layers="",servedNote="";
+  let tier=0,cups=["","",""],servedNote="";
   const button=(action,body,cls="",disabled=false,extra="")=>btn("bayAction "+action,body,cls,disabled,extra);
-  function secret(b){
-    const order=Bay.special(s);
-    const correct=layers.length===4;
-    return '<div class="serveRow">'+button("tab coffee","‹ Orders")+'<b>Secret menu · '+b.specials+' solved</b></div>'+
-      '<section class="counter"><div class="orderText"><div class="overline">'+order.guest+' · 12 coins</div><h3>Four layers</h3>'+
-      order.clues.map(clue=>'<div class="clue">'+(correct?(clue.test(layers)?"✓ ":"× "):"• ")+clue.text+'</div>').join("")+
-      '</div>'+glass()+'</section><div class="ingredients four">'+order.choices.map(i=>ingredient(i,layers.includes(i))).join("")+'</div>'+
-      '<div class="serveRow">'+button("undo","Undo","",!layers)+button("solve","Serve special","primary",!correct)+'</div>'+
-      '<div role="status" class="barFeedback">'+(servedNote||"Use each ingredient once. Pour the bottom layer first.")+'</div>';
+  const swatch=i=>`<i style="background:${Bay.ingredients[i][1]}"></i>`;
+  const ingredient=(i,disabled)=>button("pour "+i,swatch(i)+Bay.ingredients[i][0],"ingredient",disabled);
+  function glass(layers,size){
+    return `<div class="cupArt"><div class="glass">${[...layers].map(i=>
+      `<div style="background:${Bay.ingredients[i][1]};height:${100/size}%">${Bay.ingredients[i][0]}</div>`
+    ).join("")}</div><div class="saucer"></div></div>`;
   }
-  const ingredient=(i,disabled)=>button("pour "+i,'<i style="background:'+Bay.ingredients[i][1]+'"></i>'+Bay.ingredients[i][0],"ingredient",disabled);
-  const glass=()=>'<div class="cupArt"><div class="glass">'+[...layers].map(i=>'<div style="background:'+Bay.ingredients[i][1]+';height:'+(tab==="secret"?25:100/3)+'%">'+Bay.ingredients[i][0]+'</div>').join("")+'</div><div class="saucer"></div></div>';
-
-  function coffee(b){
-    const ids=Bay.tickets(b);
-    if(!ids.includes(ticket)){ticket=ids[0];layers="";}
-    const [name,recipe,person,line]=Bay.drinks[ticket];
-    const swatch=i=>`<i style="background:${Bay.ingredients[i][1]}"></i>`;
-    return `<div class="orders">${ids.map(id=>button("ticket "+id,`<b>${Bay.drinks[id][0]}</b><small>${Bay.drinks[id][2]} · ${b.orders[id]?2:6} coins</small>`,id===ticket?"chosen":"")).join("")}</div>
-      <section class="counter"><div class="orderText"><div class="overline">${person} at the counter</div><h3>${name}</h3>
-      <p>“${line}”</p><div class="recipe">${[...recipe].map((i,n)=>`<span class="${layers[n]===i?"done":""}">${swatch(i)} ${n+1}. ${Bay.ingredients[i][0]}${layers[n]===i?" ✓":""}</span>`).join("")}</div></div>
-      ${glass()}</section>
-      <div class="ingredients">${Bay.ingredients.map((_,i)=>ingredient(i,layers.length===3)).join("")}</div>
-      <div class="serveRow">${button("undo","Undo","",!layers)}${button("serve","Serve "+name,"primary",layers.length!==3)}</div>
-      <div role="status" class="barFeedback">${servedNote||"Pour the three layers in order, from the bottom up."}</div>
-      ${Bay.served(b)>=2?button("tab secret","Secret menu · Solve a recipe for 12 coins","wide"):"<small>Serve two drinks to unlock the secret menu.</small>"}
-      <details class="instructions"><summary>Recipe book · ${Bay.variety(b)} / 9</summary>${Bay.drinks.map(([title,r],i)=>`<p><b>${b.orders[i]?"✓ "+title:"Untried"}</b> · ${b.orders[i]?[...r].map(j=>Bay.ingredients[j][0]).join(" → "):"Watch the order board"}</p>`).join("")}</details>`;
+  function basic(id,layers){
+    const [name,recipe,person,line]=Bay.drinks[id];
+    return `<div class="overline">${person} at the counter</div><h3>${name}</h3>
+      <p>“${line}”</p><div class="recipe">${[...recipe].map((i,n)=>
+        `<span class="${layers[n]===i?"done":""}">${swatch(i)} ${n+1}. ${Bay.ingredients[i][0]}${layers[n]===i?" ✓":""}</span>`
+      ).join("")}</div>`;
+  }
+  function clues(ticket,order,layers){
+    return `<div class="overline">${order.guest} · ${ticket.size} ingredients</div><h3>${ticket.title}</h3>`+
+      order.clues.map(clue=>`<div class="clue">${layers.length===ticket.size?(clue.test(layers)?"✓ ":"× "):"• "}${clue.text}</div>`).join("");
+  }
+  function recipeBook(b,ticket){
+    const entries=Bay.book(b,tier);
+    const open=panel.open&&panel.querySelector(".recipeBook[open]");
+    return `<details class="instructions recipeBook" ${open?"open":""}>
+      <summary>${ticket.level} recipe book · ${Bay.variety(b,tier)} / ${entries.length}</summary>
+      <small>Serve a drink to reveal its layers, listed from bottom to top.</small>
+      ${entries.map(({id,name,recipe})=>`<div class="bookEntry" ${id===ticket.id?'aria-current="true"':""}>
+        <strong>${recipe?"✓ ":""}${name}${id===ticket.id?" · Current":""}</strong>
+        ${recipe?`<div class="recipe">${[...recipe].map((i,n)=>`<span>${swatch(i)} ${n+1}. ${Bay.ingredients[i][0]}</span>`).join("")}</div>`:"<small>Unsolved</small>"}
+      </div>`).join("")}</details>`;
   }
   function page(){
-    const b=Bay.read(s);
-    return heading("Coffee bar",tab==="secret"?secret(b):coffee(b));
+    const b=Bay.read(s),board=Bay.board(b);
+    if(board[tier].locked)tier=0;
+    const ticket=board[tier],layers=cups[tier],full=layers.length===ticket.size;
+    const order=tier?Bay.special(s,ticket.size):null;
+    const options=order?order.choices:Bay.ingredients.map((_,i)=>i);
+    const prompt=order?"Use each ingredient once. Pour the bottom layer first.":"Follow the recipe from the bottom up.";
+    return heading("Coffee bar",`<div class="orders">${board.map((t,i)=>button("ticket "+i,
+      `<b>${i+1} · ${t.level}</b><small>${t.title}</small><span>${t.locked?"🔒 ":""}${t.pay} coins</span>`,
+      i===tier?"chosen":"",t.locked,`aria-pressed="${i===tier}"`)).join("")}</div>
+      ${board[1].locked?`<p class="orderUnlock">Serve ${2-Bay.served(b)} more Basic ${Bay.served(b)?"drink":"drinks"} to unlock both Secret menu puzzles.</p>`:""}
+      <section class="counter"><div class="orderText">${order?clues(ticket,order,layers):basic(ticket.id,layers)}</div>
+        ${glass(layers,ticket.size)}</section>
+      <div class="ingredients ${order?(ticket.size===3?"three":"four"):""}">${options.map(i=>ingredient(i,full||!!order&&layers.includes(i))).join("")}</div>
+      <div class="serveRow">${button("undo","Undo","",!layers)}${button("serve","Serve · "+ticket.pay+" coins","primary",!full)}</div>
+      <div role="status" class="barFeedback">${servedNote||prompt}</div>
+      ${recipeBook(b,ticket)}`);
   }
   function open(){
     if(!coffeeLevel(s))return;
-    tab="coffee";ticket=0;layers=servedNote="";openPanel("bay");
-  }
-  function completeOrder(){
-    const earned=backfillAchievements(s,Date.now());
-    announceAwards(earned);
-    save();jukebox.cue("serve");render();
+    if(Bay.start(s))save();
+    tier=0;cups=["","",""];servedNote="";openPanel("bay");
   }
   function handle(key,value){
     if(!coffeeLevel(s))return;
-    const id=Number(value);
+    const board=Bay.board(Bay.read(s)),ticket=board[tier],layers=cups[tier];
+    servedNote="";
     switch(key){
-      case "tab": layers=servedNote="";tab=value;break;
-      case "ticket":ticket=id;layers=servedNote="";break;
+      case "ticket":
+        if(!board[value]||board[value].locked)return;
+        tier=Number(value);break;
       case "pour":
-        if(tab==="secret"?!layers.includes(value)&&layers.length<4:layers.length<3){layers+=value;servedNote="";jukebox.cue("pour");}
-        break;
-      case "undo":layers=layers.slice(0,-1);servedNote="";break;
-      case "solve":
-        if(!Bay.solve(s,layers)){servedNote="Check the crossed clues and undo a layer.";break;}
-        servedNote="Puzzle solved! +12 coins";
-        layers="";completeOrder();return;
+        if(layers.length>=ticket.size||!Bay.ingredients[value]||
+          tier&&(layers.includes(value)||!Bay.special(s,ticket.size).choices.includes(value)))return;
+        cups[tier]+=value; jukebox.cue("pour");break;
+      case "undo":cups[tier]=layers.slice(0,-1);break;
       case "serve":{
-        const pay=Bay.serve(s,ticket,layers);
-        if(!pay){servedNote="Check the order of the layers. Undo the last pour and try again.";break;}
-        servedNote=Bay.drinks[ticket][2]+" loved it! +"+pay+" coins";
-        layers="";ticket=Bay.tickets(s.bay)[0];completeOrder();return;
+        const ok=tier?Bay.solve(s,layers,ticket.size):Bay.serve(s,ticket.id,layers);
+        if(!ok){
+          servedNote=tier?"Check the crossed clues. Undo a layer and try again.":"Check the order of the layers. Undo the last pour and try again.";
+          break;
+        }
+        servedNote=(tier?"Puzzle solved!":Bay.drinks[ticket.id][2]+" loved it!")+" +"+ticket.pay+" coins";
+        cups[tier]="";
+        announceAwards(backfillAchievements(s,Date.now()));
+        save();jukebox.cue("serve");render();return;
       }
     }
     renderPanel();
-    if(key==="tab")panel.scrollTop=0;
   }
   return {page,handle,open};
 })();

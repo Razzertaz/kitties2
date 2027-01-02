@@ -16,6 +16,8 @@ const versionMessage="This save is from a different version of Kitties. Your cur
 const fullMessage="Café full · Find a home";
 const roomSize=15, restMs=20000, growthMs=60000, feedBoostMs=30000;
 const standardPay=10;
+const homePay=c=>c.special?100:standardPay;
+const guestSpecialBonus=150;
 const coffeeLevel=s=>s.owned.includes("coffee2")?2:s.owned.includes("coffee1")?1:0;
 const cafeVisitMs=s=>[60000,30000,10000][coffeeLevel(s)];
 const items={
@@ -26,6 +28,9 @@ const items={
   fountain:["Fountain of Love",4500,"Raise each ready pair’s chance of a kitten from 15% to 25% per round.",120,"garden"],
   pavilion:["Butterfly Pavilion",6000,"Welcome butterflies and expand the garden from 8 to 12 adults, enough for up to 6 pairs.",120,"extension"],
   matchmaker:["Matchmaker",10000,"Give pairs with the best odds of a missing album coat the first chance each round.",120,"garden"],
+  starRoses:["Star Roses",7500,"Double the chance of a special coat for each garden kitten from 1.68% to 3.36%.",120,"garden"],
+  wishingWell1:["Wishing Well I",4000,"Give each repeat special in the garden a 25% chance to become a variant missing from your album.",120,"garden"],
+  wishingWell2:["Wishing Well II",6000,"Raise the chance of replacing a repeat garden special with a missing variant from 25% to 50%.",120,"wishingWell1"],
   brush:["Grooming Brush",44,"Tap once to fill all three hearts. No need to hold the pet button."],
   ball:["Yarn Ball",48,"Set the yarn on the floor and tap it to start a game with awake cats. Earn colors through guest stories."],
   finder:["Coat Finder",300,"Find the adult pair most likely to add a new coat to your album. Use in Breeding with hints on and no active goal.",20],
@@ -55,17 +60,49 @@ const items={
 const upgrades=["brush","tray","bench","basket"], projects=["journal","rail","kit","golden","cozy","night"];
 const accessories=["bow","scarf"], decorations=["rug","plant","cozy","blanket","bunting","bell","guardian"];
 const specialVariants=[
-  {id:"rainbow",name:"Rainbow",weight:40}, {id:"golden",name:"Golden",weight:32},
-  {id:"cosmic",name:"Cosmic",weight:24}, {id:"aurora",name:"Aurora",weight:20},
-  {id:"frost",name:"Frost",weight:16}, {id:"sakura",name:"Sakura",weight:12},
-  {id:"ember",name:"Ember",weight:8}, {id:"moonlight",name:"Moonlight",weight:8},
-  {id:"prism",name:"Prism",weight:4}, {id:"stardust",name:"Stardust",weight:4}
-];
+  {id:"rainbow",name:"Rainbow",weight:30}, {id:"golden",name:"Golden",weight:22},
+  {id:"cosmic",name:"Cosmic",weight:16}, {id:"aurora",name:"Aurora",weight:10},
+  {id:"frost",name:"Frost",weight:3}, {id:"sakura",name:"Sakura",weight:1},
+  {id:"ember",name:"Ember",weight:0.5}, {id:"moonlight",name:"Moonlight",weight:0.5},
+  {id:"prism",name:"Prism",weight:0.5}, {id:"stardust",name:"Stardust",weight:0.5},
+  {id:"lagoon",name:"Lagoon",weight:30}, {id:"honeycomb",name:"Honeycomb",weight:22},
+  {id:"clover",name:"Clover",weight:16}, {id:"strawberry",name:"Strawberry",weight:10},
+  {id:"amethyst",name:"Amethyst",weight:3}, {id:"koi",name:"Koi",weight:1},
+  {id:"firefly",name:"Firefly",weight:0.5}, {id:"monarch",name:"Monarch",weight:0.5},
+  {id:"eclipse",name:"Eclipse",weight:0.5}, {id:"phoenix",name:"Phoenix",weight:0.5}
+].map((variant,i)=>({...variant,number:fields.length+i+1}));
+const originalSpecialCount=10;
+const previousAlbumSize=fields.length+originalSpecialCount;
+const albumSize=fields.length+specialVariants.length;
 const specialChanceTotal=specialVariants.reduce((sum,v)=>sum+v.weight,0);
-function rollSpecial(random=Math.random) {
-  const roll=random()*10000;
+const cafeBonusAt=fields.length-5;
+const specialMultiplier=(s,garden)=>garden && s.owned.includes("starRoses")?2:1;
+function cafeRedirect(s){
+  const count=Object.keys(s.album).length;
+  return count===fields.length ? 1 : count>=cafeBonusAt ? .5 : 0;
+}
+function specialOdds(s,garden=false){
+  const multiplier=specialMultiplier(s,garden);
+  const missing=specialVariants.filter(v=>!s.specialCats[v.id]);
+  const missingWeight=missing.reduce((sum,v)=>sum+v.weight,0);
+  const bonus=garden ? Garden.wellChance(s) : cafeRedirect(s);
+  const redirect=missing.length?bonus:0;
+  const newWeight=missingWeight+redirect*(specialChanceTotal-missingWeight);
+  return {multiplier,missing,missingWeight,redirect,rate:specialChanceTotal*multiplier,newRate:newWeight*multiplier};
+}
+function rollCoat(s,random=Math.random,garden=false){
+  const coat=rollSpecial(random,specialVariants,10000/specialMultiplier(s,garden));
+  if(!coat || !s.specialCats[coat])return coat;
+  const {missing,missingWeight,redirect}=specialOdds(s,garden);
+  if(redirect && random()<redirect)return rollSpecial(random,missing,missingWeight);
+  return coat;
+}
+// A special roll replaces the ordinary photo after the genes have been drawn.
+const ordinaryPercent=(count,n=1,specialRate=specialChanceTotal)=>percent(count*(1-specialRate/10000),n);
+function rollSpecial(random=Math.random,variants=specialVariants,range=10000) {
+  const roll=random()*range;
   let edge=0;
-  for(const variant of specialVariants) { edge+=variant.weight; if(roll<edge) return variant.id; }
+  for(const variant of variants) { edge+=variant.weight; if(roll<edge) return variant.id; }
   return null;
 }
 const ballColors=["Coral","Harbor Blue","Peach","Moonlight"];
@@ -102,17 +139,29 @@ function natureOf(s,c) {
   return natureRoll(s,c)%temperaments.length;
 }
 const signatures={
-  rainbow:["Dancer","twirl"],golden:["Regal","pride"],cosmic:["Stargazer","stars"],
-  aurora:["Dreamer","sway"],frost:["Snow tracker","drift"],sakura:["Petal catcher","petal"],
-  ember:["Firecracker","spark"],moonlight:["Night singer","sing"],prism:["Light chaser","glint"],
-  stardust:["Wish maker","wish"]
+  rainbow:["Dancer","twirl","Twists and hops in a sparkling dance."],
+  golden:["Regal","pride","Lifts its chin and closes its eyes like royalty."],
+  cosmic:["Stargazer","stars","Gazes up and follows the stars."],
+  aurora:["Dreamer","sway","Sways gently as green lights rise."],
+  frost:["Snow tracker","drift","Tilts its head and paws at snowflakes."],
+  sakura:["Petal catcher","petal","Bats at pink petals as they float by."],
+  ember:["Firecracker","spark","Wiggles, then leaps through a shower of sparks."],
+  moonlight:["Night singer","sing","Tips its head back and sings with eyes closed."],
+  prism:["Light chaser","glint","Hops up to catch flashes of light."],
+  stardust:["Wish maker","wish","Raises one paw to wish on a star."],
+  lagoon:["Wave rider","surf","Dips and rises with a rolling wave."],
+  honeycomb:["Busy bee","buzz","Twitches both ears and buzzes its tail."],
+  clover:["Lucky step","skip","Skips twice and lands with a head tilt."],
+  strawberry:["Berry picker","pluck","Reaches up, then licks a paw."],
+  amethyst:["Crystal queen","bow","Bows slowly as crystals glimmer."],
+  koi:["Pond watcher","fish","Leans over and taps the water."],
+  firefly:["Glow seeker","follow","Follows a light as it spirals up."],
+  monarch:["Butterfly","flutter","Flutters both paws like wings."],
+  eclipse:["Sun catcher","shade","Shields its eyes with a raised paw."],
+  phoenix:["Reborn","rise","Curls low and springs up in a blaze."]
 };
-const habits=[
-  ["Hides in a box with just the ears showing.","I bought Clover a bed. The box won."],
-  ["Watches seagulls from the windowsill.","Clover counted seven seagulls today. I think it was the same one."],
-  ["Kneads a pillow with alternating paws.","Clover stretched my sweater a whole size."]
-];
 // Append new goals after the original 17 so existing save IDs remain stable.
+const specialAchievements=specialVariants.map(v=>[v.name,"Breed a kitten with the "+v.name+" special coat.",s=>[Number(!!s.specialCats[v.id]),1]]);
 const extraAchievements=[
   ["Busy Nursery","Welcome 25 kittens.",s=>[s.born,25]],
   ["A Hundred Whiskers","Welcome 100 kittens.",s=>[s.born,100]],
@@ -147,15 +196,22 @@ const extraAchievements=[
   ["All Recessive","Breed a female kitten with bb dd aa ll ss oo pp cc.",s=>[Number(s.bredGenes.includes("bb dd aa ll ss oo pp cc")),1]],
   ["All Dominant","Breed a female kitten with BB DD AA LL SS OO PP CC.",s=>[Number(s.bredGenes.includes("BB DD AA LL SS OO PP CC")),1]],
   ["A Full House","Breed a litter of three kittens at once.",s=>[Number(s.bredGoals.includes("triple-litter")),1]],
-  ...specialVariants.map(v=>[v.name,"Breed a kitten with the "+v.name+" special coat.",s=>[Number(!!s.specialCats[v.id]),1]]),
+  ...specialAchievements.slice(0,originalSpecialCount),
   ["Open for Coffee","Buy Freshly Brewed Coffee to open the coffee bar.",s=>[Number(coffeeLevel(s)>0),1]],
-  ["The Whole Menu","Serve all nine regular drink recipes.",s=>[Bay.variety(Bay.read(s)),Bay.drinks.length]],
+  ["Nine Lives Café","Serve nine different Basic drinks.",s=>[Bay.variety(Bay.read(s)),9]],
   ["Secret Ingredient","Solve a Secret menu recipe.",s=>[Bay.read(s).specials,1]],
   ["Mission Accomplished","Claim all 24 guest mission rewards.",s=>[(s.tipSteps||[]).reduce((a,b)=>a+b,0),tipTrails.flat().length]],
   ["First Bloom","Welcome your first kitten in Rose Garden.",s=>[s.garden?.born||0,1]],
-  ["Garden in Full Bloom","Welcome 50 kittens in Rose Garden.",s=>[s.garden?.born||0,50]]
+  ["Garden in Full Bloom","Welcome 50 kittens in Rose Garden.",s=>[s.garden?.born||0,50]],
+  ...specialAchievements.slice(originalSpecialCount),
+  ["White Maneki-neko","Collect all "+fields.length+" regular coats.",s=>[Object.keys(s.album).length,fields.length]],
+  ["Golden Maneki-neko","Discover all "+specialVariants.length+" shiny special coats.",s=>[Object.keys(s.specialCats).length,specialVariants.length]],
+  ["The Whole Menu","Serve all 10 Basic recipes.",s=>[Bay.variety(Bay.read(s)),10]],
+  ["Triple Treat","Solve all 10 Medium recipes.",s=>[Bay.variety(Bay.read(s),1),10]],
+  ["Four-Layer Master","Solve all 10 Hard recipes.",s=>[Bay.variety(Bay.read(s),2),10]],
+  ["A Hundred Cups","Serve 100 drinks across all three levels.",s=>[Bay.served(Bay.read(s))+Bay.read(s).specials,100]]
 ];
-const milestones=[12,30,60,90,fields.length];
+const milestones=[12,30,60,90,albumSize];
 const achievements=[
   ["Four Little Paws","Welcome a kitten."],["Gentle Hands","Fill 10 bowls and 10 hearts."],
   ["The Six Base Colors","Collect Black, Blue, Chocolate, Lilac, Red and Cream coats."],["It Runs in the Family","Breed a long-haired kitten from two short-haired cats."],
@@ -166,7 +222,9 @@ const achievements=[
   ...["First Page","Harbor Views","Harbor Explorer","Coat Collector","Every Color in the Harbor"].map((name,i)=>[name,"Collect "+milestones[i]+" photos."]),
   ...extraAchievements.map(([name,desc])=>[name,desc])
 ];
-const specialAward=i=>i>=50 && i<50+specialVariants.length;
+const specialAwardIndices=specialAchievements.map(entry=>17+extraAchievements.indexOf(entry));
+const whiteNeko=76,goldenNeko=77;
+const specialAward=i=>specialAwardIndices.includes(i);
 const awardId=i=>String(i+1).padStart(2,"0");
 const earnedAward=(s,i)=>Object.hasOwn(s.awards,awardId(i));
 const awardCount=s=>achievements.filter((_,i)=>earnedAward(s,i)).length;
@@ -176,7 +234,7 @@ const time=n=>natural(n) && n<=8640000000000000;
 const sameGenes=(a,b)=>a.join("")===b.join("");
 const sexNames={male:"Male",female:"Female"};
 const byId=(s,id)=>s.cats.find(c=>c.id===id);
-const total=s=>Object.keys(s.album).length;
+const total=s=>Object.keys(s.album).length+Object.keys(s.specialCats??{}).length;
 // Nursery residents keep their identity and family history, but have no café seat.
 const inCafe=c=>c.seat!==null;
 const cafeCats=s=>s.cats.filter(inCafe);
@@ -230,10 +288,19 @@ function albumOffer(s,id) {
   return {cost,depth,reason:!free(s)?fullMessage:s.coins<cost?"Not enough coins":""};
 }
 function register(s,c,now) {
+  if(c.special) {
+    if(s.specialCats[c.special]) return false;
+    s.specialCats[c.special]={name:c.name,g:[...c.g],sex:c.sex,at:now,special:c.special};
+    return true;
+  }
   const id=field(c.g,c.sex);
   if(s.album[id]) return false;
   s.album[id]={name:c.name,g:[...c.g],at:now,depth:breedingDepth(c)};
   return true;
+}
+function hasPhoto(s,c) {
+  return c.special===undefined ? !!s.album[field(c.g,c.sex)] :
+    typeof c.special==="string" && Object.hasOwn(s.specialCats,c.special);
 }
 function addCat(s,name,g,sex,seat,origin,now,parents=[]) {
   const genes=genesForSex(g,sex);
@@ -318,7 +385,7 @@ function missingGeneOffer(s) {
 function adviceTip(s,now,pairIds=[]) {
   if(!free(s)) return {type:"full",text:fullMessage};
   if(s.target!==null) return {type:"goal",text:`Breeding Goal #${s.target+1} · ${description(s.target)}`};
-  if(s.wonAt) return {type:"won",text:"All "+fields.length+" photos collected!"};
+  if(s.wonAt) return {type:"won",text:"All "+albumSize+" photos collected!"};
   if(s.hints && !s.born) {
     const [a,b]=pairIds.map(id=>byId(s,id));
     if(!a || !b) return {type:"first-litter",text:"Choose an adult male and an adult female in Breeding."};
@@ -327,7 +394,7 @@ function adviceTip(s,now,pairIds=[]) {
   }
   if(s.hints && !s.owned.includes("brush") && s.coins>=items.brush[1])
     return {type:"brush",text:items.brush[0]+" · "+items.brush[1]+" coins"};
-  return {type:"progress",text:total(s)+"/"+fields.length+" photos · "+completed(s)+" completed guest stories"};
+  return {type:"progress",text:total(s)+"/"+albumSize+" photos · "+completed(s)+" completed guest stories"};
 }
 
 const canBoost=(c,now)=>!adult(c,now) && c.origin==="born" && !c.handFed;
@@ -360,7 +427,7 @@ function breed(s,a,b,n,now,random=Math.random,sexRandom=drawSex,specialRandom=Ma
       s.garden.nursery.unshift(cat.id);
       s.garden.born++;
     }
-    cat.special=rollSpecial(specialRandom);
+    cat.special=rollCoat(s,specialRandom,nursery);
     if(!cat.special) delete cat.special;
     cat.depth=1+Math.max(breedingDepth(a),breedingDepth(b));
     s.born++;
@@ -408,8 +475,8 @@ function validCat(c,s,now) {
     !time(c.adultAt) || !natural(c.restUntil) || c.restUntil>now+restMs || c.restUntil>0 && (c.sex!=="female" || !adult(c,now)) ||
     typeof c.food!=="boolean" || typeof c.love!=="boolean" ||
     c.wear!=="" && !(accessories.includes(c.wear) && s.owned.includes(c.wear)) ||
-    c.special!==undefined && (c.origin!=="born" || !Object.hasOwn(s.specialCats,c.special)) ||
-    !Array.isArray(c.parents) || !s.album[field(c.g,c.sex)]) return false;
+    c.special!==undefined && c.origin!=="born" ||
+    !Array.isArray(c.parents) || !hasPhoto(s,c)) return false;
   if(c.handFed!==undefined && (c.handFed!==true || c.origin!=="born" || !c.food && !adult(c,now))) return false;
   if(c.locked!==undefined && typeof c.locked!=="boolean") return false;
   if(c.depth!==undefined && !natural(c.depth)) return false;
@@ -509,10 +576,19 @@ function decode(raw,now=Date.now()) {
           if(id===data.target) data.target=null;
         }
       }
-      if(total(data)===fields.length && data.wonAt===null) finish(data,now);
       data.version=5;
     }
     if(data.version===5) { data.specialCats={}; data.version=6; }
+    // Keep earlier medals and dates while allowing one win at 500.
+    if(data.wonAt!==null && total(data)<albumSize && Object.keys(data.album).length===fields.length) {
+      // Earlier winners could only have photos from the original special set.
+      if(specialVariants.slice(originalSpecialCount).some(v=>data.specialCats[v.id]))return null;
+      const previous=specialVariants.slice(0,originalSpecialCount).every(v=>data.specialCats[v.id]);
+      const key=previous?"previousAlbumWonAt":"regularWonAt";
+      if(data[key]!==undefined || !time(data.wonAt)) return null;
+      data[key]=data.wonAt;
+      data.wonAt=null;
+    }
     if(data.bred===undefined || data.bredGenes===undefined) {
       const born=data.cats.filter(c=>c.origin==="born");
       data.bred??=[...new Set(born.map(c=>field(c.g,c.sex)))];
@@ -522,7 +598,14 @@ function decode(raw,now=Date.now()) {
     if(!Garden.migrate(data))return null;
     // Keep the v6 field for compatibility, but retire the old toggle on load and import.
     if(data.reduced===true)data.reduced=false;
-    return validGame(data,now)?data:null;
+    if(!validGame(data,now))return null;
+    // Keep old letters intact unless an earlier generator repeated one verbatim.
+    const messages=new Set();
+    for(const card of data.cards) {
+      if(messages.has(card.text))card.text=postcardText(data,card,card.guest,card.step,messages);
+      messages.add(card.text);
+    }
+    return data;
   } catch { return null; }
 }
 function loadGame(storage,now=Date.now()) {
@@ -607,7 +690,7 @@ function rarityBonus(c) {
   }
   return Math.round(4*Math.log2(ways/count));
 }
-const guestPay=(c,step)=>rewards[step]+rarityBonus(c);
+const guestPay=(c,step)=>rewards[step]+rarityBonus(c)+(c.special?guestSpecialBonus:0);
 const guestStories=[
   ["Alma","Bookseller",["Tabby","Tabby with socks","Long-haired tabby"],["My empty reading chair has a new occupant.","We read together every afternoon.","The book club has a new member."]],
   ["Ben","Potter",["Short hair","Chocolate","Chocolate with a blaze"],["My new studio has a little helper.","Tiny paw prints cover the clay.","Our paw print exhibit opened today."]],
@@ -659,6 +742,7 @@ function wishMatches(id,wish) {
 }
 const matches=(c,wish)=>c.origin==="born" && wishMatches(field(c.g,c.sex),wish);
 const steps=(s,id)=>s.cards.filter(card=>card.guest===id).length;
+const fulfilledWishes=s=>s.cards.filter(card=>card.guest!==null).length;
 const completed=s=>s.cards.filter(c=>c.step===2).length;
 const availableColors=s=>1+[5,15,30].filter(n=>completed(s)>=n).length;
 // Each finished story advances one of the three guest slots. Scan the
@@ -688,7 +772,7 @@ const tipTrails=[
     ["Help 3 cats find homes","Look for guest offers in My Cats. They pay more than a standard home.",3,s=>s.adopted,"cats"],
     ["Complete 2 guest stories","Match three café-born cats to one guest’s wishes to finish their story.",2,completed,"guests"],
     ["Open a second room","Buy the Window Bench, then add a room for 15 more cats.",2,s=>s.roomCount,"rooms"],
-    ["Serve all 9 recipes","Pick a drink you haven’t served yet. Each finished order brings a new ticket.",9,s=>Bay.variety(Bay.read(s)),"bayCoffee"],
+    ["Serve 9 different Basic drinks","Each Basic order draws a random recipe. Check your recipe book to see which ones you’ve served.",9,s=>Bay.variety(Bay.read(s)),"bayCoffee"],
     ["Complete 10 guest stories","Try breeding for a guest’s next wish. Their final request pays the most.",10,completed,"guests"],
     ["Finish 6 Harbor Projects","The Café Care Kit in Café Helpers counts toward this set too.",6,s=>projects.filter(k=>s.owned.includes(k)).length,"projects"],
     ["Welcome 25 garden kittens","Expand the garden so more adults can find a partner each round.",25,s=>s.garden?.born||0,"garden"]
@@ -701,7 +785,7 @@ const tipTrails=[
     ["Collect 120 coats","Switch between Standard and Colorpoint in the Album to find gaps.",120,total,"album"],
     ["Collect 180 coats","In Rose Garden, the Matchmaker favors pairs that can fill album gaps.",180,total,"garden"],
     ["Collect 300 coats","Save promising pairs in the Pair Journal so you can return to them later.",300,total,"breed"],
-    ["Complete the coat album","Set a missing photo as your goal. Compare the parents’ genes to find the last few combinations.",fields.length,total,"album"]
+    ["Complete the coat album","Set goals for missing regular coats. Any kitten can reveal one of the "+specialVariants.length+" special coats.",albumSize,total,"album"]
   ]
 ];
 function guestTip(s,slot){
@@ -746,14 +830,65 @@ function offers(s,c) {
     .filter(({guest,step})=>matches(c,s.guests[guest].requests[step]))
     .sort((a,b)=>b.step-a.step || a.guest%3-b.guest%3);
 }
+// A keepsake uses the cat's own temperament and coat. No gameplay rolls are spent.
+const postcardMoments=[
+  ["counted seven gulls. I think it was the same one.","followed a trail of bubbles all the way to the sink."],
+  ["purred so loudly I missed the kettle whistling.","kneaded my favorite sweater a whole size bigger."],
+  ["chased a sunbeam right into my slippers.","caught a ball of yarn and unravelled half my scarf."],
+  ["tried out the new bed. The box won.","slept through the foghorn but woke for a whisper of cheese."],
+  ["hid one of my socks. The other turned up in the bread bin.","stole my pencil and left a paw print in its place."],
+  ["crept out from under the chair and tucked a paw into my hand.","finally curled up on my lap. We stayed there for hours."],
+  ["inspected every cushion and picked the one I was sitting on.","claimed the top shelf. I need permission to get my books."]
+];
+const specialMoments={
+  rainbow:"twirled in the rain and left a rainbow on the doorstep.",
+  golden:"sat in the sunlight, and for a moment I thought we had two suns.",
+  cosmic:"fell asleep with a tiny planet still circling one ear.",
+  aurora:"lit the curtains with ribbons of green and violet.",
+  frost:"left a trail of snowflakes on the warm windowsill.",
+  sakura:"caught a blossom and tucked it behind my ear.",
+  ember:"jumped into a shower of sparks. The hearth purred back.",
+  moonlight:"sang to the moon until every cat on the quay joined in.",
+  prism:"split a sunbeam into colors all over the ceiling.",
+  stardust:"raised a paw and a star fell straight into the sea.",
+  lagoon:"rocked to the tide until we both fell asleep.",
+  honeycomb:"buzzed so sweetly the bees came to the window.",
+  clover:"skipped over a four-leaf clover. I pressed it in a book for you.",
+  strawberry:"chose the ripest berry and carried it home like a prize.",
+  amethyst:"bowed in the sunlight and scattered violet sparks across the rug.",
+  koi:"tapped the pond and every fish came up to say hello.",
+  firefly:"guided a lost firefly back to the garden.",
+  monarch:"fluttered both paws and a butterfly landed on one.",
+  eclipse:"held up one paw and hid the whole sun from view.",
+  phoenix:"leapt up in a blaze of light and landed softly in my arms."
+};
+function postcardText(s,c,guest,step,used=new Set(s.cards.map(card=>card.text))) {
+  const story=guest===null?"We’re settling in by the harbor.":s.guests[guest].story[step];
+  const times=["This morning","Just before tea","At sunset","After a long nap","When the ferry came in","Between showers","After breakfast","On our first day together"];
+  const endings=["Wish you were here!","We saved you a seat.","Sending you a paw print!","Thank you for bringing us together.","Come see us soon.","We both miss the café."];
+  const roll=natureRoll(s,c),habits=postcardMoments[natureOf(s,c)];
+  const moment=c.special?specialMoments[c.special]:habits[(roll>>>8)%habits.length];
+  for(let i=0;i<times.length*endings.length;i++) {
+    const pick=(roll>>>12)+i;
+    const text=story+" "+times[pick%times.length]+", "+c.name+" "+moment+" "+endings[Math.floor(pick/times.length)%endings.length];
+    if(!used.has(text))return text;
+  }
+  // Even if a player keeps reusing one name, the final postmark stays unique.
+  let mark=c.id;
+  const note=story+" "+c.name+" "+moment+" With love from Pier ";
+  while(used.has(note+mark+"."))mark++;
+  return note+mark+".";
+}
 function adopt(s,c,now,guest,step) {
   if(adoptionError(s,c,now,guest,step)) return false;
-  if(guest===null) s.coins+=standardPay;
-  else {
-    const story=s.guests[guest].story[step];
-    s.cards.push({guest,step,name:c.name,g:[...c.g],id:c.id,text:story+" "+habits[c.id%3][1].replace("Clover",()=>c.name)});
-    s.coins+=guestPay(c,step);
-    if(step===2) s.guests[guest+3]=makeGuest(s,guest+3);
+  const pay=guest===null?homePay(c):guestPay(c,step);
+  if(s.coins>Number.MAX_SAFE_INTEGER-1000-pay)return false;
+  s.coins+=pay;
+  if(guest!==null || c.special) {
+    const card={guest,step:guest===null?null:step,name:c.name,g:[...c.g],id:c.id,text:postcardText(s,c,guest,step)};
+    if(c.special) card.special=c.special;
+    s.cards.push(card);
+    if(card.step===2) s.guests[guest+3]=makeGuest(s,guest+3);
   }
   if(s.garden){
     Garden.change(s,"leave",c,now);
@@ -767,6 +902,10 @@ function roomOffer(s) {
   const room=s.roomCount+1;
   return room>10?null:{room,cost:300+(room-2)*35,photos:20+(room-2)*5};
 }
+function upgradeUnlocked(s,key) {
+  const requires=key==="room"?"bench":items[key][4];
+  return !requires || s.owned.includes(requires);
+}
 function purchase(s,key,room=null) {
   let cost,photos=0,reason="";
   if(Object.hasOwn(bases,key)) {
@@ -776,12 +915,12 @@ function purchase(s,key,room=null) {
     const offer=roomOffer(s);
     if(!offer || room!==offer.room) return {reason:"Room unavailable"};
     ({cost,photos}=offer);
-    if(!s.owned.includes("bench")) reason="Requires Window Bench";
+    if(!upgradeUnlocked(s,key)) reason="Requires Window Bench";
   } else if(Object.hasOwn(items,key)) {
     const item=items[key];
     cost=item[1];photos=item[3]||0;
     if(s.owned.includes(key)) reason="Owned";
-    else if(item[4] && !s.owned.includes(item[4])) reason="Requires "+items[item[4]][0];
+    else if(!upgradeUnlocked(s,key)) reason="Requires "+items[item[4]][0];
   } else return {reason:"Unavailable"};
   if(!reason && total(s)<photos) reason="Requires "+photos+" photos";
   if(!reason && s.coins<cost) reason="Not enough coins";
@@ -805,7 +944,7 @@ function buy(s,key,now,sex,room) {
 function progress(s) {
   const photos=total(s);
   return [[s.born,1],[Math.min(s.food,s.love),10],[new Set(Object.keys(s.album).map(id=>parts(Number(id))[0]).filter(color=>color<6)).size,6],
-    null,null,null,null,[new Set(Object.keys(s.album).map(id=>id%3)).size,3],[s.cards.length,1],[completed(s),3],
+    null,null,null,null,[new Set(Object.keys(s.album).map(id=>id%3)).size,3],[fulfilledWishes(s),1],[completed(s),3],
     [upgrades.filter(k=>s.owned.includes(k)).length,4],[Number(s.active.length>0 && s.cats.some(c=>c.wear)),1],
     ...milestones.map(n=>[photos,n]),...extraAchievements.map(([, ,measure])=>measure(s))];
 }
@@ -820,7 +959,7 @@ function grantAwards(s,now,values,start=0) {
   return awarded;
 }
 function backfillAchievements(s,now) {
-  return grantAwards(s,now,progress(s),achievements.length-extraAchievements.length);
+  return grantAwards(s,now,progress(s),achievements.length-extraAchievements.length-milestones.length);
 }
 function finish(s,now,babies=[]) {
   const result={babies,awards:[],won:false,matched:false};
@@ -828,7 +967,6 @@ function finish(s,now,babies=[]) {
   if(babies.length===3 && !s.bredGoals.includes("triple-litter")) s.bredGoals.push("triple-litter");
   for(const baby of babies) {
     const c=baby.cat;
-    if(c.special && !s.specialCats[c.special]) s.specialCats[c.special]={name:c.name,g:[...c.g],sex:c.sex,at:now,special:c.special};
     const id=field(c.g,c.sex);
     if(!s.bred.includes(id)) s.bred.push(id);
     const genotype=c.g.join(" ");
@@ -838,7 +976,7 @@ function finish(s,now,babies=[]) {
     if(c.g[2]!=="aa" && c.g[6]==="PP" && parents.every(g=>g[6]==="Pp") && !s.bredGoals.includes("marbled-from-striped")) s.bredGoals.push("marbled-from-striped");
     if(c.g[7]==="cc" && parents.every(g=>g[7]==="Cc") && !s.bredGoals.includes("colorpoint-from-carriers")) s.bredGoals.push("colorpoint-from-carriers");
     // Keep the result with each kitten, independent of later goal changes.
-    baby.repeatGoalMatch=s.targetSticky && s.target===field(c.g,c.sex);
+    baby.repeatGoalMatch=!c.special && s.targetSticky && s.target===id;
     if(c.g[3]==="ll" && parents.every(g=>g[3]!=="ll")) eventAwards[3]=[1,1];
     if(c.g[1]==="dd" && parents.every(g=>g[1]==="Dd")) eventAwards[4]=[1,1];
     if(c.g.every((pair,i)=>pair===variants[i][1])) eventAwards[5]=[1,1];
@@ -855,7 +993,7 @@ function finish(s,now,babies=[]) {
       s.target=null;
     }
   }
-  if(total(s)===fields.length && s.wonAt===null) {
+  if(total(s)===albumSize && s.wonAt===null) {
     s.wonAt=now;
     result.won=true;
   }
@@ -1001,12 +1139,18 @@ function act(s,action,now=Date.now(),random=Math.random,sexRandom=drawSex,specia
 function validStories(s) {
   const ids=new Set(s.cats.map(c=>c.id)),visits=[0,1,2],counts=[];
   for(const card of s.cards) {
-    if(!card || !natural(card.guest) || !visits.includes(card.guest) || !s.guests[card.guest] ||
-      !natural(card.step) || card.step!==(counts[card.guest]||0) || !validGenes(card.g) ||
+    if(!card || !validGenes(card.g) ||
       !validName(card.name) || typeof card.text!=="string" || card.text.length>1000 ||
       !natural(card.id) || !card.id || card.id>=s.nextId || ids.has(card.id) ||
-      !s.album[field(card.g)] || !wishMatches(card.legacyCoat===true?swapCoatIndex(field(card.g)):field(card.g),s.guests[card.guest].requests[card.step])) return false;
+      !hasPhoto(s,card)) return false;
     ids.add(card.id);
+    if(card.guest===null) {
+      if(!card.special || card.step!==null)return false;
+      continue;
+    }
+    if(!natural(card.guest) || !visits.includes(card.guest) || !s.guests[card.guest] ||
+      !natural(card.step) || card.step!==(counts[card.guest]||0) ||
+      !wishMatches(card.legacyCoat===true?swapCoatIndex(field(card.g)):field(card.g),s.guests[card.guest].requests[card.step])) return false;
     counts[card.guest]=card.step+1;
     if(card.step===2) visits[card.guest%3]+=3;
   }
@@ -1054,14 +1198,17 @@ function validGame(s,now=Date.now()) {
     (s.pendingTrophies!==undefined && !validList(s.pendingTrophies,Object.keys(s.awards))) ||
     !Object.entries(s.awards).every(([k,v])=>achievements.some((_,i)=>awardId(i)===k) && time(v)) ||
     (s.v3WonAt!==undefined && (!time(s.v3WonAt) || !fields.slice(0,baseFieldCount).every(id=>s.album[id]))) ||
-    (total(s)===fields.length?!time(s.wonAt):s.wonAt!==null) ||
-    earnedAward(s,16)!==(total(s)===fields.length || s.v3WonAt!==undefined)) return false;
+    (s.regularWonAt!==undefined && (!time(s.regularWonAt) || Object.keys(s.album).length!==fields.length)) ||
+    (s.previousAlbumWonAt!==undefined && (!time(s.previousAlbumWonAt) || Object.keys(s.album).length!==fields.length ||
+      !specialVariants.slice(0,originalSpecialCount).every(v=>s.specialCats[v.id]))) ||
+    (total(s)===albumSize?!time(s.wonAt):s.wonAt!==null) ||
+    earnedAward(s,16)!==(total(s)===albumSize || s.previousAlbumWonAt!==undefined || s.regularWonAt!==undefined || s.v3WonAt!==undefined)) return false;
   if(!s.cats.every(c=>validCat(c,s,now)) || !Object.keys(sexNames).every(sex=>s.cats.some(c=>adult(c,now)&&c.sex===sex)) ||
     new Set(s.cats.map(c=>c.name.split(" · ")[0])).size!==s.cats.length ||
     new Set(s.cats.map(c=>c.id)).size!==s.cats.length || new Set(cafeCats(s).map(c=>c.seat)).size!==cafeCount(s) ||
     !validList(s.cats.filter(c=>c.wear).map(c=>c.wear),accessories) || !validStories(s)) return false;
   if(s.roomCount>1 && (!s.owned.includes("bench") || total(s)<10+5*s.roomCount) ||
-    !s.owned.every(k=>total(s)>=(items[k][3]||0) && (!items[k][4] || s.owned.includes(items[k][4]))) ||
+    !s.owned.every(k=>total(s)>=(items[k][3]||0) && upgradeUnlocked(s,k)) ||
     typeof s.ballOut!=="boolean" || (s.ballOut || s.ballColor) && !s.owned.includes("ball") || s.ballColor>=availableColors(s) ||
     !["day","golden","night","lantern"].includes(s.sky) || s.sky!=="day" && !s.owned.includes(s.sky)) return false;
   if(!Garden.valid(s,now))return false;

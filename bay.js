@@ -12,25 +12,45 @@ const Bay=(()=>{
     ["Bee sting","030","Sol","A little honey between two shots. My boat leaves in five."],
     ["After eight","214","Mae","The last chocolate of the day, with milk and a mint leaf."],
     ["Sunrise float","531","Kit","A berry sunrise, a line of gold and a white cloud above it."],
-    ["Midnight truffle","252","Ada","Two layers of dark cocoa with a surprise in the middle."]
+    ["Midnight truffle","252","Ada","Two layers of dark cocoa with a surprise in the middle."],
+    ["Snowcap","011","Finn","One shot at the bottom, then two snowy layers of milk."]
   ];
+  // The positions in each list are saved recipe IDs. Only sort copies for display.
+  const menus=[drinks,[
+    ["Orchard mist","351"],["Tidepool mocha","420"],["Velvet berry","512"],
+    ["Harbor gold","031"],["Bramble leaf","543"],["Cloudbreak","140"],
+    ["Honeycomb","321"],["Mint sail","413"],["Rosewater","154"],["Dusk roast","205"]
+  ],[
+    ["Lantern glow","0321"],["Blackberry tide","5041"],["Mint eclipse","2405"],
+    ["Amber sail","3410"],["Harbor lights","5032"],["Wildflower","4315"],
+    ["Pearl diver","1520"],["Cocoa garden","2431"],["Winter orchard","4253"],["Juniper moon","0412"]
+  ]];
   const served=b=>b.orders.reduce((a,n)=>a+n,0);
-  const variety=b=>b.orders.filter(Boolean).length;
+  const variety=(b,tier=0)=>tier?(b.known?.[tier-1].length||0):b.orders.filter(Boolean).length;
   const empty=()=>({specials:0,orders:drinks.map(()=>0)});
   const read=s=>s.bay||empty();
   const safe=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
+  function validCounts(b,count){
+    return !!b && safe(b.specials) &&
+      (b.three===undefined || safe(b.three)&&b.three<=b.specials) && Array.isArray(b.orders) &&
+      b.orders.length===count && b.orders.every(safe) && (!b.specials||served(b)>=2);
+  }
+  const validId=(id,tier)=>Number.isInteger(id)&&id>=0&&id<menus[tier].length;
   function valid(s){
     const b=s.bay;
-    return b===undefined || !!b && safe(b.specials) && Array.isArray(b.orders) &&
-      b.orders.length===drinks.length && b.orders.every(safe) && (!b.specials||served(b)>=2);
+    return b===undefined || validCounts(b,drinks.length) &&
+      (b.picks===undefined || b.known!==undefined&&Array.isArray(b.picks)&&b.picks.length===menus.length&&b.picks.every(validId)) &&
+      (b.known===undefined || Array.isArray(b.known)&&b.known.length===2&&b.known.every((ids,i)=>
+        Array.isArray(ids)&&ids.length<=solved(b,i+3)&&ids.length<=menus[i+1].length&&
+        ids.every(id=>validId(id,i+1))&&new Set(ids).size===ids.length));
   }
 
   // Convert the former campaign once, before normal save validation.
-  function migrate(s){
+  function migrateCampaign(s){
     const b=s.bay;
     if(!b || !Object.hasOwn(b,"chapter"))return true;
     const sizes=[7,12,19,14,41,24,32,9,36,48,8,25,17,39,68];
-    if(!valid(s)||s.tipSteps!==undefined||!safe(b.chapter)||b.chapter>7||
+    if(!validCounts(b,9)||s.tipSteps!==undefined||!safe(b.chapter)||b.chapter>7||
       typeof b.lights!=="boolean"||typeof b.night!=="boolean"||b.night&&b.chapter<6||
       !Array.isArray(b.log)||b.log.length!==sizes.length||!b.bonds||typeof b.bonds!=="object"||
       !b.log.every(({n,best},i)=>safe(n)&&safe(best)&&(n?best>=sizes[i]&&best<=2*sizes[i]&&b.chapter>=2*Math.floor(i/5):best===0)))return false;
@@ -53,37 +73,79 @@ const Bay=(()=>{
     s.bay={specials:b.specials,orders:b.orders};
     return true;
   }
+  // The old generator was deterministic. Recover exact matching solutions
+  // without granting recipes for unrelated puzzles or changing lifetime totals.
+  function previousSolutions(s,size){
+    const menu=menus[size-2],found=new Set();
+    const count=solved(s.bay,size);
+    for(let i=0;i<count&&found.size<menu.length;i++){
+      const seed=s.seed+Math.imul(i+1,2654435761)+(size===3?1013904223:0);
+      const answer=shuffle([0,1,2,3,4,5],seed>>>0).slice(0,size).join("");
+      const id=menu.findIndex(([,recipe])=>recipe===answer);
+      if(id>=0)found.add(id);
+    }
+    return [...found];
+  }
+  function migrate(s){
+    if(!migrateCampaign(s))return false;
+    const b=s.bay;
+    if(b?.orders?.length===9){
+      if(!validCounts(b,9)||b.picks!==undefined||b.known!==undefined||!Number.isSafeInteger(s.seed))return false;
+      b.orders.push(0);
+      b.known=[previousSolutions(s,3),previousSolutions(s,4)];
+    }
+    return true;
+  }
   function credit(s,b,coins){
     if(s.coins>Number.MAX_SAFE_INTEGER-1000-coins)return false;
     s.bay=b;s.coins+=coins;return true;
   }
-  // Three open tickets. Every unserved recipe is offered before repeats.
-  function tickets(b){
-    const start=served(b)%drinks.length;
-    return drinks.map((_,i)=>(i+start)%drinks.length).sort((a,c)=>b.orders[a]-b.orders[c]).slice(0,3);
+  // Draw with replacement. Keep each order through retries, tab changes and reloads.
+  const draw=(tier,random)=>Math.floor(random()*menus[tier].length);
+  function start(s,random=Math.random){
+    if(!coffeeLevel(s)||s.bay?.picks)return false;
+    const b=s.bay??=empty();
+    b.picks=menus.map((_,tier)=>draw(tier,random));
+    b.known??=[[],[]];
+    return true;
   }
-  function serve(s,id,layers){
+  function book(b,tier){
+    return menus[tier].map(([name,recipe],id)=>{
+      const done=tier?b.known?.[tier-1].includes(id):b.orders[id];
+      return {id,name,recipe:done?recipe:null};
+    }).sort((a,b)=>Number(!!b.recipe)-Number(!!a.recipe)||a.name.localeCompare(b.name));
+  }
+  const payouts=[8,21,36];
+  const unlocked=b=>served(b)>=2;
+  const solved=(b,size)=>size===3?(b.three||0):b.specials-(b.three||0);
+  function board(b){
+    return b.picks.map((id,tier)=>{
+      const [title,recipe]=menus[tier][id],size=recipe.length;
+      return {id,title,size,level:["Basic","Medium","Hard"][tier],locked:tier>0&&!unlocked(b),
+        pay:payouts[tier],solved:tier?solved(b,size):served(b)};
+    });
+  }
+  function serve(s,id,layers,random=Math.random){
     if(!coffeeLevel(s))return 0;
     const b=read(s);
-    if(!tickets(b).includes(id)||layers!==drinks[id][1]||!safe(b.orders[id]+1))return 0;
-    const coins=b.orders[id]?2:6;
+    if(!b.picks||b.picks[0]!==id||layers!==drinks[id][1]||!safe(b.orders[id]+1))return 0;
+    const coins=payouts[0];
     if(!credit(s,b,coins))return 0;
-    b.orders[id]++;return coins;
+    b.orders[id]++;
+    b.picks[0]=draw(0,random);
+    return coins;
   }
-  // Secret menu. Keep clues that narrow the set of possible glasses until
-  // exactly one ordering remains. The guest keeps their order across reloads.
-  function special(s){
-    const b=read(s);
-    let seed=(s.seed+Math.imul(b.specials+1,2654435761))>>>0;
-    function shuffle(values){
-      for(let i=values.length-1;i>0;i--){
-        seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-        const j=Math.floor(seed/4294967296*(i+1));
-        [values[i],values[j]]=[values[j],values[i]];
-      }
-      return values;
+  function shuffle(values,seed){
+    for(let i=values.length-1;i>0;i--){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      const j=Math.floor(seed/4294967296*(i+1));
+      [values[i],values[j]]=[values[j],values[i]];
     }
-    const ids=shuffle([0,1,2,3,4,5]).slice(0,4).join("");
+    return values;
+  }
+  // Keep the clues for each recipe consistent and uniquely solvable.
+  function special(s,size=4){
+    const tier=size-2,id=s.bay.picks[tier],ids=menus[tier][id][1];
     const permutations=str=>!str?[""]:[...str].flatMap(i=>permutations(str.replace(i,"")).map(rest=>i+rest));
     const pool=[];
     for(const a of ids)for(const d of ids){
@@ -98,19 +160,25 @@ const Bay=(()=>{
     }
     let possible=permutations(ids);
     const clues=[];
-    for(const clue of shuffle(pool)){
+    for(const clue of shuffle(pool,Math.imul(1+id+10*tier,2654435761))){
       const remaining=possible.filter(clue.test);
       if(remaining.length<possible.length){possible=remaining;clues.push(clue);}
       if(possible.length===1)break;
     }
-    return {answer:ids,clues,choices:[...ids].sort(),guest:drinks[b.specials%drinks.length][2]};
+    return {answer:ids,clues,choices:[...ids].sort(),guest:drinks[id][2]};
   }
-  function solve(s,layers){
+  function solve(s,layers,size=4,random=Math.random){
     const b=read(s);
-    if(!coffeeLevel(s)||served(b)<2||!safe(b.specials+1)||special(s).answer!==layers||!credit(s,b,12))return false;
+    if(![3,4].includes(size)||!coffeeLevel(s)||!unlocked(b)||!b.picks||!safe(b.specials+1))return false;
+    const tier=size-2,id=b.picks[tier];
+    if(menus[tier][id][1]!==layers||!credit(s,b,payouts[tier]))return false;
+    if(size===3)b.three=solved(b,size)+1;
     b.specials++;
+    const known=b.known[tier-1];
+    if(!known.includes(id))known.push(id);
+    b.picks[tier]=draw(tier,random);
     return true;
   }
 
-  return {special,solve,ingredients,drinks,read,served,variety,valid,migrate,tickets,serve};
+  return {special,solve,ingredients,drinks,read,served,variety,valid,migrate,start,board,book,serve};
 })();

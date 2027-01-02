@@ -60,6 +60,30 @@ function pointMask(point,patch,type,mark) {
 }
 
 let specialArtSequence=0;
+// The illustrated portraits and the 3D coat textures share the same two-tone
+// motifs. Each path is centered on the origin in a 20-unit square.
+const specialPatterns={
+  lagoon:{palette:["#0bbbc6","#123e87","#bafff5"],accent:"#51e5d6",
+    shape:"M-10 4Q-4 -11 4 -7Q10 -5 7 1Q4 -4 1 0Q-1 5 10 4Q1 12 -10 4Z",detail:"M-9 5Q-4 0 -1 1Q-1 6 8 5Q0 11 -9 5Z"},
+  honeycomb:{palette:["#e79b1f","#6e3616","#ffec85"],accent:"#af5611",
+    shape:"M0 -10L9 -5V5L0 10L-9 5V-5Z",detail:"M0 -7L6 -3V3L0 7L-6 3V-3Z"},
+  clover:{palette:["#5cbf55","#12603b","#dbff98"],accent:"#29904d",
+    shape:"M0 0C-12 -1 -11 -10 -3 -9Q0 -9 0 -4C2 -13 14 -6 7 -1Q5 1 2 0C13 2 6 13 0 6C-5 13 -13 4 0 0Z",detail:"M0 -6L1 -1L6 -1L1 1L0 6L-1 1L-6 2L-2 0Z"},
+  strawberry:{palette:["#ff506f","#ad1747","#fff4cd"],accent:"#74d673",
+    shape:"M0 10C-18 -5 -5 -9 0 -5C5 -9 18 -5 0 10Z",detail:"M0 -4L-8 -8L-3 -8L0 -11L3 -8L8 -8L4 -4L6 -1L0 -3L-5 -1Z"},
+  amethyst:{palette:["#ac64eb","#431164","#ffdeff"],accent:"#9546c7",
+    shape:"M0 -11L7 -4L5 6L0 11L-6 5L-7 -4Z",detail:"M0 -9L3 -3L1 8L-2 4L-3 -3ZM4 -2L6 -3L4 5L2 7Z"},
+  koi:{palette:["#fff3dc","#fa6937","#fffcf4"],accent:"#302e3a",
+    shape:"M-11 0Q-4 -10 5 -2L10 -5L8 0L10 5L5 2Q-4 10 -11 0Z",detail:"M-8 -2Q-5 -6 -2 -4L-1 1Q-5 4 -8 -2ZM1 -3L5 -1L2 4Z"},
+  firefly:{palette:["#156456","#082c36","#fbff76"],accent:"#4ecdaa",
+    shape:"M0 -6C7 -6 7 7 0 9C-7 7 -7 -6 0 -6Z",detail:"M0 -2C-6 -15 -15 -5 -3 1L0 -1L3 1C15 -5 6 -15 0 -2Z"},
+  monarch:{palette:["#e9711a","#301f39","#fff6d2"],accent:"#ed6515",
+    shape:"M0 -2C-12 -15 -12 -3 -6 1C-11 8 -3 12 0 3C3 12 11 8 6 1C12 -3 12 -15 0 -2Z",detail:"M-1 -1L-8 -5L-6 0L-1 1L-5 3L-4 6L-1 3ZM1 -1L8 -5L6 0L1 1L5 3L4 6L1 3Z"},
+  eclipse:{palette:["#373347","#121320","#ffbb5c"],accent:"#191729",
+    shape:"M0 -10A10 10 0 1 1 -.01 -10Z",detail:"M-1 -8A8 8 0 1 1 -1.01 -8Z"},
+  phoenix:{palette:["#cf2a36","#651440","#ffdb69"],accent:"#fd6d24",
+    shape:"M0 11C-6 6 -11 2 -10 -8L-3 -1L0 -10L3 -1L10 -8C11 2 6 6 0 11Z",detail:"M0 9L-6 -1L-1 3L0 -4L1 3L6 -1Z"}
+};
 function specialOverlay(key, curled=false) {
   // Original pose geometry supplies the coat; ornaments are a separate layer.
   const pos=(x,y)=>curled?[25+x*.82,94+y*.38]:[x,y];
@@ -69,7 +93,16 @@ function specialOverlay(key, curled=false) {
   const gradient=(id,stops)=>'<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="1">'+stops.map(([offset,color])=>'<stop offset="'+offset+'" stop-color="'+color+'"/>').join("")+'</linearGradient></defs>';
   const jewel=(x,y,color)=>{const [px,py]=pos(x,y);return path(`M${px} ${py-8}L${px+7} ${py-2}L${px+4} ${py+8}L${px-4} ${py+8}L${px-7} ${py-2}Z`,color,"#fff4df",1.5)};
   let art="";
-  if(key==="rainbow") {
+  const motif=specialPatterns[key];
+  if(motif) {
+    const [base,tip,light]=motif.palette;
+    art=gradient("special"+key,[[0,tip],[.42,base],[.62,base],[1,tip]])+
+      [[42,48,1],[81,37,.9],[120,46,1],[57,122,.8],[100,117,1.15],[134,143,.85],[81,152,.72]].map(([x,y,r],i)=>{
+        const [px,py]=pos(x,y);
+        return `<g transform="translate(${px} ${py}) rotate(${(i%3-1)*17}) scale(${r*(curled?.72:1)})">`+
+          path(motif.shape,light,tip,.8)+path(motif.detail,motif.accent)+"</g>";
+      }).join("")+[[58,40],[108,54],[76,132],[118,146],[147,118]].map(([x,y])=>star(x,y,3,light)).join("");
+  } else if(key==="rainbow") {
     art=gradient("specialRainbow",[[0,"#ff315d"],[".18","#ff9c36"],[".36","#ffe64d"],[".54","#45d77d"],[".72","#35baff"],["1","#b65cff"]])+
       ribbon(curled?"M24 128Q67 91 103 124T174 130":"M24 137Q58 103 91 132T178 132","#fff2b0",5)+
       [ [43,54],[120,44],[148,115],[58,153],[103,91] ].map(([x,y])=>star(x,y,5,"#fff6d8")).join("");
@@ -201,11 +234,11 @@ function cat(id,accessory="",shadow=true,special="") {
 const achievementGroups=[
   ["Getting Started",[0,1,8,9],"cup","#ef9761"],
   ["Breeding & Genetics",[3,4,5,6,38,39,40,41,42,43,44,45,46,47,48,49],"cat","#bc9bde"],
-  ["Coat Collection",[2,7,12,13,14,15,16],"book","#73bade"],
+  ["Coat Collection",[2,7,12,13,14,15,16,whiteNeko],"book","#73bade"],
   ["Care & Growth",[17,18,19,20,21,36,37,64,65],"heart","#ef8888"],
-  ["Café & Community",[22,23,24,25,30,60,61,62,63],"house","#75c6af"],
+  ["Café & Community",[22,23,24,25,30,60,61,62,78,79,80,81,63],"house","#75c6af"],
   ["Expansion & Style",[10,11,26,27,28,29,31,32,33,34,35],"gem","#eeabd0"],
-  ["Special Discoveries",Array.from({length:10},(_,i)=>50+i),"star","#ffd258"]
+  ["Special Discoveries",[...specialAwardIndices,goldenNeko],"star","#ffd258"]
 ];
 const trophyShapes={
   cup:[[-9,-9],[9,-9],[7,0],[4,4],[0,6],[-4,4],[-7,0]],
@@ -216,8 +249,10 @@ const trophyShapes={
   gem:[[-10,-3],[-5,-9],[5,-9],[10,-3],[0,9]],
   star:[[0,-11],[3,-4],[11,-3],[5,2],[7,9],[0,6],[-7,9],[-5,2],[-11,-3],[-3,-4]]
 };
+const coffeeGlazes=["#63c7b1","#f7a359","#b491de","#ffcc58"];
 function awardTheme(i){
   const [title,,shape,color]=achievementGroups.find(([,ids])=>ids.includes(i));
+  if(coffeeGlazes[i-78])return {title,shape:"cup",color:coffeeGlazes[i-78]};
   return {title,shape,color};
 }
 function awardArt(i,earned,legacy=false){
@@ -237,11 +272,19 @@ function awardArt(i,earned,legacy=false){
     path("M19 11H45M19 39H45M24 17H40M24 33H40","none",mint,4)+tag(value);
   const portraits=()=>kitten(4,0,6,35,0,"bow")+kitten(2,27,16,38,0,"scarf");
   const award=(body)=>svg("0 0 64 64",body,"awardArt");
+  if(i===whiteNeko||i===goldenNeko){
+    const body=i===goldenNeko?gold:"#fff7e7";
+    return award(oval(32,42,19,17,body,border)+rect(13,31,37,8,red,4,border)+
+      path("M13 21L14 4L25 11Q32 9 39 11L50 4L51 21Q54 36 32 36Q10 36 13 21Z",body,ink)+
+      path("M20 22Q24 16 28 22M36 22Q40 16 44 22M28 27Q30 30 32 26Q34 30 36 27","none",ink,2.5)+
+      oval(31,40,5,5,gold,border)+oval(47,48,9,12,gold,border)+text(i===goldenNeko?"★":"♢",47,53,14)+
+      '<g class="luckyPaw">'+rect(4,17,14,30,body,7,border)+oval(11,24,4,3,"#f19182")+'</g>');
+  }
   if(specialAward(i)){
     if(!earned)return award(place(icons.cats,1,2,1.29)+oval(32,34,17,17,ink)+text("?",32,43,26,cream));
-    return cat(0,"",false,specialVariants[id-51].id);
+    return cat(0,"",false,specialVariants[specialAwardIndices.indexOf(i)].id);
   }
-  if(id>=13&&id<=17)return award(frame+kitten(id-13,15,9,36)+tag(legacy?240:milestones[id-13]));
+  if(id>=13&&id<=17)return award(frame+kitten(id-13,15,9,36)+tag(legacy||milestones[id-13]));
   if(id>=18&&id<=20)return award(kitten(4,6,-1,52)+tag([25,100,500][id-18]));
   switch(id){
     case 1:return award(kitten(4,0,0,58)+place(heart(red),39,33,.52));
@@ -285,6 +328,12 @@ function awardArt(i,earned,legacy=false){
     case 64:return award(rect(4,5,55,40,cream,12,border)+path("M14 44L9 56L30 44",cream,ink,2)+
       path("M19 24L28 32L44 15","none","#267964",6)+tag("24"));
     case 65:case 66:return award(kitten(4,0,0,52)+repeat(6,j=>oval(48+9*Math.cos(j*Math.PI/3),18+9*Math.sin(j*Math.PI/3),6,6,red,border))+oval(48,18,6,6,gold)+tag(id===65?1:50));
+    case 79:case 80:case 81:case 82:{
+      const glaze=coffeeGlazes[id-79];
+      return award(path("M46 15Q66 14 56 31L45 35","none",ink,5)+
+        path("M9 15H49L44 43H14Z",glaze,ink,3)+oval(29,15,20,6,"#754130",border)+
+        oval(29,15,10,3,cream)+text(id===82?"♥":"★".repeat(id-78),29,36,11)+tag(id===82?"100":"10"));
+    }
   }
 }
 
@@ -389,12 +438,13 @@ function cafe(s) {
   }
   scene+=furniture(s.currentRoom);
   if(s.rail.length) {
-    scene+=rect(351,18,256,7,"#754442",3);
+    scene+=rect(351,94,256,7,"#754442",3);
     s.rail.forEach((id,i)=>{
       const card=s.cards.find(c=>c.id===id);
-      scene+=`<g transform="translate(${370+80*i} 24)">`+rect(0,0,62,69,cream,4)+
-        cat(field(card.g)).replace("<svg ","<svg width='62' height='62' y='3' ")+
-        rect(8,63,46,3,"#d4a778",1)+"</g>";
+      scene+=`<g transform="translate(${370+80*i} 100)">`+rect(0,0,62,69,card.special?"#ffcd58":cream,4)+
+        rect(3,3,56,56,card.special?"#52508c":"#a8d7ce",2)+
+        cat(field(card.g),"",true,card.special).replace("<svg ","<svg width='62' height='62' y='1' ")+
+        rect(28,-9,6,16,"#a76131",2)+rect(8,63,46,3,"#d4a778",1)+"</g>";
     });
   }
   const lights=s.sky==="lantern",flags=s.active.includes("bunting");

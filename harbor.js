@@ -5,6 +5,8 @@ import * as T from 'three'
 import {createLeg,poseLegs,headGeometry,torsoGeometry,earGeometry,noseGeometry,createTail,poseTail} from './cat-model.mjs'
 import {advancePose,headAngles,livingPose,pairGait,batPose,tablePounce} from './pose.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {catalogue} from './catalogue.mjs'
+import {trophyFactory} from './trophy-model.mjs'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const {sin,cos,PI}=Math, tau=2*PI
@@ -56,7 +58,7 @@ const drum=(p,c,x,y,z,r,h,b=r,n=32)=>shape(p,new T.CylinderGeometry(r,b,h,n),c,x
 const tube=(p,c,r,...points)=>shape(p,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),16,r,8),c,0,0,0)
 const solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.78})
 // Bake stationary pieces into one draw call per articulated part.
-function bake(p){
+function bake(p,finish=solid){
   const pieces=[]
   for(const m of [...p.children]){
     if(!m.isMesh || !m.material.isMeshStandardMaterial || m.material.map || m.material.vertexColors)continue
@@ -70,7 +72,7 @@ function bake(p){
     }
     pieces.push(g);p.remove(m)
   }
-  if(pieces.length)shape(p,mergeGeometries(pieces),solid,0,0,0)
+  if(pieces.length)shape(p,mergeGeometries(pieces),finish,0,0,0)
   return p
 }
 function discard(p){
@@ -226,7 +228,7 @@ function regular(p,seat,slot,level){
     bake(drink);bake(arm)
   }
   bake(eyes);bake(head);bake(chair)
-  diners.push({seat,slot,chair,head,eyes,arm,drink,sip:0})
+  return {seat,slot,chair,head,eyes,arm,drink,sip:0}
 }
 const watched=new T.Vector3()
 function watchCats(cats,activity,t,dt,reduced){
@@ -345,39 +347,101 @@ const basic=color=>{
   m.userData.local=true
   return m
 }
-// Six velvet-lined shelves. Keep the cabinet in the room's static mesh.
+// The cabinet itself is baked into the room. Crown trophies keep moving parts.
 const cabinet={x:7,y:2.37,z:-4.13,width:2.68,height:3.12}
+const crownModels=[]
+const makeTrophy=trophyFactory({group,shape,oval,drum,tube,bake})
+function trophyModel(index){
+  const {color,shape}=awardTheme(index)
+  return makeTrophy({color,crest:trophyShapes[shape],grand:trophySlots[index].row<0,
+    cat:index===whiteNeko||index===goldenNeko,royal:index===goldenNeko})
+}
+// A single off-screen pass lets the cabinet and its close-up share a WebGL context.
+function inspectTrophy(stage,index,reduced){
+  const world=new T.Scene(),lens=new T.OrthographicCamera(-1.22,1.22,1.22,-1.22,.1,18)
+  lens.position.z=8
+  const rim=new T.DirectionalLight('#ffdf9b',2.45)
+  rim.position.set(1,2,-3)
+  const key=new T.DirectionalLight('#fff8e9',2.14)
+  key.position.set(-3,4,5)
+  const model=trophyModel(index)
+  world.add(model,key,rim,new T.HemisphereLight('#fff9ec','#f2bfaf',1.72))
+  const picture=stage.querySelector('canvas'),ctx=picture.getContext('2d')
+  const n=picture.width
+  const target=new T.WebGLRenderTarget(n,n,{samples:4})
+  target.texture.colorSpace=T.SRGBColorSpace
+  const pixels=new Uint8Array(n*n*4),image=new ImageData(new Uint8ClampedArray(pixels.buffer),n,n)
+  const clear=new T.Color()
+  let yaw=0,pitch=.12,drag=null,changed=true,next=0
+  // The café clock stops during dialogs. Keep the model's own movement
+  // independent of both the room and the viewing angle chosen by the player.
+  let elapsed=0,previous
+  picture.addEventListener('pointerdown',e=>{
+    if(e.button!==0||drag)return
+    picture.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch}
+  })
+  picture.addEventListener('pointermove',e=>{
+    if(drag?.id!==e.pointerId)return
+    yaw=drag.yaw+(e.clientX-drag.x)*.018
+    pitch=limit(drag.pitch+(e.clientY-drag.y)*.012,1.28)
+    changed=true
+  })
+  picture.addEventListener('lostpointercapture',()=>drag=null)
+  function turn(direction){
+    if(!direction){yaw=0;pitch=.12}
+    else yaw+=direction*PI/6
+    changed=true
+  }
+  stage.addEventListener('click',e=>{
+    const control=e.target.closest('[data-turn]')
+    if(control)turn(Number(control.dataset.turn))
+  })
+  picture.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','Home'].includes(e.key))return
+    e.preventDefault()
+    turn(e.key==='Home'?0:e.key==='ArrowLeft'?-1:1)
+  })
+  function draw(time){
+    if(!stage.isConnected||!stage.closest('dialog[open]')){
+      target.dispose();discard(model)
+      return
+    }
+    const playing=!stage.classList.contains('paused')
+    if(playing&&previous!==undefined)elapsed+=Math.min(100,time-previous)
+    previous=time
+    if(changed||playing&&time>=next){
+      model.rotation.set(pitch,yaw,0)
+      model.userData.animate(elapsed*(reduced?.0005:.001))
+      const before=renderer.getRenderTarget(),alpha=renderer.getClearAlpha()
+      renderer.getClearColor(clear)
+      try{
+        renderer.setRenderTarget(target)
+        renderer.setClearColor(0,0)
+        renderer.render(world,lens)
+        renderer.readRenderTargetPixels(target,0,0,n,n,pixels)
+        ctx.putImageData(image,0,0)
+      }finally{
+        renderer.setRenderTarget(before);renderer.setClearColor(clear,alpha)
+      }
+      changed=false
+      next=time+32
+    }
+    requestAnimationFrame(draw)
+  }
+  requestAnimationFrame(draw)
+}
+const crownSize=col=>(col===3||col===4) ? .238 : .164
+const shelfY=row=>cabinet.y+1.06-row*2.09/(trophyRows-1)
 function trophyPosition({row,col}){
   const {x,y,z}=cabinet
-  return row<0?[x+(col-2.5)*.454,y+1.94,z+.35]:
-    [x+(col-(trophyColumns-1)/2)*2.4/trophyColumns,y+1.287-row*.418,z+.25]
+  return row<0?[x+(col-3.5)*.339,y+1.59+crownSize(col),z+.23]:
+    [x+(col-(trophyColumns-1)/2)*2.4/trophyColumns,shelfY(row)+.182,z+.25]
 }
 function trophyPoint(index){
   const r=canvas.getBoundingClientRect()
   const v=new T.Vector3(...trophyPosition(trophySlots[index])).project(camera)
   return [r.left+(1+v.x)*r.width/2,r.top+(1-v.y)*r.height/2]
-}
-function grandCup(p,x,y,z,color,kind){
-  const base=y-.35
-  drum(p,wood,x,base+.04,z,.156,.08,.173,12)
-  drum(p,gold,x,base+.089,z,.14,.026,.153,12)
-  box(p,ivory,x,base+.044,z+.164,.14,.043,.012)
-  drum(p,gold,x,base+.153,z,.044,.11,.09)
-  oval(p,color,x,base+.16,z,.056)
-  drum(p,gold,x,base+.282,z,.143,.18,.057,16)
-  drum(p,'#9b571c',x,base+.375,z,.126,.012)
-  for(const d of [-1,1]){
-    shape(p,new T.TorusGeometry(.065,.015,6,16),gold,x+d*.132,base+.298,z,.93,1.08,1)
-    oval(p,ivory,x+d*.12,base+.378,z,.021)
-  }
-  drum(p,gold,x,base+.372,z,.152,.025,.146)
-  const crest=new T.Shape(trophyShapes[kind].map(([u,v])=>new T.Vector2(u*.006,-v*.006)))
-  shape(p,new T.ExtrudeGeometry(crest,{depth:.012,bevelSize:.003,bevelThickness:.003,bevelSegments:1}),color,x,base+.303,z+.125)
-  for(let n=-1;n<=1;n++){
-    const h=n===0?.113:.067
-    drum(p,gold,x+n*.076,base+.39+h/2,z,.01,h,.053,6)
-    oval(p,color,x+n*.076,base+.39+h,z,.021)
-  }
 }
 function trophyCabinet(p,s){
   const {x,y,z,width,height}=cabinet
@@ -389,28 +453,68 @@ function trophyCabinet(p,s){
     box(p,oak,x,y+d*1.52,z+.18,2.83,.14,.42,.045)
     box(p,gold,x,y+d*1.48,z+.4,2.72,.025,.02)
   }
-  for(let row=0;row<6;row++){
-    const shelf=y+1.06-row*.418
+  for(let row=0;row<trophyRows;row++){
+    const shelf=shelfY(row)
     box(p,oak,x,shelf,z+.25,2.47,.05,.27)
     for(const trophy of trophies){
       if(trophy.row!==row)continue
-      const [left]=trophyPosition(trophy)
+      const [left,center]=trophyPosition(trophy)
       const {color,shape:kind}=trophy
-      box(p,gold,left,shelf+.061,z+.25,.165,.076,.16)
-      drum(p,gold,left,shelf+.14,z+.25,.027,.1,.047,8)
-      const outline=new T.Shape(trophyShapes[kind].map(([u,v])=>new T.Vector2(u*.009,-v*.009)))
+      box(p,gold,left,shelf+.052,z+.25,.165,.056,.16)
+      drum(p,gold,left,shelf+.116,z+.25,.027,.09,.047,8)
+      const outline=new T.Shape(trophyShapes[kind].map(([u,v])=>new T.Vector2(u*.0075,-v*.0075)))
       const enamel=new T.ExtrudeGeometry(outline,{depth:.038,bevelSize:.005,bevelThickness:.006,bevelSegments:1})
-      shape(p,enamel,color,left,shelf+.227,z+.23)
-      if(kind==='cup')for(const d of [-1,1])shape(p,new T.TorusGeometry(.038,.011,4,8),gold,left+d*.071,shelf+.257,z+.25)
+      shape(p,enamel,color,left,center,z+.23)
+      if(kind==='cup')for(const d of [-1,1])shape(p,new T.TorusGeometry(.032,.01,4,8),gold,left+d*.061,center+.025,z+.25)
     }
   }
-  for(const trophy of trophies)if(trophy.row<0)grandCup(p,...trophyPosition(trophy),trophy.color,trophy.shape)
+  crownModels.length=0
+  for(const trophy of trophies)if(trophy.row<0){
+    const model=put(p,trophyModel(trophy.index),...trophyPosition(trophy))
+    model.scale.setScalar(crownSize(trophy.col))
+    crownModels.push({model,index:trophy.index,col:trophy.col})
+  }
   // Mount the counter on the plinth, clear of the cups and top trim.
   box(p,wood,x,y-1.255,z+.38,1.34,.34,.15,.06)
   painted(p,1.18,.27,x,y-1.255,z+.47,ctx=>{
     ctx.scale(1,2.8);ctx.fillStyle='#ffdf86';ctx.textAlign='center'
     ctx.font='bold 174px Georgia';ctx.fillText(trophies.length+' / '+achievements.length,384,145)
   })
+}
+const railCenter=(i,count)=>[(i-(count-1)/2)*1.44,4.2,-3.08]
+let wallRail
+function postcardRail(room,s){
+  wallRail=null
+  if(!s.rail.length)return
+  const p=wallRail=group(room)
+  box(p,wood,0,4.8,-3.22,4.55,.09,.13,.025)
+  for(const side of [-1,1])oval(p,gold,side*2.26,4.8,-3.22,.104)
+  s.rail.forEach((id,i)=>{
+    const card=s.cards.find(c=>c.id===id)
+    const [x,y,z]=railCenter(i,s.rail.length)
+    const tilt=[.072,-.054,.043][i]
+    box(p,card.special?gold:ivory,x,y,z,1.22,1.25,.056,.025).rotation.z=tilt
+    const photo=document.createElement('canvas')
+    preview(photo,card,'portrait',-.24)
+    painted(p,1.11,1.11,x,y+.015,z+.032,ctx=>{
+      const gradient=ctx.createLinearGradient(0,0,0,512)
+      gradient.addColorStop(0,card.special?'#3b2864':'#63c5c8')
+      gradient.addColorStop(1,card.special?'#e984ac':'#fff4c6')
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,768,512)
+      ctx.fillStyle='#ffef9f'
+      ctx.beginPath();ctx.ellipse(604,111,85,57,0,0,tau);ctx.fill()
+      if(card.special){
+        ctx.font='bold 110px Georgia'
+        ctx.fillText('✦',56,157);ctx.fillText('✦',638,360)
+      }
+      // The WebGL study is read from the bottom row up.
+      ctx.scale(1,-1)
+      ctx.drawImage(photo,-45,-554,858,572)
+    },.5).rotation.z=tilt
+    box(p,oak,x,4.77,-2.99,.115,.315,.13,.02)
+    oval(p,gold,x,4.78,-2.91,.042)
+  })
+  bake(p)
 }
 function harbor(s){
   if(room)discard(room)
@@ -637,17 +741,12 @@ function harbor(s){
       box(p,wood,d*legX,.32,-2.58,.1,.09,.92,.035)
     }
     box(p,oak,0,1.25,-2.58,visitors*1.7+1,.21,1.31,.1)
-    guestSeats[visitors].forEach((x,i)=>regular(p,x,i,coffeeLevel(s)))
+    guestSeats[visitors].forEach((x,i)=>diners.push(regular(p,x,i,coffeeLevel(s))))
     oval(spoon,'#d4e5e3',-.17,0,0,.142,.054,.099)
     box(spoon,'#d4e5e3',.13,0,0,.47,.055,.067)
     bake(spoon)
   }
-  s.rail.forEach((v,i)=>{
-    const x=1+i*.84
-    box(p,ivory,x,3.99,-4,.73,.68,.054).rotation.z=.08
-    box(p,['#89bfc6',rose,gold][i],x,4.04,-3.96,.6,.44,.03).rotation.z=.08
-    box(p,oak,x,4.32,-3.9,.08,.23,.09)
-  })
+  postcardRail(p,s)
   yarnShade=group(p)
   shadow(yarnShade,0,0,.39,.39)
   yarn=group(p)
@@ -733,9 +832,10 @@ function faceMaterial(coat,iris,lid){
   }
   return {mat,opening}
 }
-function kitten(c){
-  const id=field(c.g,c.sex),[col,,inherited,long,marks,points]=parts(id)
-  const palette=specialFur[c.special]
+function kitten(c,id=field(c.g,c.sex)){
+  const [col,,inherited,long,marks,points]=parts(id)
+  const motif=specialPatterns[c.special]
+  const palette=motif?.palette||specialFur[c.special]
   const pattern=palette?-1:inherited,white=palette?0:marks,point=palette?0:points
   const tip=palette?.[1]??fur[col%6],base=palette?.[0]??(point?pointCoats[col%6]:tip),patch=!palette&&col>=6?fur[col>=8?5:4]:null
   const mark=stripes[col%6],eye=palette?palette[2]:point?'#62cfff':col%2?'#8dddb1':'#ffce61'
@@ -744,7 +844,7 @@ function kitten(c){
   shadow(shade,0,.03,.87,.61,.025)
   const feet=[],ears=[]
   const side=c.id%2?1:-1
-  const coat={special:c.special,base,tip,patch,pattern,mark,white,ivory}
+  const coat={special:c.special,motif,base,tip,patch,pattern,mark,white,ivory}
   const tailFur=palette||pattern>=0||patch?furMaterial('tail',coat):tip
   const tail=createTail(long,material(tailFur))
   body.add(tail.mesh)
@@ -840,7 +940,7 @@ function poseBody(m,q,sleep,eat,love,play,reduced,garden=null,life=null){
   m.collar.position.set(0,.14*walk+bob+.097*seated,.34*walk+.104*seated)
   m.collar.scale.set(1-.216*seated,1,1-.175*seated)
   m.collar.rotation.x=.18*walk
-  m.head.rotation.set(...headAngles(sleep,nap,walk,garden?m.x:cursor,m.x,q,eat,love,reduced,side))
+  m.head.rotation.set(...headAngles(sleep,nap,walk,q,eat,love,side))
   if(garden&&!sleep)m.head.rotation.y+=garden.gaze
   m.head.position.set(-side*.31*nap,(eat?1.08:1.42)-.15*walk-.62*nap+bob+.028*sin(2.4*q)*(1-nap),.09+.66*walk+.35*nap)
   if(!eat){
@@ -961,11 +1061,16 @@ function layoutCafe(width,height){
   framing=cafeFrame(width,height,bottom,nearView)
   camera.top=framing.half;camera.bottom=-camera.top
   camera.right=framing.right;camera.left=-camera.right
+  // In landscape the top row may sit underneath the camera controls.
+  const top=(1-((cabinet.y+2.07-framing.center)*cos(framing.pitch)-cabinet.z*sin(framing.pitch))/camera.top)*height/2
+  const gap=(1-(cabinet.x-cabinet.width/2)/camera.right)*width/2
+  const rightEdge=(1-(cabinet.x+cabinet.width/2)/camera.right)*width/2
+  $('scene').closest('.layout').style.setProperty('--crown-gap',!nearView&&top<65&&rightEdge<196&&width>510?gap+'px':'0px')
   range=framing.range
   layoutChanged=false
 }
 function frame(s,cats,selected,activity,now){
-  const stamp=[s.currentRoom,JSON.stringify(s.awards),s.pendingTrophies?.length||0,s.sky,s.active,s.owned,s.rail,s.ballColor,regularCount(s)].join('/')
+  const stamp=[s.currentRoom,JSON.stringify(s.awards),s.pendingTrophies?.length||0,s.sky,s.active,s.owned,railStamp,s.ballColor,regularCount(s)].join('/')
   if(stamp!==key){harbor(s);key=stamp}
   if(!canvas.isConnected)$('view').replaceChildren(canvas)
   const width=canvas.parentElement.clientWidth,height=canvas.parentElement.clientHeight
@@ -1053,7 +1158,8 @@ function frame(s,cats,selected,activity,now){
     const nature=natureOf(s,c)
     const together=type==='together'&&!s.reduced
     const exchange=together&&a.kind==='tag'?pawExchange(activity.time,a):null
-    const life=livingPose(activity.time,c.id,nature,a,s.reduced,exchange)
+    const pointerOffset=cursor==null||play?0:cursor-x
+    const life=livingPose(activity.time,c.id,nature,a,s.reduced,exchange,pointerOffset)
     life.height=a?.height||0
     const asleep=type==='sleep'
     const sleep=life.nap||asleep && (a.seat===undefined || a.instant ||
@@ -1113,7 +1219,6 @@ function frame(s,cats,selected,activity,now){
       if(facing&&!gait)gait={yaw:aimYaw,step:1-facing}
     }
     advancePose(m,x,z,activity.time,scale,sleep,s.reduced,gait)
-    if(nature===0&&!a&&!play&&!s.reduced)life.look=limit((cursor-x)*.065,.19)
     const chirp=activity.chirp
     if(chirp&&!s.reduced&&!sleep&&!play&&(!a||type==='stroll')){
       const since=(activity.time-chirp.at)/1000
@@ -1208,10 +1313,37 @@ function frame(s,cats,selected,activity,now){
     1.43-1.335*fall*fall+(move?move.lift:0),move?lerp(-2.04,worldZ(fall<1?move.row:move.y/5.7),fall):-2.04)
   spoon.rotation.set(0,move ? .33-(move.angle+8)*PI/180 : .33,fall*2*PI+(move?move.lift*2:0))
   if(regularCount(s))project($('tapSpoon'),...spoon.position.toArray())
+  if(wallRail){
+    // The speech bubbles have a minimum size in CSS pixels. Leave space for
+    // them on narrow phones while keeping the rail inside the camera frame.
+    const unit=h*camera.zoom/(2*camera.top)
+    const bubble=Math.max(12.5,Math.min(16,w*.02))
+    const separation=.88*cos(pitch)-.31*sin(pitch)
+    const lift=(.65*cos(pitch)+(bubble+3)/unit-separation)/cos(pitch)
+    const headroom=center.y+(h*.5/unit-3.08*sin(pitch))/cos(pitch)-4.96
+    wallRail.position.y=diners.length?Math.max(0,Math.min(lift,headroom,1.3)):0
+  }
+  s.rail.forEach((id,i)=>{
+    const target=$('railPhoto'+id)
+    if(!target)return
+    const [x,y,z]=railCenter(i,s.rail.length)
+    project(target,x,y+wallRail.position.y,z)
+    target.style.width=1.27*50*camera.zoom/camera.right+'%'
+    target.style.height=1.3*50*camera.zoom*cos(pitch)/camera.top+'%'
+  })
   const targetCabinet=$('trophies')
   project(targetCabinet,cabinet.x,cabinet.y,cabinet.z+.24)
   targetCabinet.style.width=cabinet.width*50*camera.zoom/camera.right+'%'
   targetCabinet.style.height=cabinet.height*50*camera.zoom*cos(pitch)/camera.top+'%'
+  for(const {model,index,col} of crownModels){
+    model.userData.animate(s.reduced?0:t+col*.54)
+    const target=$('crown'+index)
+    if(target){
+      project(target,...model.position.toArray())
+      target.style.width=.339*50*camera.zoom/camera.right+'%'
+      target.style.height=(crownSize(col)*2.45)*50*camera.zoom/camera.top+'%'
+    }
+  }
   project($('serveCoffee'),-7.18,2.63,-2.36)
   for(const {slot,chair} of diners){
     const bubble=$('tip'+slot)
@@ -1242,7 +1374,7 @@ function snapshot(){
   renderer.setSize(w,h,false)
   renderer.setPixelRatio(ratio)
 }
-let cursor=0
+let cursor=null
 if(renderer){
   const area=document.getElementById('scene')
   document.getElementById('resetView').addEventListener('click',()=>setNear(false))
@@ -1277,9 +1409,9 @@ if(renderer){
     const rect=area.getBoundingClientRect()
     cursor=center.x+2*camera.right*((ev.clientX-rect.x)/rect.width-.5)/camera.zoom
   })
-  area.addEventListener('pointerleave',()=>cursor=0)
+  area.addEventListener('pointerleave',()=>cursor=null)
   document.body.classList.add('engine')
-  window.harbor3D={setGraphics,trophyPoint,preview,frame,drawGarden,leaveGarden,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
+  window.harbor3D={setGraphics,trophyPoint,inspectTrophy,preview,frame,drawGarden,leaveGarden,closeup,snapshot,follow:()=>{manualX=null},turn:d=>spin=Math.max(-.68,Math.min(.68,spin+d))}
 }
 
 // Rose Garden. Reuse the café renderer, rigs and lighting materials.
@@ -1554,32 +1686,46 @@ function leaveGarden(){
 // Small product studies share the café's WebGL context. Only one off-screen
 // target is needed, and no animation loop runs behind an open catalogue.
 const studies=new Map()
+const productModel=catalogue({group,oval,drum,box,tube,shape,basic,pot,wood,oak,ivory,teal,rose,dark,gold})
 let studyTarget
 function preview(canvas,cat,key,angle){
   const n=288
-  const stamp=JSON.stringify([key,angle,cat&&field(cat.g,cat.sex),cat?.special,cat?.wear,cat?.id%2])
+  const coat=cat&&(cat.coatId??field(cat.g,cat.sex))
+  // Ordinary cups share the same casting in each collection. Their individual
+  // front illustrations are layered on the thumbnails by the achievement menu.
+  const award=key.startsWith('trophy-')?Number(key.slice(7)):null
+  const medal=award!==null&&trophySlots[award].row>=0?awardTheme(award):null
+  const subject=medal?'cup-'+medal.shape+medal.color:key
+  const stamp=JSON.stringify([cat?'cat':subject,angle,coat,cat?.special||'',cat?.wear||'',cat?.id%2])
   let pixels=studies.get(stamp)
   if(!pixels){
     const studio=new T.Scene(),lens=new T.OrthographicCamera(-1.68,1.68,1.68,-1.68,.1,45)
     studio.add(sky.clone(),keyLight.clone())
     const light=sun.clone();light.castShadow=false;studio.add(light)
     const display=group(studio)
-    let height=.78,tilt=.34
+    let height=.78,tilt=.34,fit=false
     if(cat){
-      const m=kitten(cat)
+      const m=kitten(cat,coat)
       display.add(m.root)
       m.meal.visible=m.hearts.visible=m.ring.visible=false
       advancePose(m,0,0,0,1,false,true)
       poseBody(m,0,false,false,false,false,true,{gaze:0})
       m.head.rotation.set(-.05,0,0)
       height=1.27;tilt=.19
+    }else if(key.startsWith('trophy-')){
+      display.add(trophyModel(Number(key.slice(7))))
+      tilt=.12;fit=true
+    }else if(key.startsWith('guest-')){
+      const {chair}=regular(display,480,Number(key.slice(6)),0)
+      chair.position.z=0
+      tilt=.07;height=2.1;lens.zoom=1.72
     }else if(key==='plant'){
       pot(display,0,0,0,1.48);height=1.22
     }else if(key==='rug'){
       rug(display,0,0,1.56,1.18,'#f39c38');height=0;tilt=.96
-    }else if(key==='cozy'){
+    }else if(key==='cozy'||key==='blanket'){
       oval(display,rose,0,.4,0,1.5,.51,1.04)
-      oval(display,ivory,0,.78,0,1.38,.19,.95)
+      oval(display,key==='blanket'?teal:ivory,0,.78,0,1.38,.19,.95)
       height=.5;tilt=.57
     }else if(key==='ball'){
       oval(display,rose,0,1,0,1)
@@ -1604,13 +1750,28 @@ function preview(canvas,cat,key,angle){
       for(let i=0;i<5;i++)shape(display,new T.TorusGeometry(1.05+i*.055,.07,8,48),gold,0,.18+i*.21,0).rotation.x=PI/2
       oval(display,rose,0,1.04,0,1.16,.22,1.16)
       shape(display,new T.TorusGeometry(1.21,.087,8,48,PI),wood,0,.91,0);height=1.06
-    }else{
+    }else if(key==='coffee1'||key==='coffee2'){
       const mug=group(display)
       cup(mug,0,0,0,key==='coffee2'?teal:rose)
       mug.scale.setScalar(3.55)
       drum(display,ivory,0,.04,0,1.17,.085)
+    }else{
+      tilt=productModel(display,key)
+      fit=true
     }
     display.rotation.y=angle
+    if(fit){
+      // Measure the visible silhouette in camera space, including tilted props.
+      const framing=group(studio)
+      framing.add(display)
+      framing.rotation.x=tilt
+      const bounds=new T.Box3().setFromObject(framing,true)
+      const size=bounds.getSize(new T.Vector3())
+      framing.position.copy(bounds.getCenter(new T.Vector3())).negate()
+      lens.zoom=3/Math.max(size.x,size.y)
+      height=tilt=0
+    }
+    lens.updateProjectionMatrix()
     lens.position.set(0,height+10*sin(tilt),10*cos(tilt));lens.lookAt(0,height,0)
     studyTarget??=new T.WebGLRenderTarget(n,n,{samples:4})
     studyTarget.texture.colorSpace=T.SRGBColorSpace

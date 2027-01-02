@@ -6,7 +6,7 @@ const label=c=>escapeText(c.name);
 const btn=(action,body,cls="",disabled=false,extra="")=>
   `<button type="button" class="${cls}" data-action="${action}" ${disabled?"disabled":""} ${extra}>${body}</button>`;
 const price=n=>`<span class="price">${icon("coin")}${number(n)}</span>`;
-const portrait=(c,wear=false)=>cat(field(c.g,c.sex),wear?c.wear:"",true,c.special||"");
+const portrait=(c,wear=false)=>coatPortrait(field(c.g,c.sex),wear?c.wear:"",c.special,c.id);
 const specialName=c=>c?.special?specialVariants.find(v=>v.id===c.special)?.name||"Special cat":"";
 const specialTag=c=>c?.special?'<span class="special-name">★ Special · '+escapeText(specialName(c))+'</span>':"";
 const catLabel=c=>label(c)+(c?.special?" ★ "+specialName(c):"");
@@ -21,9 +21,11 @@ const panel=$("panel"),detail=$("detail"),confirmBox=$("confirm");
 let storage;
 try { storage=window.localStorage; } catch { storage=null; }
 const graphicsKey=cafeSaveKey+".graphics";
+const idleFpsKey=cafeSaveKey+".limitIdleFps";
 try {
   const saved=storage?.getItem(graphicsKey);
   if(Object.hasOwn(graphicsProfiles,saved))graphics=saved;
+  limitIdleFps=storage?.getItem(idleFpsKey)!=="false";
 } catch { /* Use the default when storage is unavailable. */ }
 window.harbor3D?.setGraphics(graphicsProfiles[graphics]);
 wakeScene();
@@ -34,9 +36,9 @@ let {state:s,blocked,damaged}=loadGame(storage);
 let selected=roomCats(s)[0]?.id, pair=[], wanted=1;
 let screen="",color=0,onlyMissing=false,showColorpoint=false,showSpecial=false,showCarriers=false,guestTab=0,birth=[],birthIndex=0;
 let confirmAction,lastBuy=null,nextDeadline=Infinity,shopTab="shop",archivePage=0,guestPageIndex=0;
-let sortCats="seat",albumPage=0,awardGroup=0,showAllGenes=false;
+let sortCats="name",albumPage=0,awardGroup=0,showAllGenes=false;
 let forecastKey="",forecastPage=0;
-let catPage=0,filters=emptyFilters(),expanded=false,selectedSex={},bestCache=null;
+let catPages={},filters=emptyFilters(),expanded=false,selectedSex={},bestCache=null;
 let movingCats=false,moveRoom=0;
 const moveSelection=new Set();
 function resetMoveSelection() {
@@ -116,16 +118,24 @@ function renderHeader() {
       <span>${rooms[s.currentRoom-1].name}</span></button>
     <button data-action="shop" class="balance" aria-label="Shop · ${s.coins} coins" title="Shop">${price(s.coins)}</button>
     <button id="careKitButton" data-action="kit" aria-label="Care for all cats" title="Café Care Kit · Care for all cats" hidden disabled>${paw("#ffdd85")}<span>Care for All</span></button>`;
-  const tipMenu=renderGuestTips();
+  const guestStatus=renderGuestTips();
   $("gardenDoor").hidden=!s.garden;
   if(s.garden)$("gardenDoor").textContent="Rose Garden · "+s.garden.members.length+"/"+Garden.capacity(s)+" · Nursery "+s.garden.nursery.length+"/"+Garden.nurseryCapacity(s);
   const menu=[["cats","My Cats","cats",cafeCount(s)+" / "+capacity(s)],["breed","Breeding","love"],
-    ["album","Album","album",count+" / "+fields.length],["guests","Guests","guests"],
+    ["album","Album","album",count+" / "+albumSize],["guests","Guests","guests",guestStatus],
     ["shop","Shop","shop"],["cosmetics","Cosmetics","cosmetics"],
     ["awards","Awards",complete?"medal":"award",Object.keys(s.awards).length+" / "+achievements.length],
     ["settings","Settings","settings"]];
-  $("menu").innerHTML=tipMenu+menu.map(([action,name,img,stat])=>btn(action,icon(img)+`<span>${name}${stat?"<small>"+stat+"</small>":""}</span>`)).join("")+
+  const featured=byId(s,selected)||s.cats[0];
+  const icons3D=window.harbor3D?{
+    cats:featured&&portrait(featured,true),guests:guestPortrait(Math.max(0,guestTab%3)),
+    awards:study(complete?"trophy-"+goldenNeko:"trophy-0"),album:study("journal",.32),
+    cosmetics:study("plant",.23),shop:study("basket",.2)
+  }:{};
+  forgetStudies($("menu"));
+  $("menu").innerHTML=menu.map(([action,name,img,stat])=>btn(action,(icons3D[action]||icon(img))+`<span>${name}${stat?"<small>"+stat+"</small>":""}</span>`)).join("")+
     (s.wonAt?btn("win",paw("#ce8925")+" Winner","gold"):"");
+  observeStudies($("menu"));
   $("warning").hidden=!blocked && damaged===undefined;
   $("warning").innerHTML=damaged!==undefined?
     "This save is damaged. Your café is running in memory. "+btn("backup","Download original")+btn("settings","Settings"):
@@ -188,6 +198,7 @@ function stepCat(direction) {
   selectCat(cats[(i+direction+cats.length)%cats.length].id);
 }
 function profile() {
+  forgetStudies($("profile"));
   const c=byId(s,selected);
   if(!c || roomOf(c)!==s.currentRoom) {
     $("profile").innerHTML=btn("cats","Move a cat here")+btn("shop","Shop","primary");
@@ -205,6 +216,7 @@ function profile() {
       ${petButton(c)}
     </div>
     ${btn("breed",icon("love"),"match",false,'aria-label="Breeding" title="Breeding"')}`;
+  observeStudies($("profile"));
   syncCareControls(Date.now());
 }
 function characterCard(c){
@@ -219,9 +231,10 @@ function passport(){
   const c=byId(s,selected);
   if(!c)return heading("Empty room",btn("cats","My Cats"));
   const coat=field(c.g,c.sex),error=adoptionError(s,c,Date.now());
+  const photoNumber=c.special?specialVariants.find(v=>v.id===c.special).number:coat+1;
   const wardrobe=accessories.filter(k=>s.owned.includes(k)),options=roomOptions(true);
   return heading(catLabel(c),`<div class="passport">
-    <div class="portrait">${portrait(c,true)}<span class="coatNumber">№ ${String(coat+1).padStart(3,"0")}</span></div>
+    <div class="portrait">${portrait(c,true)}<span class="coatNumber">№ ${String(photoNumber).padStart(3,"0")}</span></div>
     <p>${sex(c)} · ${ageTag(c)} · ${roomName(roomOf(c))}</p>
     <strong>${description(coat)}</strong>
     ${characterCard(c)}
@@ -232,7 +245,7 @@ function passport(){
     ${options?`<select id="move" aria-label="Move to Room"><option value="">Move to Room</option>${options}</select>`:""}
     ${btn("renameCat "+c.id,"Rename")}
     ${btn("lockCat "+c.id,c.locked?"Unlock Cat":"Protect Cat",c.locked?"ready":"")}
-    ${btn("adopt "+c.id,"Find a Home "+price(standardPay),"home",!!error)}
+    ${btn("adopt "+c.id,"Find a Home "+price(homePay(c)),"home",!!error)}
     <small>${error}</small></div>`);
 }
 function pairActivityError(now) {
@@ -365,11 +378,11 @@ function showDialog(dialog,html) {
   for(const id of ["notice","awardBanner"])if(dialog.contains($(id)))document.body.append($(id));
   const ownedOpen=dialog.open && dialog.dataset.screen==="shop" && dialog.querySelector(".ownedStock[open]") && dialog.querySelector('[aria-pressed="true"][data-action="shopTab '+shopTab+'"]');
   const compareOpen=dialog.open&&dialog.querySelector(".compareGenes[open]");
-  dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el));
+  forgetStudies(dialog);
   dialog.innerHTML=html;
   if(ownedOpen)dialog.querySelector(".ownedStock")?.setAttribute("open","");
   if(compareOpen)dialog.querySelector(".compareGenes")?.setAttribute("open","");
-  dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.observe(el));
+  observeStudies(dialog);
   if(!dialog.open) {
     cancelPet();
     stopScene();
@@ -410,7 +423,7 @@ function openPanel(key,tab="shop") {
   panel.scrollTop=0;
 }
 function renderPanel() {
-  const pages={tips:tipPage,roses:()=>GardenUI.page(),bay:()=>BayUI.page(),passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
+  const pages={roses:()=>GardenUI.page(),bay:()=>BayUI.page(),passport,cats:catList,breed:breeding,guests:guestPage,shop,album,awards:awardPage,settings,cosmetics,win};
   panel.dataset.screen=screen;
   showDialog(panel,pages[screen]());
   syncCareControls(Date.now());
@@ -421,7 +434,7 @@ function pages(type,index,count,size=12) {
     ${btn(type+" "+(index+1),"Next","",index+1>=max)}</div>`;
 }
 function selectFilter(key,options) {
-  return `<select id="${key}" aria-label="${key}">${options.map(([value,name])=>`<option value="${value}" ${filters[key]==value?"selected":""}>${name}</option>`).join("")}</select>`;
+  return `<select id="${key==="room"?"filterRoom":key}" aria-label="${key}" class="${filters[key]?"activeChoice":""}">${options.map(([value,name])=>`<option value="${value}" ${filters[key]==value?"selected":""}>${name}</option>`).join("")}</select>`;
 }
 function saleCard(c,card,sale) {
   const hint=c.locked?"Protected":"Last adult "+c.sex;
@@ -429,7 +442,13 @@ function saleCard(c,card,sale) {
     ?`<small class="saleBlocked" title="${escapeText(sale.error)}">${hint}</small>`
     :btn("sell "+c.id+" "+(sale.guest??"home"),"Sell "+price(sale.pay),sale.guest===null?"home":"ready",false,
       `aria-label="Sell ${label(c)} for ${sale.pay} coins" title="${sale.guest===null?"Find a home":"Offer from "+label(s.guests[sale.guest])}"`);
-  return `<div class="saleCard">${card}${action}</div>`;
+  const lockLabel=c.locked?"Unlock "+label(c):"Protect "+label(c)+" from adoption";
+  const lockIcon=svg("0 0 24 24",`<g stroke="currentColor" stroke-width="2" fill="none">
+    <path d="M7 10V7a5 5 0 0 1 10 0${c.locked?"v3":""}"/>
+    <rect x="4" y="10" width="16" height="12" rx="3"/><path d="M12 15v2"/></g>`);
+  const lock=btn("lockCat "+c.id,lockIcon,"catLock"+(c.locked?" gold":""),false,
+    `aria-label="${lockLabel}" title="${lockLabel}" aria-pressed="${!!c.locked}"`);
+  return `<div class="saleCard">${card}<div class="saleActions">${action}${lock}</div></div>`;
 }
 function catList() {
   const now=Date.now();
@@ -439,15 +458,14 @@ function catList() {
     if(!sales.has(c)) {
       const error=adoptionError(s,c,now);
       const offer=error?null:offers(s,c)[0];
-      sales.set(c,{error,guest:offer?.guest??null,pay:error?0:offer?guestPay(c,offer.step):standardPay});
+      sales.set(c,{error,guest:offer?.guest??null,pay:error?0:offer?guestPay(c,offer.step):homePay(c)});
     }
     return sales.get(c);
   }
   const order={price:(a,b)=>sale(b).pay-sale(a).pay,name:(a,b)=>a.name.localeCompare(b.name),new:(a,b)=>b.id-a.id,
     care:(a,b)=>Number(missingCare(b))-Number(missingCare(a)),
     special:(a,b)=>Number(!!b.special)-Number(!!a.special),seat:(a,b)=>a.seat-b.seat};
-  list.sort(order[sortCats]);
-  catPage=Math.min(catPage,Math.max(0,Math.ceil(list.length/12)-1));
+  list.sort((a,b)=>order[sortCats](a,b)||order.name(a,b));
   const filtersText=filters.genes.flat().map(geneToken).join(" ");
   for(const id of moveSelection) if(!byId(s,id)) moveSelection.delete(id);
   const selectedCount=moveSelection.size;
@@ -468,29 +486,54 @@ function catList() {
     const checked=filters.genes[i].includes(p);
     return btn("gene "+i+" "+p,geneToken(p)+(checked?" ✓":""),checked?"primary":"",false,'aria-pressed="'+checked+'"');
   }).join("")}</div>`).join("");
-  return heading("My Cats",`<div class="actions filters"><input type="search" id="search" placeholder="Search by name" aria-label="Search by name" value="${escapeText(filters.query)}">
-    ${selectFilter("room",[[0,"All rooms"],...rooms.slice(0,s.roomCount).map((r,i)=>[i+1,roomName(i+1)])]).replace('id="room"','id="filterRoom"')}
+  function listCard(c) {
+    const checked=moveSelection.has(c.id);
+    const card=btn((movingCats?"selectMove ":"cat ")+c.id,
+      (movingCats?`<span class="move-check" aria-hidden="true">${checked?"✓":" "}</span>`:"")+`<span class="catStamp">${portrait(c,true)}</span>
+      <strong>${c.locked?"🔒 ":""}${label(c)}</strong>${specialTag(c)}
+      <small>${sex(c)} · ${ageTag(c)}</small><small>${roomName(roomOf(c))}</small>
+      <span class="coatCaption">${description(field(c.g,c.sex))}</span>`+
+      (showAllGenes||filtersText?geneRow(c,true):"")+`<span class="catCare">${status(c)}</span>`,
+      "tile"+(movingCats?" move-tile"+(checked?" marked":""):""),false,movingCats?'aria-pressed="'+checked+'"':"");
+    return movingCats?card:saleCard(c,card,sale(c));
+  }
+  const perSide=6;
+  function column(key,title) {
+    const group=list.filter(c=>c.sex===key);
+    const count=Math.ceil(group.length/perSide);
+    const page=catPages[key]=Math.min(catPages[key]||0,Math.max(0,count-1));
+    const pageButton=(delta,text,direction)=>btn(`catPage ${key} ${page+delta}`,text,"",
+      page+delta<0||page+delta>=count,`aria-label="${direction} page of ${key} cats"`);
+    return `<section class="catColumn" aria-labelledby="cats-${key}">
+      <div class="catHeading"><h3 id="cats-${key}">${title} <span>${group.length}</span></h3>
+        ${count>1?`<div class="catPager">${pageButton(-1,"‹","Previous")}<span aria-live="polite">${page+1}/${count}</span>${pageButton(1,"›","Next")}</div>`:""}
+      </div>
+      ${group.length?`<div class="grid cats">${group.slice(page*perSide,(page+1)*perSide).map(listCard).join("")}</div>`:
+        `<small class="catEmpty">${filters.sex?"Filtered out":"No matches"}</small>`}
+    </section>`;
+  }
+  const narrowed=filters.query||filters.room||filters.age||filters.sex||filtersText;
+  const funnel=svg("0 0 24 24",'<path d="M3 4h18l-7 9v6l-4 2v-8z" stroke="currentColor" stroke-width="2" fill="none"/>');
+  const arrows=svg("0 0 24 24",'<path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4" stroke="currentColor" stroke-width="2" fill="none"/>');
+  return heading("My Cats",`<div class="filters" role="group" aria-label="Filter cats">
+    <div class="catChoices">
+    <label class="catSearch">${funnel}<input type="search" id="search" placeholder="Search by name" aria-label="Search by name" value="${escapeText(filters.query)}"></label>
+    ${selectFilter("room",[[0,"All rooms"],...rooms.slice(0,s.roomCount).map((r,i)=>[i+1,roomName(i+1)])])}
     ${selectFilter("age",[["","All ages"],["adult","Adult"],["kitten","Kitten"]])}
     ${selectFilter("sex",[["","All sexes"],["male","Male"],["female","Female"]])}
-    <select id="sortCats" aria-label="Sort cats">${[["seat","By room"],["name","Name A–Z"],["new","Newest first"],["price","Best offers first"],["care","Needs care first"],["special","Special first"]].map(([value,label])=>`<option value="${value}" ${value===sortCats?"selected":""}>${label}</option>`).join("")}</select>
-    ${btn("genes","Gene Filters","",false,'aria-expanded="'+expanded+'"')}${filtersText?btn("clearGenes","Clear genes"):""}${btn("clearAll","Reset")}</div>
-    ${expanded?geneControls:""}<div class="listMeta"><strong>${list.length} of ${cafeCount(s)} cats${filtersText?" · "+filtersText:""}</strong>${btn("catGenes",showAllGenes?"Simple cards":"Show genes")}</div>
+    ${btn("genes","Match genes "+(expanded?"▴":"▾"),filtersText?"activeChoice":"",false,'aria-expanded="'+expanded+'"')}
+    ${btn("clearAll","Clear all","",!narrowed)}</div>
+    ${filtersText?`<div class="actions geneMatches">${filtersText}${btn("clearGenes","Clear genes")}</div>`:""}
+    ${expanded?`<div class="geneChoices">${geneControls}</div>`:""}</div>
     ${moveControls}
-    ${pages("catPage",catPage,list.length)}
-    <div class="grid cats">${list.slice(catPage*12,catPage*12+12).map(c=>{
-      const checked=moveSelection.has(c.id);
-      const card=btn((movingCats?"selectMove ":"cat ")+c.id,
-        (movingCats?`<span class="move-check" aria-hidden="true">${checked?"✓":" "}</span>`:"")+`<span class="catStamp">${portrait(c,true)}</span>
-        <strong>${c.locked?"🔒 ":""}${label(c)}</strong>${specialTag(c)}
-        <small>${sex(c)} · ${ageTag(c)}</small><small>${roomName(roomOf(c))}</small>
-        <span class="coatCaption">${description(field(c.g,c.sex))}</span>`+
-        (showAllGenes||filtersText?geneRow(c,true):"")+status(c),
-        "tile"+(movingCats?" move-tile"+(checked?" marked":""):""),false,movingCats?'aria-pressed="'+checked+'"':"");
-      return movingCats?card:saleCard(c,card,sale(c));
-    }).join("")}</div>
-    ${list.length?"":"No cats match these filters."}`);
+    <div class="listMeta"><strong>${list.length} of ${cafeCount(s)} cats</strong>
+      ${btn("catGenes",showAllGenes?"Simple cards":"Show genes")}
+      <label class="catOrder">${arrows}<select id="sortCats" aria-label="Sort cats">${[["name","Name A–Z"],["seat","By room"],["new","Newest first"],["price","Best offers first"],["care","Needs care first"],["special","Special first"]].map(([value,label])=>`<option value="${value}" ${value===sortCats?"selected":""}>${label}</option>`).join("")}</select></label>
+    </div>
+    ${list.length?`<div class="catColumns" style="--per-side:${perSide}">${column("male","♂ Males")}${column("female","♀ Females")}</div>`:"No cats match these filters."}`);
 }
 function album() {
+  const title="Album · "+total(s)+"/"+albumSize;
   const inShop=Object.keys(bases).map(key=>field(shopGenes(s,key)));
   const counts=[0,0],colors=traits[0].map(()=>0);
   for(const key of Object.keys(s.album)) {
@@ -502,15 +545,23 @@ function album() {
     ${["Standard","Colorpoint","Special"].map((name,i)=>{
       const active=i===2?showSpecial:i===1?showColorpoint:!showColorpoint&&!showSpecial;
       const count=i===2?Object.keys(s.specialCats).length+"/"+specialVariants.length:counts[i]+" / "+baseFieldCount;
-      return btn("coatType "+i,cat(i===1?baseFieldCount:0,"",false)+"<span>"+name+"<small>"+count+"</small></span>",active?"primary":"",false,'aria-pressed="'+active+'"');
+      const sample=i===2?Object.values(s.specialCats)[0]:null;
+      const art=sample?portrait(sample):coatPortrait(i===1?baseFieldCount:0);
+      return btn("coatType "+i,art+"<span>"+name+"<small>"+count+"</small></span>",active?"primary":"",false,'aria-pressed="'+active+'"');
     }).join("")}</div>`;
   if(showSpecial) {
     const slots=specialVariants.map(v=>{
       const c=s.specialCats[v.id];
-      if(!c) return '<div class="tile locked secret-slot"><div class="secret-blank" aria-hidden="true">?</div><strong>Undiscovered</strong><span>Secret coat</span></div>';
-      return btn("specialPhoto "+v.id,`<small>Discovered</small><div>${portrait(c)}</div><strong>${v.name}</strong><span>${description(field(c.g,c.sex))}</span>`,"tile");
+      if(!c) return `<div class="tile locked secret-slot"><small>#${v.number} · Undiscovered</small><div class="secret-blank" aria-hidden="true">?</div><strong>Secret coat</strong></div>`;
+      return btn("specialPhoto "+v.id,`<small>#${v.number} · Collected</small><div>${portrait(c)}</div><strong>${v.name}</strong>
+        <span>${signatures[v.id][2]}</span>`,"tile");
     }).join("");
-    return heading("Album · "+total(s)+"/"+fields.length,tabs+`<p>Special cats · ${Object.keys(s.specialCats).length}/${specialVariants.length} discovered. Each kitten has a ${specialChanceTotal/100}% chance of a special coat, including repeats.</p><div class="grid photos albumBook secrets">${slots}</div>`);
+    const garden=s.garden?` · Rose Garden ${specialOdds(s,true).rate/100}%`:"";
+    const bonus=Object.keys(s.specialCats).length===specialVariants.length?"":
+      cafeRedirect(s)===1?"<p>All regular coats collected! Every special born in the café will be new until the album is complete.</p>":
+      `<p>${cafeRedirect(s)?"Café bonus active":"At "+cafeBonusAt+" regular photos"} · A repeat special in the café has a 50% chance to become a missing variant. At ${fields.length}, every café special will be new until the album is complete.</p>`;
+    return heading(title,tabs+`<p>Special cats · ${Object.keys(s.specialCats).length}/${specialVariants.length} discovered.</p>
+      <p>Special coat chance per kitten, including repeats · Café ${specialChanceTotal/100}%${garden}</p>${bonus}<div class="grid photos albumBook secrets">${slots}</div>`);
   }
   const offset=showColorpoint?baseFieldCount:0;
   const start=offset+color*pageSize;
@@ -523,7 +574,7 @@ function album() {
   albumPage=Math.min(last,albumPage);
   const spread=list.slice(albumPage*size,(albumPage+1)*size);
   const swatches=["#493d48","#915841","#81899f","#b8a2ba","#d87743","#f3d09e"];
-  return heading("Album · "+total(s)+"/"+fields.length,tabs+`
+  return heading(title,tabs+`
     <div class="tabs swatches"><select id="albumColor" aria-label="Album color">${traits[0].map((name,i)=>`<option value="${i}" ${i===color?"selected":""}>${name} · ${colors[i]}/${pageSize}</option>`).join("")}</select>${traits[0].map((name,i)=>{
       const count=colors[i];
       const paint=i<6?swatches[i]:"linear-gradient(125deg,"+swatches[i-6]+" 50%,"+swatches[i<8?4:5]+" 50%)";
@@ -537,7 +588,7 @@ function album() {
     <div class="grid photos albumBook">${spread.map(id=>{
       const c=s.album[id];
       return btn((c?"photo ":"target ")+id,`<small>#${id+1} · ${c?"Collected":inShop.includes(id)?"In Shop":"Undiscovered"}</small>
-        <div class="${c?"":"silhouette"}">${cat(id)}</div><strong>${c?label(c):s.target===id?"Clear goal":traits[2][parts(id)[2]]||"Solid"}</strong>
+        <div class="${c?"":"silhouette"}">${coatPortrait(id)}</div><strong>${c?label(c):s.target===id?"Clear goal":traits[2][parts(id)[2]]||"Solid"}</strong>
         <span>${c?(traits[2][parts(id)[2]]||"Solid")+" · ":""}${traits[3][parts(id)[3]]} · ${traits[4][parts(id)[4]]}</span>`, "tile "+(s.target===id?"marked":""),false,
         'aria-label="'+(c?"View photo of "+label(c):s.target===id?"Clear breeding goal":"Set breeding goal")+' · '+description(id)+'"');
     }).join("")||"<p>All photos on this page are collected.</p>"}</div>`);
@@ -546,7 +597,12 @@ function album() {
 function showSpecialPhoto(id) {
   const variant=specialVariants.find(v=>v.id===id),c=s.specialCats[id];
   if(!variant || !c) return;
-  showDialog(detail,heading(variant.name,`<div class="center">${portrait(c)}<p>${variant.weight/100}% per kitten · ${description(field(c.g,c.sex))}</p><p>Genetics remain ordinary and this visual effect cannot be inherited.</p><p>First discovered · ${new Date(c.at).toLocaleString("en-US")}</p></div>`,"detailTitle"));
+  const rate=garden=>{
+    const {multiplier,redirect}=specialOdds(s,garden);
+    return variant.weight*multiplier*(1-redirect)/100+"%";
+  };
+  const rates=s.garden?`Café ${rate(false)} · Rose Garden ${rate(true)}`:rate(false);
+  showDialog(detail,heading(variant.name,`<div class="center">${portrait(c)}<p>#${variant.number} · ${rates} per kitten</p><p>Genetics remain ordinary and this visual effect cannot be inherited.</p><p>First discovered · ${new Date(c.at).toLocaleString("en-US")}</p></div>`,"detailTitle"));
 }
 function showPhoto(id) {
   const c=s.album[id];
@@ -590,7 +646,7 @@ function guide() {
     }
   }
   return `<section class="guide"><strong>${count?"Best pair":"Most requirements met ("+score+"/"+checks.filter(v=>v!==null).length+")"}</strong>
-    <p>${catLabel(a)} & ${catLabel(b)} · ${percent(count)} per kitten <span data-rest="${mother(a,b).id}">${rest(mother(a,b))}</span></p>
+    <p>${catLabel(a)} & ${catLabel(b)} · ${ordinaryPercent(count)} per kitten <span data-rest="${mother(a,b).id}">${rest(mother(a,b))}</span></p>
     ${btn("best","Choose Pair","primary")}${hint}</section>`;
 }
 function journal() {
@@ -662,15 +718,15 @@ function breeding() {
     const page=result.slice(forecastPage*12,forecastPage*12+12);
     const fresh=result.reduce((sum,id)=>sum+(s.album[id]?0:counts[id]),0);
     const blocker=goal?targetCount(a.g,b.g,s.target).checks.indexOf(false):-1;
-    forecast=`<div class="forecastStats"><div><strong>${percent(fresh)}</strong>New coat</div><div><strong>${percent(pointChance)}</strong>Colorpoint</div><div><strong>${specialChanceTotal/100}%</strong>Special</div></div>
-      <small>Chance per kitten · ${result.length} possible coats</small>
-      ${goal?`<p>Goal per kitten · ${percent(counts[s.target])} · At least one match in this litter · ${percent(counts[s.target],n)}</p>`:""}
+    forecast=`<div class="forecastStats"><div><strong>${ordinaryPercent(fresh)}</strong>New regular coat</div><div><strong>${ordinaryPercent(pointChance)}</strong>Colorpoint</div><div><strong>${specialChanceTotal/100}%</strong>Special</div></div>
+      <small>Chance per kitten · ${result.length} possible regular coats</small>
+      ${goal?`<p>Goal per kitten · ${ordinaryPercent(counts[s.target])} · At least one match in this litter · ${ordinaryPercent(counts[s.target],n)}</p>`:""}
       ${blocker>=0?"<p>First barrier for this pair · "+geneNames[blocker]+"</p>":""}
       ${orangeForecast(a,b)}
 
       ${pages("forecastPage",forecastPage,result.length)}
-      <div class="grid outcomes">${page.map(id=>`<div class="tile ${s.target===id?"marked":""}"><div class="${s.album[id]?"":"silhouette"}">${cat(id)}</div>
-        <strong>${percent(counts[id])} ${s.album[id]?"":"· Missing"}</strong><span>#${id+1} · ${description(id)}</span></div>`).join("")}</div>`;
+      <div class="grid outcomes">${page.map(id=>`<div class="tile ${s.target===id?"marked":""}"><div class="${s.album[id]?"":"silhouette"}">${coatPortrait(id)}</div>
+        <strong>${ordinaryPercent(counts[id])} ${s.album[id]?"":"· Missing"}</strong><span>#${id+1} · ${description(id)}</span></div>`).join("")}</div>`;
   }
   return heading("Breeding",`${goal?`<h3>Breeding Goal #${s.target+1} · ${description(s.target)}</h3>${s.targetSticky?"<p>Repeat goal · stays selected until you clear it or choose another.</p>":""}
     <div class="actions">${btn("clearTarget","Clear Breeding Goal")}</div>${guide()}`:""}
@@ -721,11 +777,10 @@ function help() {
       <p>Orange inheritance is X-linked: sons inherit O/o only from their mother; daughters inherit one allele from each parent. An O- father passes O to every daughter and to no sons. Only female Oo cats are tortoiseshell.</p>
       <p>Pp × Pp gives 25% PP marbled, 50% Pp striped and 25% pp spotted. Only tabbies show these patterns.</p>
       <p>Shop cats have CC or Cc. Cc × Cc gives 25% colorpoint kittens. With cc × Cc the chance is 50%, and cc × cc always gives colorpoint. Tabby markings still show on the mask and tail.</p>
-      <p>An Oo mother and an O- or o- father who both carry Bb Dd Aa Ll Ss Pp Cc can produce all ${fields.length} coats. Keep cats with the recessive traits you want.</p>`:""}`),"detailTitle"));
+      <p>An Oo mother and an O- or o- father who both carry Bb Dd Aa Ll Ss Pp Cc can produce all ${fields.length} regular coats. Any kitten can have a special coat.</p>`:""}`),"detailTitle"));
 }
-function requirements({cost,photos},requires) {
+function requirements({cost,photos}) {
   const hints=[];
-  if(requires && !s.owned.includes(requires)) hints.push("Requires "+items[requires][0]);
   if(photos) hints.push(Math.min(total(s),photos)+"/"+photos+" photos"+(total(s)>=photos?" ✓":""));
   if(cost>s.coins) hints.push(number(cost-s.coins)+" more coins needed");
   return hints.length?`<small class="shopProgress">${hints.join(" · ")}</small>`:"";
@@ -741,13 +796,13 @@ function shopEffect(key) {
 }
 function stock(keys) {
   const owned=keys.filter(k=>s.owned.includes(k));
-  const available=keys.filter(k=>!s.owned.includes(k));
+  const available=keys.filter(k=>!s.owned.includes(k) && upgradeUnlocked(s,k));
   const cards=list=>'<div class="stock">'+list.map(product).join("")+'</div>';
   return (available.length?cards(available):"")+(owned.length?
     `<details class="shopNotes ownedStock" ${available.length?"":"open"}><summary>Owned · ${owned.length}</summary>${cards(owned)}</details>`:"");
 }
 function product(key) {
-  const [name,,desc,,requires]=items[key];
+  const [name,,desc]=items[key];
   const offer=purchase(s,key);
   const {cost,reason}=offer;
   const owned=s.owned.includes(key);
@@ -762,11 +817,10 @@ function product(key) {
     if(key==="journal" || key==="finder") action=btn("breed","Breeding");
   }
   const guestSlot=regularUpgrades.indexOf(key);
-  const art=["ball","brush","tray","coffee1","coffee2","bench","basket","bow","scarf","rug","plant","cozy","kit"].includes(key)?study(key,.27):
-    key==="finder"?icon("album"):projects.includes(key)?projectArt(key):guestSlot>=0?visitorPortrait(activeGuests(s)[guestSlot]):"";
+  const art=study(guestSlot>=0?"guest-"+guestSlot:key,.27);
   return `<div class="product">${art}<div><strong>${name}</strong>
     <small>${desc}</small>${effect?"<small>"+effect+"</small>":""}
-    ${owned?"":requirements(offer,requires)}</div>${action}</div>`;
+    ${owned?"":requirements(offer)}</div>${action}</div>`;
 }
 function yarnColors() {
   return ballColors.map((name,i)=>btn("ballColor "+i,name+(s.ballColor===i?" ✓":""),s.ballColor===i?"primary":"",
@@ -777,20 +831,20 @@ function cosmetics() {
   const toggle=(action,name,on)=>btn(action,on?"Hide":"Show",on?"ready":"",false,'aria-label="'+name+'" aria-pressed="'+on+'"');
   const decor=options.decorations.map(key=>{
     const name=key==="blanket"?"Blanket":items[key][0];
-    return `<div class="product"><strong>${name}</strong>${toggle("decorate "+key,name,s.active.includes(key))}</div>`;
+    return `<div class="product">${study(key,.27)}<strong>${name}</strong>${toggle("decorate "+key,name,s.active.includes(key))}</div>`;
   }).join("");
   const view=harborView(s);
   const skies=options.skies.map(key=>{
     const name=key==="day"?"Daylight":key==="lantern"?"Lantern Night":items[key][0];
-    return btn("sky "+key,name+(view===key?" ✓":""),view===key?"primary":"",false,'aria-pressed="'+(view===key)+'"');
+    return btn("sky "+key,study(key)+name+(view===key?" ✓":""),view===key?"primary":"",false,'aria-pressed="'+(view===key)+'"');
   }).join("");
-  const ball=options.ball?`<h3>Yarn Ball</h3><div class="product"><strong>Yarn Ball</strong>${toggle("ball","Yarn Ball",s.ballOut)}</div>
+  const ball=options.ball?`<h3>Yarn Ball</h3><div class="product">${study("ball")}<strong>Yarn Ball</strong>${toggle("ball","Yarn Ball",s.ballOut)}</div>
     <div class="tabs">${yarnColors()}</div><small>Unlock colors after 5, 15, and 30 completed guest stories.</small>`:"";
-  const rail=options.rail?`<div class="product"><strong>Postcard Rail</strong>${btn("archive","Manage Postcards")}</div>`:"";
+  const rail=options.rail?`<div class="product">${study("rail")}<strong>Postcard Rail</strong>${btn("archive","Manage Postcards")}</div>`:"";
   const wardrobe=options.accessories.length?`<h3>Accessories</h3>
     ${options.accessories.map(key=>{
       const cat=s.cats.find(c=>inCafe(c)&&c.wear===key);
-      return '<div class="product"><strong>'+items[key][0]+'</strong>'+(cat?label(cat):"Not worn")+'</div>';
+      return '<div class="product">'+study(key,.27)+'<strong>'+items[key][0]+'</strong>'+(cat?label(cat):"Not worn")+'</div>';
     }).join("")}
     ${byId(s,selected)?btn("passport","Dress "+label(byId(s,selected))):""}`:"";
   const content=(decor?"<h3>Decorations</h3>"+decor:"")+
@@ -805,29 +859,33 @@ const shopCategories=[
   ["garden","Rose Garden",Garden.upgrades]
 ];
 function shop() {
-  const tabs=`<div class="tabs shopNav">${shopCategories.map(([key,title])=>
+  const tabs=`<div class="tabs shopNav" role="group" aria-label="Shop categories">${shopCategories.map(([key,title])=>
     btn("shopTab "+key,title,shopTab===key?"primary":"",false,'aria-pressed="'+(shopTab===key)+'"')).join("")}</div>`;
-  if(shopTab==="garden")return heading("Rose Garden",tabs+GardenUI.shop());
+  const header=`<div class="shopHead">${heading("Shop "+price(s.coins),tabs)}</div>`;
+  if(shopTab==="garden")return header+GardenUI.shop();
   if(shopTab!=="shop") {
-    const [,title,keys]=shopCategories.find(([key])=>key===shopTab);
+    const [,,keys]=shopCategories.find(([key])=>key===shopTab);
     let intro="Permanent upgrades · Buy once and keep forever.";
     if(shopTab==="helpers") intro=`Regulars · ${regularCount(s)}/3 · Each regular visits every ${cafeVisitMs(s)/1000}s.${regularCount(s)>1?" Turns are about "+Number((cafeVisitMs(s)/1000/regularCount(s)).toFixed(1))+"s apart.":""}`;
-    if(shopTab==="projects") intro=`${projects.filter(k=>s.owned.includes(k)).length}/${projects.length} projects complete · Find the Café Care Kit in Café Helpers.`;
+    if(shopTab==="projects") {
+      intro=`${projects.filter(k=>s.owned.includes(k)).length}/${projects.length} projects complete`;
+      if(upgradeUnlocked(s,"kit") && !s.owned.includes("kit")) intro+=" · Find the Café Care Kit in Café Helpers.";
+    }
     if(shopTab==="decor"||shopTab==="accessories") intro="Permanent purchases · Manage unlocked items in Cosmetics.";
     if(shopTab==="rooms") intro=`${s.roomCount}/10 rooms · ${free(s)} of ${capacity(s)} spaces free`;
     let extra="";
-    if(shopTab==="rooms" && s.owned.includes("bench")) {
+    if(shopTab==="rooms" && upgradeUnlocked(s,"room")) {
       const offer=roomOffer(s);
       if(!offer) extra="<h3>All 10 rooms open</h3>";
       else {
         const {room,cost}=offer;
         const next=purchase(s,"room",room);
-        extra=`<div class="product">${roomArt(room)}<div><strong>${roomName(room)}</strong>
+        extra=`<div class="product">${study("room-"+room,.22)}<div><strong>${roomName(room)}</strong>
           <small>${capacity(s)} → ${room*roomSize} spaces</small>${requirements(next)}</div>
           ${btn("buy room "+room,"Add room "+price(cost),"primary",!!next.reason)}</div>`;
       }
     }
-    return heading(title,tabs+`<p class="shopIntro">${intro}</p>`+extra+stock(keys));
+    return header+`<p class="shopIntro">${intro}</p>`+extra+stock(keys);
   }
   const offer=missingGeneOffer(s);
   const cats=Object.keys(bases).map(key=>{
@@ -840,9 +898,9 @@ function shop() {
       <select data-sex="${key}" aria-label="${key} sex">${Object.keys(sexNames).map(v=>`<option value="${v}" ${pick===v?"selected":""}>${sex({sex:v})}</option>`).join("")}</select>
       ${btn("buy "+key,"Buy "+price(cost),"primary",!!reason)}</div>`;
   }).join("");
-  return heading("Shop",tabs+`<p class="shopIntro">${free(s)?"Buying a cat refreshes all offers. Tap a gene pair for details.":fullMessage}${free(s)?requirements(purchase(s,Object.keys(bases)[0])):""}</p>
+  return header+`<p class="shopIntro">${free(s)?"Buying a cat refreshes all offers. Tap a gene pair for details.":fullMessage}${free(s)?requirements(purchase(s,Object.keys(bases)[0])):""}</p>
     <div class="grid bases">${cats}</div>
-    <details class="shopNotes"><summary>Coat guide</summary>${geneToken("A")} Uppercase · ${geneToken("a")} Lowercase · ${geneToken("-")} No allele. ${geneCopy("Breed for long hair (ll), dilution (dd), spotted tabby (pp), colorpoint (cc) or a white blaze (SS).")}</details>`);
+    <details class="shopNotes"><summary>Coat guide</summary>${geneToken("A")} Uppercase · ${geneToken("a")} Lowercase · ${geneToken("-")} No allele. ${geneCopy("Breed for long hair (ll), dilution (dd), spotted tabby (pp), colorpoint (cc) or a white blaze (SS).")}</details>`;
 }
 function renderGuestTips(){
   const seats=guestSeats[regularCount(s)],guests=regulars(s);
@@ -856,9 +914,8 @@ function renderGuestTips(){
   }).join("");
   const ready=tips.filter(t=>t?.ready).length;
   $("openMenu").classList.toggle("tipsReady",!!ready);
-  return guests.length?btn("tip",icon("guests")+"<span>Guest missions<small>"+(ready?ready+" ready to claim":tips.filter(Boolean).length+" active")+"</small></span>"):"";
+  return ready?ready+" ready to claim":guests.length?"Wishes & missions":"Adoption wishes";
 }
-// Both views use the same current wish, eligibility rules and prices.
 function guestRequest(guest,now) {
   const g=s.guests[guest],step=steps(s,guest),wish=g.requests[step];
   const cats=cafeCats(s).filter(c=>matches(c,wish)).map(c=>({
@@ -871,71 +928,110 @@ function guestSaleButton({c,pay},guest) {
     'aria-label="Sell '+label(c)+' to '+label(s.guests[guest])+' for '+pay+' coins"');
 }
 function missionWish({guest,g,step,wish,cats,available}) {
-  const offers=available.slice(0,3).map(({c,pay})=>
+  const size=8;
+  guestPageIndex=Math.min(guestPageIndex,Math.max(0,Math.ceil(available.length/size)-1));
+  const offers=available.slice(guestPageIndex*size,(guestPageIndex+1)*size).map(({c,pay})=>
     `<div class="wishCat">${portrait(c,true)}
-      <div><strong>${catLabel(c)}</strong><small>Room ${roomOf(c)} · ${description(field(c.g,c.sex))}</small></div>
+      <div><strong>${catLabel(c)}</strong><small>Room ${roomOf(c)} · ${description(field(c.g,c.sex))}</small>
+        ${c.special?`<small class="wishBonus">★ Includes ${guestSpecialBonus} extra coins</small>`:""}</div>
       ${guestSaleButton({c,pay},guest)}</div>`).join("");
   const empty=cats.length
     ?cats.length===1?catLabel(cats[0].c)+" · "+cats[0].error:"Matching cats are protected or needed as parents."
     :"No café-born cats match yet.";
   return `<section class="missionWish" aria-label="Adoption wish">
-    <small>${label(g)}’s adoption wish · ${step+1} of 3</small>
+    <small>${label(g)} · ${escapeText(g.job)}</small>
+    <strong>Adoption wish ${step+1} of 3</strong>
     <h3>${wish}</h3>
     <small>Café-born cats · ${rewards[step]} coins + rarity bonus</small>
+    ${pages("guestPage",guestPageIndex,available.length,size)}
     ${offers||`<p>${empty}</p>`}
-    ${btn("guestWishes "+tipSlot,available.length>3?"View all "+available.length+" matches ›":"View adoption wishes ›","wishLink")}
   </section>`;
 }
-let tipSlot=0;
-function tipPage(){
-  const now=Date.now(),requests=regulars(s).map(id=>guestRequest(id,now));
-  const tabs=requests.map(({guest,g,available},i)=>{
-    const tip=guestTip(s,i),n=available.length;
-    return btn("tip "+i,visitorPortrait(guest)+`<span>${label(g)}${tip?.ready?" ✓":""}
-      ${n?`<small>${n} ${n===1?"match":"matches"}</small>`:""}</span>`,i===tipSlot?"primary":"",false,'aria-pressed="'+(i===tipSlot)+'"');
-  }).join("");
-  const tip=guestTip(s,tipSlot);
-  const header='<div class="tabs tipTabs">'+tabs+'</div>';
-  const request=requests[tipSlot],wish=missionWish(request);
-  if(!tip)return heading("Guest missions",header+"<p>All my missions are complete. Thanks for making the café a home!</p>"+wish);
+function guestMission(tip){
+  if(guestTab>=regularCount(s))return "";
+  if(!tip)return '<p class="tipNote">All my missions are complete. Thanks for making the café a home!</p>';
   const {step,slot,title,text,goal,value,link,pay,ready}=tip;
   const shop=shopCategories.find(([key])=>key===link);
-  const go=shop?btn("hintShop "+link,"Shop · "+shop[1]):btn(link==="guests"?"guestWishes "+slot:link,({breed:"Breeding",album:"Album",cats:"My Cats",guests:"Guests",bayCoffee:"Coffee bar",roses:"Rose Garden"})[link]);
-  return heading("Guest missions",header+`<article class="tipNote">
-    <small>${label(request.g)} · Mission ${step+1} of ${tipTrails[slot].length}</small>
+  const go=shop?btn("hintShop "+link,"Shop · "+shop[1]):link==="guests"?"":btn(link,({breed:"Breeding",album:"Album",cats:"My Cats",bayCoffee:"Coffee bar",roses:"Rose Garden"})[link]);
+  return `<article class="tipNote">
+    <strong>Mission ${step+1} of ${tipTrails[slot].length}</strong>
     <h3>${title}</h3><p>“${geneCopy(text)}”</p>
     <div class="taskline"><strong>${value} / ${goal}</strong>${price(pay)}
       <progress value="${value}" max="${goal}" aria-label="${title}"></progress></div>
-    ${ready?btn("claimTip "+slot+" "+step,"Claim "+pay+" coins","primary"):go}</article>`+wish);
+    ${ready?btn("claimTip "+slot+" "+step,"Claim "+pay+" coins","primary"):go}</article>`;
 }
-function postcard(card) {
-  return `<article class="postcard">${portrait(card)}<div><strong>${label(card)}</strong><p>${escapeText(card.text)}</p>
-    ${s.owned.includes("rail")?btn("rail "+card.id,s.rail.includes(card.id)?"Take Down":"Display","",!s.rail.includes(card.id) && s.rail.length>=3):""}</div></article>`;
+const postcard=card=>postcardView(card,false);
+function postcardView(card,expanded) {
+  const guest=s.guests[card.guest],pinned=s.rail.includes(card.id);
+  const photo=`<span class="mailPhoto">${portrait(card)}<strong>${label(card)}</strong>
+    ${card.special?`<small>✦ ${escapeText(specialName(card))} ✦</small>`:""}</span>`;
+  const stamp=`<span class="mailStamp" aria-hidden="true">${paw(card.special?"#ffe09a":"#fff7dd")}</span>`;
+  const sender=guest?label(guest)+" · "+escapeText(guest.job):"Your friends by the harbor";
+  const full=!pinned && s.rail.length>=3;
+  return `<article class="postcard${card.special?" foil":""}">
+    ${expanded?photo:btn("postcard "+card.id,photo,"mailPreview",false,'aria-label="Open postcard from '+label(card)+'"')}
+    <section class="mailNote">
+      <header><span>${card.special?"✦ Shiny edition":"Harbor post"}<small>№ ${String(card.id).padStart(4,"0")}</small></span>${stamp}</header>
+      <p>${escapeText(card.text)}</p><cite>— ${sender}</cite>
+      ${s.owned.includes("rail")?btn("rail "+card.id,pinned?"Take Down":full?"Rail full":"Display",pinned?"primary":"",full):""}
+    </section></article>`;
+}
+function archivePostcards() {
+  const pageSize=9,first=archivePage*pageSize,count=s.cards.length;
+  if(!count)return "<p>Find a cat for a guest or give a special cat a home to receive your first postcard.</p>";
+  const rail=s.owned.includes("rail")?`<p>Postcard Rail · ${s.rail.length} / 3 on display</p>`:"";
+  return rail+pages("archivePage",archivePage,count,pageSize)+
+    s.cards.slice(Math.max(0,count-first-pageSize),count-first).reverse().map(postcard).join("");
+}
+function readPostcard(id) {
+  const card=s.cards.find(c=>c.id===id);
+  if(!card)return;
+  showDialog(detail,heading("Greetings from "+label(card),postcardView(card,true),"detailTitle"));
+  detail.scrollTop=0;
 }
 function guestPage() {
-  const active=activeGuests(s);
-  const tabs=`<div class="tabs">${active.map((id,i)=>btn("guest "+i,visitorPortrait(id)+label(s.guests[id])+" · "+steps(s,id)+"/3",guestTab===i?"primary":"")).join("")}
-    ${btn("archive","Postcards",guestTab===3?"primary":"")}</div>`;
-  if(guestTab===3) {
-    const groups=Object.values(s.guests).filter(g=>steps(s,g.id)).sort((a,b)=>s.cards.findLastIndex(c=>c.guest===b.id)-s.cards.findLastIndex(c=>c.guest===a.id));
-    return heading("Postcards",tabs+pages("archivePage",archivePage,groups.length,10)+
-      (groups.slice(archivePage*10,archivePage*10+10).map(g=>`<h3>${label(g)} · ${g.job}</h3>`+
-      s.cards.filter(c=>c.guest===g.id).map(postcard).join("")).join("")||"No postcards yet."));
-  }
-  const {guest,g,step,wish,cats:matched}=guestRequest(active[guestTab],Date.now());
-  const offersById=new Map(matched.map(o=>[o.c.id,o]));
-  const cats=[...matched.map(o=>o.c),...cafeCats(s).filter(c=>!offersById.has(c.id))];
-  guestPageIndex=Math.min(guestPageIndex,Math.ceil(cats.length/12)-1);
-  return heading("Guests",tabs+`<h3>${label(g)} · ${g.job}</h3><p>${wish} · ${rewards[step]} coins + rarity bonus · Born in the café</p>
-    ${guestTab<regularCount(s)?btn("tip "+guestTab,"View mission ›","wishLink"):""}
-    <p>The rarer the coat for that pair of parents, the higher the bonus. Offers include the bonus.</p>
-    ${pages("guestPage",guestPageIndex,cats.length)}
-    <div class="matches">${cats.slice(guestPageIndex*12,guestPageIndex*12+12).map(c=>{
-      const offer=offersById.get(c.id);
-      return `<div class="product">${portrait(c,true)}<strong>${label(c)} · Room ${roomOf(c)}</strong>${specialTag(c)}
-        ${!offer?c.origin!=="born"?"Must be born in the café":"Needs "+wish:offer.error||guestSaleButton(offer,guest)}</div>`;
-    }).join("")}</div>
-    ${s.cards.filter(c=>c.guest===guest).map(postcard).join("")}`);
+  // All three guests have wishes from day one. Each regular adds a mission to that seat.
+  const now=Date.now(),requests=activeGuests(s).map(id=>guestRequest(id,now));
+  const tips=requests.map((_,slot)=>guestTip(s,slot));
+  const tabs=requests.map(({guest,g,available},i)=>{
+    const n=available.length;
+    return btn("tip "+i,guestPortrait(guest)+`<span>${label(g)}${tips[i]?.ready?' <b title="Claim reward">✓</b>':""}
+      <small>${n} ${n===1?"match":"matches"}</small></span>`,i===guestTab?"primary":"",false,'aria-pressed="'+(i===guestTab)+'"');
+  }).join("");
+  const archive=btn("archive",icon("guests")+"<span>Postcards<small>"+s.cards.length+"</small></span>",
+    guestTab===3?"primary":"",false,'aria-pressed="'+(guestTab===3)+'"');
+  const header='<div class="tabs tipTabs">'+tabs+archive+'</div>';
+  if(guestTab===3)return heading("Postcards",header+archivePostcards());
+  const request=requests[guestTab];
+  return heading(regularCount(s)?"Guest missions & wishes":"Adoption wishes",header+
+    `<div class="guestStory">${guestMission(tips[guestTab])}${missionWish(request)}</div>`+
+    s.cards.filter(c=>c.guest===request.guest).map(postcard).join(""));
+}
+function inspectAward(index){
+  if(!earnedAward(s,index)||trophySlots[index]?.row!==-1)return;
+  const [name,desc]=achievements[index],at=s.awards[awardId(index)];
+  const earned=crownAwards.filter(i=>earnedAward(s,i)),position=earned.indexOf(index);
+  const step=(delta,label)=>{
+    if(earned.length<2)return "";
+    const next=earned[(position+delta+earned.length)%earned.length];
+    return btn("inspectAward "+next,delta<0?"‹":"›","",false,
+      'aria-label="'+label+' trophy" title="'+escapeText(achievements[next][0])+'"');
+  };
+  const viewer=window.harbor3D?`<canvas width="576" height="576" tabindex="0" role="img" aria-label="${name}. Drag or use arrow keys to turn, Home to reset."></canvas>
+    <div class="turnAward"><button data-turn="-1" aria-label="Rotate left">↶</button>
+    <button data-turn="0">Reset view</button><button data-turn="1" aria-label="Rotate right">↷</button></div>
+    <small>Drag to turn and tilt</small>`:trophyArt(index);
+  showDialog(detail,heading(name,`<section class="prizeStudy ${index===goldenNeko?"gilded":""}">
+    <div class="prizeNav">${step(-1,"Previous")}<strong>✦ Crown trophy № ${awardId(index)} ✦</strong>${step(1,"Next")}</div>${viewer}
+    <p>${desc}</p><small>Earned ${new Date(at).toLocaleDateString("en-US",{dateStyle:"long"})}</small>
+    <button class="prizeMotion" type="button">Pause animation</button>
+    </section>`,"detailTitle"));
+  detail.scrollTop=0;
+  const stage=detail.querySelector(".prizeStudy"),motion=stage.querySelector(".prizeMotion");
+  motion.addEventListener("click",()=>{
+    motion.textContent=stage.classList.toggle("paused")?"Play animation":"Pause animation";
+  });
+  window.harbor3D?.inspectTrophy(stage,index,s.reduced||matchMedia("(prefers-reduced-motion: reduce)").matches);
 }
 function awardPage() {
   const values=progress(s),earnedTotal=awardCount(s);
@@ -946,13 +1042,17 @@ function awardPage() {
   const cards=indices.map(i=>{
     const [name,desc]=achievements[i],at=s.awards[awardId(i)],earned=earnedAward(s,i),amount=values[i];
     const secret=specialAward(i) && !earned;
-    const legacy=i===16 && s.v3WonAt!==undefined && s.wonAt===null;
-    const theme=awardTheme(i);
+    const legacy=i===16 && s.wonAt===null &&
+      (s.previousAlbumWonAt!==undefined?previousAlbumSize:s.regularWonAt!==undefined?fields.length:s.v3WonAt!==undefined?baseFieldCount:0);
+    const theme=awardTheme(i),inspect=earned&&trophySlots[i].row<0;
+    const neko=i===whiteNeko||i===goldenNeko;
+    const image=window.harbor3D?study("trophy-"+i)+(neko?"":awardArt(i,earned,legacy)):awardArt(i,earned,legacy);
     const status=secret?"Secret":earned?"✓ "+new Date(at).toLocaleDateString("en-US"):amount?Math.min(...amount)+"/"+amount[1]:"Locked";
     return `<div class="tile ${earned?"":"locked"}" data-award="${awardId(i)}" style="--medal:${theme.color}">
-      <div class="badge" aria-hidden="true">${awardArt(i,earned,legacy)}</div>
+      ${inspect?btn("inspectAward "+i,image+"<span>Inspect ↻</span>","badge",false,'aria-label="Inspect '+name+'"'):
+        `<div class="badge" aria-hidden="true">${image}</div>`}
       <strong>${secret?"???":name}</strong>
-      <span>${secret?"Discover a hidden special cat.":legacy?"Completed the original 240-photo album.":geneCopy(desc)}</span>
+      <span>${secret?"Discover a hidden special cat.":legacy?"Completed the "+legacy+"-photo album.":geneCopy(desc)}</span>
       ${amount&&!earned&&!secret?`<progress value="${Math.min(...amount)}" max="${amount[1]}" aria-label="${name}"></progress>`:""}
       <small>№ ${awardId(i)} · ${status}</small></div>`;
   }).join("");
@@ -971,7 +1071,7 @@ function awardPage() {
 function win() {
   return heading("You completed the album!",`<div class="center win">${paw("#d9a033")}
     <p>${s.born} kitten${s.born===1?"":"s"} born · ${s.adopted} adoption${s.adopted===1?"":"s"} · ${awardCount(s)}/${achievements.length} achievements</p>
-    <div class="family">${fields.map(id=>cat(id)).join("")}</div>
+    <div class="family">${fields.map(id=>coatPortrait(id)).join("")}${specialVariants.map(v=>portrait(s.specialCats[v.id])).join("")}</div>
     ${btn("album","View Album","primary")}${btn("close","Keep Playing")}</div>`);
 }
 function settings() {
@@ -980,9 +1080,11 @@ function settings() {
     <p>Select a cat, then open its profile from the bottom bar to view genes, move rooms or find a home.</p>
     ${window.harbor3D?"<p>Tap the floor to call your cat. Hold any cat to pet it. Tap your coins to open the shop. Drag on a narrow screen for a closer view. Tap Fit to see the whole café again. Drag in Portrait to rotate. The corner button hides the controls. Tap it again or press Escape to return.</p>":""}</details>
     <div class="product"><strong>Cat sounds</strong>${btn("voices",jukebox.voices()?"On ✓":"Off")}</div>
-    ${window.harbor3D?`<div class="product"><label for="graphics"><strong>Graphics</strong>
-      <small>30 FPS after 15s idle</small></label>
+    ${window.harbor3D?`<div class="product"><label for="graphics"><strong>Graphics</strong></label>
       <select id="graphics">${Object.entries(graphicsProfiles).map(([name,{fps}])=>`<option value="${name}" ${name===graphics?"selected":""}>${name} · ${Number.isFinite(fps)?fps+" FPS":"Display rate"}</option>`).join("")}</select></div>`:""}
+    <div class="product"><div><strong id="idleFpsLabel">Limit FPS when idle</strong>
+      <small id="idleFpsHelp">Cap the café and garden at 30 FPS after ${idleDelayMs/1000} seconds without input.</small></div>
+      ${btn("idleFps",limitIdleFps?"On ✓":"Off","",false,`role="switch" aria-checked="${limitIdleFps}" aria-labelledby="idleFpsLabel" aria-describedby="idleFpsHelp"`)}</div>
     <div class="product"><strong>Breeding Hints</strong>${btn("hints",s.hints?"On ✓":"Off")}</div>
     <h3>Save your café</h3><div class="actions">${btn("export","Export Save")}${btn("import","Import Save")}
     ${damaged!==undefined?btn("backup","Download original"):""}</div><h3>Start over</h3>${btn("reset","New Game","danger")}`);
@@ -994,10 +1096,10 @@ function showBirth() {
   showDialog(detail,heading(catLabel(c),`<div class="center">${c.special?`<div class="special-discovery" role="status"><strong>Special cat found!</strong><span>${escapeText(specialName(c))}</span></div>`:""}<div class="snapshot">${portrait(c)}
     ${fresh||repeatGoalMatch?`<div class="stamp">${paw("#20695d")}${fresh?"New in Album":"Breeding Goal Met"}</div>`:""}</div>
     <p>${sex(c)} · ${roomName(roomOf(c))}</p><p>${description(field(c.g,c.sex))}</p>${geneRow(c)}
-    ${s.hints && tip?`<p class="guide">Once ${catLabel(c)} grows up, pairing with ${escapeText(tip.partner)} improves your best chance from ${percent(tip.from)} to ${percent(tip.to)} per kitten.</p>`:""}
+    ${s.hints && tip?`<p class="guide">Once ${catLabel(c)} grows up, pairing with ${escapeText(tip.partner)} improves your best chance from ${ordinaryPercent(tip.from)} to ${ordinaryPercent(tip.to)} per kitten.</p>`:""}
     <div class="actions">${btn("keep","Keep Kitten","primary")}
     ${options.map(({guest,step})=>btn("adopt "+c.id+" "+guest,"Adopt · "+label(s.guests[guest])+" · "+guestPay(c,step)+" coins")).join("")}
-    ${btn("adopt "+c.id,"Find a Home · "+standardPay+" coins")}</div>
+    ${btn("adopt "+c.id,"Find a Home · "+homePay(c)+" coins")}</div>
     ${birth.length>1?`<p>${birthIndex+1} of ${birth.length} kittens</p>`:""}</div>`,"detailTitle"));
 }
 function closeBirth() {
@@ -1019,28 +1121,30 @@ function confirmMove(c,guest,selling=false) {
   const step=guest===null?null:steps(s,guest);
   const error=adoptionError(s,c,Date.now(),guest,step);
   if(error) return notify(error);
-  const pay=guest===null?standardPay:guestPay(c,step);
+  const pay=guest===null?homePay(c):guestPay(c,step);
+  const breakdown=guest===null?"":`<p>${rewards[step]} coins + ${rarityBonus(c)} rarity bonus${c.special?" + "+guestSpecialBonus+" special bonus":""}</p>`;
+  const receipt=breakdown+(c.special?"<p>✦ Includes a shiny postcard for your collection.</p>":"");
   const unique=inCafe(c)&&cafeCats(s).filter(p=>sameGenes(p.g,c.g)).length===1;
   confirmAction=()=>{
     if(!dispatch({type:"adopt",id:c.id,guest,step})) return notify("This offer is no longer available.");
-    if(selling && step!==2) notify(c.name+" found a home · +"+pay+" coins");
+    if((selling || c.special) && step!==2) notify(c.name+" found a home · +"+pay+" coins"+(c.special?" · ✦ Shiny postcard received":""));
   };
   if(selling) {
     const choices=offers(s,c).map(o=>({guest:o.guest,pay:guestPay(c,o.step)}));
-    choices.push({guest:null,pay:standardPay});
+    choices.push({guest:null,pay:homePay(c)});
     const options=choices.map(o=>btn("sell "+c.id+" "+(o.guest??"home"),
       (o.guest===null?"Find a home":label(s.guests[o.guest]))+" · "+o.pay+" coins",
       o.guest===guest?"ready":"",false,'aria-pressed="'+(o.guest===guest)+'"')).join("");
     showDialog(confirmBox,heading("Sell "+catLabel(c)+"?",
       (choices.length>1?'<div class="actions">'+options+'</div>':"")+
-      (guest===null?"":"<p>"+rewards[step]+" coins + "+rarityBonus(c)+" rarity bonus</p>")+
+      receipt+
       (unique?"<p>This is the only cat with these genes in your café.</p>":"")+
       btn("confirm","Sell for "+pay+" coins","primary")+btn("close","Cancel"),"confirmTitle"));
     return;
   }
   showDialog(confirmBox,heading("Find a Home",`<p>Move ${catLabel(c)}${guest===null?"":" to "+label(s.guests[guest])} for ${pay} coins?</p>
-    ${guest===null?offers(s,c).map(o=>btn("offer "+c.id+" "+o.guest,label(s.guests[o.guest])+" offers "+guestPay(c,o.step)+" coins")).join(""):
-      `<p>${rewards[step]} coins + ${rarityBonus(c)} rarity bonus</p>`}
+    ${receipt}
+    ${guest===null?offers(s,c).map(o=>btn("offer "+c.id+" "+o.guest,label(s.guests[o.guest])+" offers "+guestPay(c,o.step)+" coins")).join(""):""}
     ${unique?"<p>This is the only cat with these genes in your café.</p>":""}
     ${btn("confirm","Confirm Adoption","primary")}${btn("close","Cancel")}`,"confirmTitle"));
 }
@@ -1062,7 +1166,8 @@ function showVisit({cat,guest,fed,petted}) {
   box.replaceChildren();
   if(panel.open) notify(visitor.name+" "+verb+" "+cat.name);
   else {
-    box.innerHTML=`<div>${visitorPortrait(guest)}<span><strong>${label(visitor)}</strong> ${verb} ${label(cat)}${here?"":" · Room "+roomOf(cat)}</span></div>`;
+    box.innerHTML=`<div>${guestPortrait(guest)}<span><strong>${label(visitor)}</strong> ${verb} ${label(cat)}${here?"":" · Room "+roomOf(cat)}</span></div>`;
+    observeStudies(box);
     if(here && cat.id===selected) careFeedback(petted?"love":"food",petted?"Purr…":"Yum!");
   }
   clearTimeout(visitorTimer);
@@ -1095,6 +1200,14 @@ function renderPrize(){
   banner.innerHTML=`<button type="button" data-action="placePrize" aria-label="Place ${achievements[index][0]} in the cabinet">${trophyArt(index)}</button>
     <div><small>${grand?"Crown trophy":"Achievement unlocked"}${count>1?" · "+count+" waiting":""}</small>
     <strong>${achievements[index][0]}</strong><span>Tap the trophy to place it ${grand?"on top":"in the cabinet"}</span></div>`;
+  if(window.harbor3D){
+    const cup=document.createElement("canvas");
+    cup.className="prizeCup";
+    try{
+      harbor3D.preview(cup,null,"trophy-"+index,0);
+      banner.querySelector("button").replaceChildren(cup);
+    }catch(error){console.warn("Using illustrated preview",error);}
+  }
   placeNotice();
 }
 let prizeFlight=null;
@@ -1158,7 +1271,9 @@ async function placePrize(button){
     const [tx,ty]=landingPoint(index,layer);
     const cup=document.createElement("div");
     cup.className="flyingCup";
-    cup.append(button.firstElementChild.cloneNode(true));
+    const original=button.firstElementChild,copy=original.cloneNode(true);
+    if(original instanceof HTMLCanvasElement)copy.getContext("2d").drawImage(original,0,0);
+    cup.append(copy);
     layer.append(cup);
     banner.classList.add("placing");
     await flyPrize(flight,cup,x,y,tx,ty,trophySlots[index].row<0,reduced);
@@ -1292,8 +1407,8 @@ function replaceGame(data) {
   pair=[];
   ensurePair();
   wanted=1;
-  sortCats="seat";showAllGenes=false;
-  albumPage=awardGroup=color=guestTab=catPage=archivePage=guestPageIndex=0;
+  sortCats="name";showAllGenes=false;catPages={};
+  albumPage=awardGroup=color=guestTab=archivePage=guestPageIndex=0;
   forecastKey="";
   onlyMissing=showColorpoint=showSpecial=showCarriers=expanded=false;
   filters=emptyFilters();
@@ -1460,7 +1575,7 @@ document.addEventListener("keyup",e=>{
 document.addEventListener("input",e=>{
   if(e.target.id==="search") {
     filters.query=e.target.value;
-    catPage=0;
+    catPages={};
     renderPanel();
   }
 });
@@ -1474,7 +1589,7 @@ document.addEventListener("change",e=>{
     return;
   }
   if(input.id==="albumColor"){color=Number(input.value);albumPage=-1;renderPanel();}
-  if(input.id==="sortCats"){sortCats=input.value;catPage=0;renderPanel();}
+  if(input.id==="sortCats"){sortCats=input.value;catPages={};renderPanel();}
   if(input.id==="bulkRoom") {moveRoom=Number(input.value);renderPanel();}
   if(input.id==="wear") dispatch({type:"wear",id:selected,key:input.value});
   if(input.id==="room" || input.id==="move"){
@@ -1495,7 +1610,7 @@ document.addEventListener("change",e=>{
   if(["age","sex","filterRoom"].includes(input.id)) {
     if(input.id==="filterRoom") filters.room=Number(input.value);
     else filters[input.id]=input.value;
-    catPage=0;
+    catPages={};
     renderPanel();
   }
   if(input.id==="litter" || input.dataset.parent!==undefined) renderPanel();
@@ -1506,7 +1621,7 @@ document.addEventListener("click",event=>{
   const [type,key,extra]=button.dataset.action.split(" ");
   const id=Number(key);
   if(button.closest("#drawer") && !["music","room"].includes(type))$("drawer").hidePopover();
-  if(event.detail>1 && ["claimTip","sell","adopt","confirm","buy","buyAlbum","keep"].includes(type)) return;
+  if(event.detail>1 && ["claimTip","sell","lockCat","adopt","confirm","buy","buyAlbum","keep"].includes(type)) return;
   switch(type) {
     case "toy": {
       const reason=activity.tapToy(s,Date.now(),key);
@@ -1523,16 +1638,15 @@ document.addEventListener("click",event=>{
     }
     case "roses": GardenUI.open();break;
     case "rose": GardenUI.handle(key,extra);break;
+    case "guests": {
+      const tips=regulars(s).map((_,i)=>guestTip(s,i));
+      guestTab=tips.find(t=>t?.ready)?.slot??(guestTab===3?0:guestTab);
+      guestPageIndex=0;
+      openPanel("guests");break;
+    }
     case "tip":
-      if(!regularCount(s))break;
-      if(key===undefined){
-        const tips=regulars(s).map((_,i)=>guestTip(s,i));
-        tipSlot=tips.find(t=>t?.ready)?.slot??tips.find(Boolean)?.slot??0;
-      }else{
-        if(!Number.isInteger(id)||id<0||id>=regularCount(s))break;
-        tipSlot=id;
-      }
-      openPanel("tips");break;
+      if(!Number.isInteger(id)||id<0||id>=3)break;
+      guestTab=id;guestPageIndex=0;openPanel("guests");break;
     case "shopGene": {
       const offer=missingGeneOffer(s);
       if(offer)selectedSex[offer.key]=offer.sex;
@@ -1552,6 +1666,13 @@ document.addEventListener("click",event=>{
     case "bayAction": BayUI.handle(key,extra);break;
     case "voices":
       jukebox.toggleCats();jukebox.voice(byId(s,selected));renderPanel();break;
+    case "idleFps":
+      limitIdleFps=!limitIdleFps;
+      try { storage?.setItem(idleFpsKey,String(limitIdleFps)); } catch { /* Session only. */ }
+      wakeScene();
+      nextSceneTime=0;
+      renderPanel();
+      break;
     case "signature":{
       const c=byId(s,selected),now=Date.now();
       if(!c||s.reduced)break;
@@ -1567,7 +1688,7 @@ document.addEventListener("click",event=>{
     case "turn": harbor3D.turn(id*.22);break;
     case "capture": harbor3D.snapshot();break;
     case "close": button.closest("dialog").close(); break;
-    case "cats": case "breed": case "shop": case "guests": case "album":
+    case "cats": case "breed": case "shop": case "album":
     case "settings": case "cosmetics": case "win": openPanel(type); break;
     case "parentStep": {
       const picker=button.closest(".parentPicker").querySelector("select");
@@ -1628,7 +1749,7 @@ document.addEventListener("click",event=>{
       if(!match){notify("No available adult pair. Let resting cats recover first.");break;}
       pair=[match.a.id,match.b.id];
       renderPanel();
-      notify(match.a.name+" + "+match.b.name+" · "+percent(match.count)+" new coat chance");
+      notify(match.a.name+" + "+match.b.name+" · "+ordinaryPercent(match.count)+" new regular coat chance");
       break;
     }
     case "best": {
@@ -1639,13 +1760,11 @@ document.addEventListener("click",event=>{
     case "carriers": showCarriers=!showCarriers;renderPanel();break;
     case "explainGenes": showGenes(key);break;
     case "help": help();break;
-    case "guestWishes": guestTab=id;guestPageIndex=0;openPanel("guests");break;
-    case "guest": guestTab=id;guestPageIndex=0;renderPanel();break;
     case "archive": guestTab=3;archivePage=0;openPanel("guests");break;
     case "guestPage": guestPageIndex=id;renderPanel();break;
     case "archivePage": archivePage=id;renderPanel();break;
     case "forecastPage": forecastPage=id;renderPanel();break;
-    case "catPage": catPage=id;renderPanel();break;
+    case "catPage": catPages[key]=Number(extra);renderPanel();break;
     case "toggleMove":
       if(movingCats) resetMoveSelection();
       else movingCats=true;
@@ -1673,15 +1792,16 @@ document.addEventListener("click",event=>{
     }
     case "genes": expanded=!expanded;renderPanel();break;
     case "catGenes": showAllGenes=!showAllGenes;renderPanel();break;
-    case "clearAll": sortCats="seat";filters=emptyFilters();catPage=0;renderPanel();break;
-    case "clearGenes": filters.genes=variants.map(()=>[]);catPage=0;renderPanel();break;
+    case "clearAll": filters=emptyFilters();catPages={};renderPanel();break;
+    case "clearGenes": filters.genes=variants.map(()=>[]);catPages={};renderPanel();break;
     case "gene": {
       const row=filters.genes[id];
       filters.genes[id]=row.includes(extra)?row.filter(p=>p!==extra):[...row,extra];
-      catPage=0;renderPanel();break;
+      catPages={};renderPanel();break;
     }
     case "shopTab": shopTab=key;renderPanel();panel.scrollTop=0;break;
     case "placePrize": if(event.detail<2)placePrize(button);break;
+    case "inspectAward": inspectAward(id);break;
     case "awards":
       awardGroup=button.id==="trophies"&&placedTrophies(s).length?achievementGroups.length:0;
       openPanel("awards");break;
@@ -1698,8 +1818,12 @@ document.addEventListener("click",event=>{
       askName(c);
       break;
     }
+    case "postcard": readPostcard(id);break;
+    case "rail":
+      if(dispatch({type,id}) && detail.open)readPostcard(id);
+      break;
     case "hints": case "decorate": case "ball": case "ballColor": case "kit": case "sky":
-    case "lockCat": case "forget": case "rail": dispatch({type,key,id});break;
+    case "lockCat": case "forget": dispatch({type,key,id});break;
     case "sell": {
       const c=byId(s,id);
       if(c) confirmMove(c,extra==="home"?null:Number(extra),true);
@@ -1752,8 +1876,16 @@ document.addEventListener("visibilitychange",()=>{
   if(!document.hidden) tick();
   else window.GardenUI?.tick();
 });
-// A small illustration remains available while the 3D study loads and in
-// browsers without WebGL. Shop previews never mutate the selected cat.
+// Save just the visible coat, accessory and pose. Album silhouettes and old
+// postcards can be rendered even when the original cat has left the café.
+function coatPortrait(coat,wear="",special="",id=1){
+  if(!window.harbor3D)return cat(coat,wear,true,special);
+  return `<span class="modelPortrait cat${special?" special-cat-art":""}"><canvas aria-hidden="true" data-study="portrait" data-angle="-.24"
+    data-coat="${coat}" data-wear="${escapeText(wear)}" data-special="${escapeText(special)}" data-side="${id%2}"></canvas></span>`;
+}
+function guestPortrait(id){
+  return window.harbor3D?study("guest-"+id%3,-.13,"modelPortrait guestPortrait"):visitorPortrait(id);
+}
 function studyCat(key){
   if(key.startsWith("cat-"))return byId(s,Number(key.slice(4)));
   if(Object.hasOwn(bases,key)){
@@ -1761,29 +1893,65 @@ function studyCat(key){
     return {name:key,sex,g:genesForSex(shopGenes(s,key),sex),id:1};
   }
   if(key==="bow"||key==="scarf"){
-    const model=byId(s,selected)||s.cats[0];
+    const model=s.cats.find(c=>c.wear===key)||byId(s,selected)||s.cats[0];
     if(model)return {...model,wear:key};
   }
 }
-function study(key,angle=0){
+function flatStudy(key){
   const c=studyCat(key);
-  const image=c?portrait(c,true):key==="ball"?yarn(0):icon(["tray","kit"].includes(key)?"mad":"shop");
-  return `<span class="studyArt">${image}${window.harbor3D?`<canvas aria-hidden="true" data-study="${key}" data-angle="${angle}"></canvas>`:""}</span>`;
+  if(c)return cat(field(c.g,c.sex),c.wear,true,c.special);
+  if(key.startsWith("guest-"))return visitorPortrait(Number(key.slice(6)));
+  if(key.startsWith("room-"))return roomArt(Number(key.slice(5)));
+  if(key.startsWith("trophy-"))return trophyArt(Number(key.slice(7)));
+  if(key==="ball")return yarn(0);
+  if(key==="finder")return icon("album");
+  if(projects.includes(key))return projectArt(key);
+  return icon(key==="tray"?"mad":"shop");
+}
+function study(key,angle=0,cls="studyArt"){
+  const image=window.harbor3D?`<canvas aria-hidden="true" data-study="${key}" data-angle="${angle}"></canvas>`:flatStudy(key);
+  return `<span class="${cls}">${image}</span>`;
+}
+// Limit GPU readbacks per frame, especially when scrolling the full album.
+const queuedStudies=new Set();
+let studyFrame;
+function observeStudies(root){
+  root.querySelectorAll("[data-study]").forEach(el=>studyObserver.observe(el));
+}
+function forgetStudies(root){
+  root.querySelectorAll("[data-study]").forEach(el=>{
+    studyObserver.unobserve(el);
+    queuedStudies.delete(el);
+  });
+}
+function drawVisibleStudies(){
+  const start=performance.now();
+  for(const canvas of queuedStudies){
+    queuedStudies.delete(canvas);
+    studyObserver.unobserve(canvas);
+    if(canvas.isConnected)drawStudy(canvas);
+    if(performance.now()-start>8)break;
+  }
+  studyFrame=queuedStudies.size?requestAnimationFrame(drawVisibleStudies):null;
 }
 const studyObserver=new IntersectionObserver(entries=>{
   for(const entry of entries){
     const canvas=entry.target;
-    if(!entry.isIntersecting||!canvas.isConnected)continue;
-    studyObserver.unobserve(canvas);
-    drawStudy(canvas);
+    if(entry.isIntersecting&&canvas.isConnected)queuedStudies.add(canvas);
+    else queuedStudies.delete(canvas);
   }
+  if(!studyFrame&&queuedStudies.size)studyFrame=requestAnimationFrame(drawVisibleStudies);
 },{rootMargin:"50px"});
 function drawStudy(canvas){
-  const key=canvas.dataset.study;
+  const {study:key,angle,coat,wear,special,side}=canvas.dataset;
+  const model=key==="portrait"?{coatId:Number(coat),wear,special,id:Number(side)}:studyCat(key);
   try{
-    harbor3D.preview(canvas,studyCat(key),key,Number(canvas.dataset.angle));
+    harbor3D.preview(canvas,model,key,Number(angle));
     canvas.parentElement.classList.add("loaded");
-  }catch(e){console.warn("Using illustrated preview",e);}
+  }catch(e){
+    canvas.parentElement.innerHTML=key==="portrait"?cat(Number(coat),wear,true,special):flatStudy(key);
+    console.warn("Using illustrated preview",e);
+  }
 }
 function askName(c){
   showDialog(detail,heading("Rename cat",`<form id="nameTagForm" data-cat="${c.id}">
@@ -1804,9 +1972,9 @@ detail.addEventListener("submit",e=>{
   }
   detail.close();notify("Name tag updated · "+name);
 });
-for(const dialog of [panel,detail]){
+for(const dialog of [panel,detail,confirmBox]){
   dialog.addEventListener("close",()=>{
-    if(!dialog.open)dialog.querySelectorAll("[data-study]").forEach(el=>studyObserver.unobserve(el));
+    if(!dialog.open)forgetStudies(dialog);
   });
 }
 
@@ -1815,7 +1983,7 @@ startScene();
 if(previewId==="local"){
   document.title+=" · Local preview";
   const tools=document.createElement("script");
-  tools.src="preview-tools.js";
+  tools.src="preview-tools.js?v=album500";
   tools.onerror=()=>notify("Developer tools unavailable. Open dev.html in the project folder.");
   document.head.append(tools);
 }

@@ -629,16 +629,18 @@ function stopScene() {
   if(!document.hidden) startScene();
 }
 function scheduleLitter(cats) { activity.schedule(cats); }
-// Fixed award indices. The album and mission cups flank the two rare gene cups.
-const crownAwards=[19,47,16,63,48,29];
+// The two beckoning cats sit between the album and mission cups.
+const crownAwards=[19,47,16,whiteNeko,goldenNeko,63,48,29];
 const trophyColumns=10;
+const trophyRows=Math.ceil((achievements.length-crownAwards.length)/trophyColumns);
 const trophySlots=(()=>{
   let ordinary=0;
   return achievements.map((_,index)=>{
     const crown=crownAwards.indexOf(index);
     if(crown>=0)return {row:-1,col:crown};
-    // 23 is coprime to 60, so early awards scatter without colliding.
-    const slot=(ordinary++*23+7)%60;
+    // Keep the original seven shelves in order. Center the four coffee cups.
+    const slot=ordinary<60?(ordinary*23+7)%60:ordinary+(ordinary>=70?3:0);
+    ordinary++;
     return {row:Math.floor(slot/trophyColumns),col:slot%trophyColumns};
   });
 })();
@@ -651,6 +653,7 @@ function placedTrophies(state){
   return trophyList(state).filter(t=>!state.pendingTrophies?.includes(awardId(t.index)));
 }
 function trophyArt(index){
+  if(index===whiteNeko||index===goldenNeko)return awardArt(index,true).replace('class="awardArt"','class="prizeCup"');
   const {shape,color}=awardTheme(index),grand=trophySlots[index].row<0;
   const emblem=`<polygon points="${trophyShapes[shape].join(" ")}" fill="${color}" stroke="#fff1b1" stroke-width="1.6"/>`;
   return `<svg viewBox="-24 -26 48 52" aria-hidden="true" class="prizeCup">
@@ -667,13 +670,13 @@ function trophyArt(index){
 }
 function shelfPoint(index){
   const {row,col}=trophySlots[index];
-  return row<0?[19+25*col,-10]:[14+col*15,37+row*26];
+  return row<0?[11.5+20*col,-10]:[14+col*15,40+row*130/(trophyRows-1)];
 }
 function cabinetArt(list,expanded=false){
   const cups=list.map(({shape,color,index,row})=>{
     const [x,y]=shelfPoint(index);
-    if(row<0)return trophyArt(index).replace("<svg ",`<svg x="${x-12}" y="-24" width="24" height="28" `);
-    return `<g transform="translate(${x} ${y})">
+    if(row<0)return trophyArt(index).replace("<svg ",`<svg x="${x-10}" y="-21" width="20" height="23" `);
+    return `<g transform="translate(${x} ${y}) scale(.75)">
       <path d="M-1 1H1V9H-1Z" fill="#ffda67"/>
       <polygon points="${trophyShapes[shape].join(" ")}" transform="scale(.56)" fill="${color}" stroke="#ffe0a2" stroke-width="1.7"/>
       <rect x="-5" y="8" width="10" height="4" rx="1" fill="#ffcf64"/></g>`;
@@ -681,7 +684,7 @@ function cabinetArt(list,expanded=false){
   return `<svg viewBox="0 ${expanded?"-26 163 216":"0 163 190"}" aria-hidden="true">
     <rect x="3" y="3" width="157" height="184" rx="6" stroke="#965132" stroke-width="6" fill="#21484a"/>
     <text x="81" y="21" fill="#ffdf86" text-anchor="middle" font-weight="bold">${list.length} / ${achievements.length}</text>
-    ${repeat(6,i=>rect(5,49+i*26,153,4,"#d7894f"))}${cups}</svg>`;
+    ${repeat(trophyRows,i=>rect(5,49+i*130/(trophyRows-1),153,4,"#d7894f"))}${cups}</svg>`;
 }
 function renderCabinet(){
   const button=$("trophies"),key=JSON.stringify([s.awards,s.pendingTrophies]);
@@ -691,9 +694,38 @@ function renderCabinet(){
   button.title="Awards · "+list.length+" / "+achievements.length;
   button.setAttribute("aria-label",button.title);
   if(!window.harbor3D)button.innerHTML=cabinetArt(list);
+  let crowns=$("crownTargets");
+  if(!crowns){
+    crowns=document.createElement("div");
+    crowns.id="crownTargets";
+    button.after(crowns);
+  }
+  crowns.innerHTML=list.filter(t=>t.row<0).map(({index})=>{
+    const name="Inspect "+achievements[index][0];
+    return `<button id="crown${index}" data-action="inspectAward ${index}" title="${name}" aria-label="${name}" style="left:${shelfPoint(index)[0]*100/163}%"></button>`;
+  }).join("");
+}
+let railStamp="";
+function renderRail() {
+  const cards=s.rail.map(id=>s.cards.find(card=>card.id===id));
+  const stamp=JSON.stringify(cards.map(c=>[c.id,c.name,c.g,c.special]));
+  if(railStamp===stamp)return;
+  railStamp=stamp;
+  document.querySelectorAll("#scene .railPhoto").forEach(button=>button.remove());
+  cards.forEach((card,i)=>{
+    const button=document.createElement("button");
+    button.className="railPhoto";
+    button.id="railPhoto"+card.id;
+    button.dataset.action="postcard "+card.id;
+    button.title="Read postcard from "+card.name;
+    button.setAttribute("aria-label",button.title);
+    if(!window.harbor3D)button.style.left=(521+80*i)/12+"%";
+    $("scene").append(button);
+  });
 }
 function renderScene() {
   renderCabinet();
+  renderRail();
   const change=sceneRoom!==s.currentRoom;
   if(change) {
     activity.clear();
@@ -705,7 +737,7 @@ function renderScene() {
     if(!s.reduced) $("scene").classList.add("arrive");
     $("visitor").replaceChildren();
   }
-  const key=[s.currentRoom,total(s),s.owned.join(),s.active.join(),harborView(s),s.rail.join(),regulars(s).join()].join("/");
+  const key=[s.currentRoom,total(s),s.owned.join(),s.active.join(),harborView(s),railStamp,regulars(s).join()].join("/");
   if(viewKey!==key) {
     if(!change) $("scene").classList.remove("arrive");
     if(!window.harbor3D) $("view").innerHTML=cafe(s);
@@ -877,14 +909,15 @@ const graphicsProfiles={
   Balanced:{fps:60,pixels:2350000,shadow:1024},
   High:{fps:Infinity,pixels:4150000,shadow:1536}
 };
-let graphics="Balanced",lastInput=0,nextSceneTime=0;
+const idleDelayMs=15000;
+let graphics="Balanced",limitIdleFps=true,lastInput=0,nextSceneTime=0;
 function wakeScene(){
   const now=performance.now();
-  if(now-lastInput>=15000)nextSceneTime=0;
+  if(limitIdleFps && now-lastInput>=idleDelayMs)nextSceneTime=0;
   lastInput=now;
 }
 function sceneRate(profile,idle){
-  return idle?30:graphicsProfiles[profile].fps;
+  return limitIdleFps && idle?30:graphicsProfiles[profile].fps;
 }
 // Carry fractional frame time forward on displays that don't divide evenly
 // into the target rate. Never replay a backlog after a stall.
@@ -898,7 +931,7 @@ function animateScene(time) {
     frameId=requestAnimationFrame(animateScene);
     return;
   }
-  nextSceneTime=nextSceneDeadline(time,nextSceneTime,sceneRate(graphics,time-lastInput>=15000));
+  nextSceneTime=nextSceneDeadline(time,nextSceneTime,sceneRate(graphics,time-lastInput>=idleDelayMs));
   if(prizeFlight){
     // Keep the cabinet still and leave the frame budget to the trophy overlay.
     lastFrame=null;
